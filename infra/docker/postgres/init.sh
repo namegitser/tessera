@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs once, on the first start of an empty data volume (docker-entrypoint-initdb.d).
+# One database and one owning role per concern, so each component can only touch its own data:
+#   iceberg_catalog  Iceberg REST catalog pointers
+#   secmaster        security master (Phase 01)
+#   sim              simulator fault log; the platform never gets credentials to it (decision #7)
+set -euo pipefail
+
+create_db() {
+  local db="$1" role="$2" password="$3"
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+       -v role="$role" -v password="$password" -v db="$db" <<'SQL'
+CREATE ROLE :"role" LOGIN PASSWORD :'password';
+CREATE DATABASE :"db" OWNER :"role";
+REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
+SQL
+}
+
+create_db iceberg_catalog iceberg "$TESSERA_PG_ICEBERG_PASSWORD"
+create_db secmaster secmaster "$TESSERA_PG_SECMASTER_PASSWORD"
+create_db sim sim "$TESSERA_PG_SIM_PASSWORD"

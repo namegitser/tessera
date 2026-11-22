@@ -1,0 +1,41 @@
+# Checks that run on staged files before every commit. CI (gitleaks) catches anything
+# committed with --no-verify. Revs are pinned; update them with `pre-commit autoupdate`.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+        exclude: \.png$
+      - id: trailing-whitespace
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-added-large-files
+        args: [--maxkb=500] # data belongs in DVC, not Git
+        exclude: ^arch\.png$ # the architecture diagram is the one large file we track
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: (uv\.lock|gradle/wrapper/.*)$
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (strict)
+        entry: uv run mypy libs
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: ktlint
+        name: ktlint
+        # Git GUIs may not load your shell profile; fall back to SDKMAN's current JDK.
+        entry: sh -c 'JAVA_HOME="${JAVA_HOME:-$HOME/.sdkman/candidates/java/current}" ./gradlew ktlintCheck --quiet'
+        language: system
+        files: \.kts?$
+        pass_filenames: false

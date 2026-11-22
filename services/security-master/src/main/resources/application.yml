@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: security-master
+server:
+  port: ${TESSERA_SECMASTER_PORT:8090}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

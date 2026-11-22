@@ -1,0 +1,40 @@
+[project]
+name = "tessera"
+version = "0.0.0"
+description = "Tessera — investment data and AI operations platform (workspace root)"
+requires-python = "==3.12.*"
+dependencies = ["tessera-core", "tessera-pipelines"]
+
+[dependency-groups]
+dev = ["pytest", "hypothesis", "mypy", "ruff"]
+
+[tool.uv]
+package = false # the root is a virtual project: it only ties the workspace together
+
+[tool.uv.workspace]
+members = ["libs/tessera_core", "pipelines"]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+tessera-pipelines = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
+
+[tool.ruff.lint.isort]
+known-first-party = ["tessera_core"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # assert is how pytest works
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

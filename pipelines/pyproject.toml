@@ -1,0 +1,13 @@
+[project]
+name = "tessera-pipelines"
+version = "0.1.0"
+description = "PySpark jobs, Airflow DAG code (later) and data quality suites"
+requires-python = "==3.12.*"
+# Spark 3.5 runs on JDK 17 (decision #1); the Makefile sets JAVA_HOME for Spark targets.
+dependencies = ["tessera-core", "pyspark==3.5.9"]
+
+[tool.uv]
+package = false # jobs are scripts run with `uv run python ...`, not an installed package
+
+[tool.uv.sources]
+tessera-core = { workspace = true }

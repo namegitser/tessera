@@ -1,0 +1,36 @@
+# Private working material: kept locally, never pushed.
+/CLAUDE.md
+/Phases/
+/claude_explains/
+/initial_doc/
+
+# Secrets and local config (twelve-factor: .env.example is committed, .env never is)
+.env
+.dvc/config.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+
+# JVM / Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# Spark local artefacts
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Data belongs in DVC or MinIO, never in Git
+*.parquet
+
+# Editors / OS
+.idea/
+.DS_Store
