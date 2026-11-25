@@ -47,4 +47,4 @@ hello-kafka: topics registry-config ## produce one Avro record and consume it ba
 	uv run python simulators/hello_kafka/consume.py
 
 gh-labels: ## create/update GitHub labels from .github/labels.yml (needs gh auth)
-	uv run --with pyyaml python -c "import yaml,subprocess; [subprocess.run(['gh','label','create',l['name'],'--color',l['color'],'--description',l['description'],'--force'],check=True) for l in yaml.safe_load(open('.github/labels.yml'))]"
+	uv run python .github/sync_labels.py
