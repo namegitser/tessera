@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test hello-iceberg env-check
+.PHONY: help up down ps logs test hello-iceberg hello-kafka topics registry-config gh-labels env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -34,3 +34,17 @@ test: ## unit tests: Python and JVM
 
 hello-iceberg: env-check ## write and read one row in tessera.bronze.smoke_test
 	JAVA_HOME=$(SPARK_JAVA_HOME) uv run python pipelines/spark_jobs/hello_iceberg.py
+
+topics: env-check ## create Kafka topics (idempotent)
+	$(COMPOSE) exec -T kafka bash /scripts/create-topics.sh
+
+registry-config: ## set Schema Registry global compatibility to BACKWARD (explicit, not default)
+	@curl -sf -X PUT -H 'Content-Type: application/vnd.schemaregistry.v1+json' \
+	  --data '{"compatibility":"BACKWARD"}' http://localhost:8081/config && echo
+
+hello-kafka: topics registry-config ## produce one Avro record and consume it back exactly
+	uv run python simulators/hello_kafka/produce.py
+	uv run python simulators/hello_kafka/consume.py
+
+gh-labels: ## create/update GitHub labels from .github/labels.yml (needs gh auth)
+	uv run --with pyyaml python -c "import yaml,subprocess; [subprocess.run(['gh','label','create',l['name'],'--color',l['color'],'--description',l['description'],'--force'],check=True) for l in yaml.safe_load(open('.github/labels.yml'))]"

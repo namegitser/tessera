@@ -1,0 +1,26 @@
+# Architecture Decision Records
+
+One short file per decision that had a credible alternative (blueprint §2.6). ADRs are
+immutable once accepted: a changed mind is a new ADR that supersedes the old one, so the
+reasoning history survives. Copy [0000-template.md](0000-template.md) to start one.
+
+**Numbering:** take the next free number from this index *when you write the ADR*, add it
+here in the same pull request, and reference ADRs by number + slug. Numbers reserved for the
+blueprint's planned ADRs stay reserved.
+
+| # | Decision | Status | Phase |
+|---|---|---|---|
+| [0001](0001-monorepo.md) | Monorepo over polyrepo | Accepted | P00 |
+| [0002](0002-iceberg.md) | Apache Iceberg over Delta Lake and Hudi | Accepted | P00 |
+| [0003](0003-kafka.md) | Kafka over Kinesis and RabbitMQ | Accepted | P00 |
+| [0004](0004-flink-and-spark.md) | Flink for streaming state, Spark for batch | Accepted | P00 |
+| 0005 | Bitemporal data model | Reserved | P02 |
+| 0006 | Airflow over Step Functions and Dagster (and its version, decision #27) | Reserved | P06 |
+| 0007 | Decimal arithmetic for money (incl. FX-effect formula, fee order) | Reserved | P03 |
+| 0008 | Deterministic tools for agents | Reserved | P10 |
+| 0009 | Postgres + pgvector over a dedicated vector database | Reserved | P11 |
+| 0010 | Kubernetes (EKS) for services, managed services for data | Reserved | P14 |
+| [0011](0011-spark-3.5-on-jdk17.md) | Spark 3.5 on JDK 17; services on Java 21 | Accepted | P00 |
+| [0012](0012-seaweedfs-local-s3.md) | SeaweedFS as the local S3 store (MinIO is gone) | Accepted | P00 |
+
+Next free number: **0013**.

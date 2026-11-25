@@ -1,0 +1,19 @@
+# Labels for the Phase 15 productivity study (decision #30). Apply with: make gh-labels
+- name: agent-built
+  color: "1f6feb"
+  description: "Code written mainly by an AI coding agent, reviewed by a human"
+- name: hand-built
+  color: "8250df"
+  description: "Code written mainly by hand"
+- name: "defect:money"
+  color: "d73a4a"
+  description: "Review found a money-arithmetic defect (float, rounding, currency)"
+- name: "defect:idempotency"
+  color: "d73a4a"
+  description: "Review found a re-run / idempotency defect"
+- name: "defect:weak-tests"
+  color: "d73a4a"
+  description: "Review found tests that would not catch the bug they claim to"
+- name: "defect:security"
+  color: "d73a4a"
+  description: "Review found a security defect (secrets, permissions, injection)"

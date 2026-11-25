@@ -1,0 +1,98 @@
+# CI for every pull request and every push to main (blueprint §13.1, static + unit levels).
+# Path filters live at JOB level, not workflow level: a workflow that never runs leaves a
+# required check pending forever, while a job skipped by `if:` reports "skipped" and passes.
+# Actions are pinned to commit SHAs (the tag is in the comment), so a moved tag cannot
+# change what runs.
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pull-requests: read }
+    outputs:
+      python: ${{ steps.f.outputs.python }}
+      jvm: ${{ steps.f.outputs.jvm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: f
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            python:
+              - '**/*.py'
+              - '**/pyproject.toml'
+              - 'uv.lock'
+              - 'contracts/**'
+              - 'agents/llm_config.yaml'
+              - '.github/workflows/ci.yml'
+            jvm:
+              - 'services/**'
+              - 'simulators/trade-generator/**'
+              - 'streaming/**'
+              - '**/*.gradle.kts'
+              - 'gradle/**'
+              - 'gradle.properties'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Decision #30: every PR says how it was built, for the Phase 15 productivity study.
+  build-label:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exactly one of agent-built / hand-built
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          n=$(echo "$LABELS" | jq '[.[] | select(. == "agent-built" or . == "hand-built")] | length')
+          if [ "$n" -ne 1 ]; then
+            echo "::error::Add exactly one label: agent-built or hand-built (found $n)."
+            exit 1
+          fi
+
+  python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy libs agents
+      - run: uv run pytest -q
+
+  jvm:
+    needs: changes
+    if: needs.changes.outputs.jvm == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: ./gradlew ktlintCheck test --no-daemon

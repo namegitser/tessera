@@ -3,20 +3,22 @@ name = "tessera"
 version = "0.0.0"
 description = "Tessera — investment data and AI operations platform (workspace root)"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-pipelines"]
+dependencies = ["tessera-core", "tessera-pipelines", "tessera-hello-kafka", "tessera-agents"]
 
 [dependency-groups]
-dev = ["pytest", "hypothesis", "mypy", "ruff"]
+dev = ["pytest", "hypothesis", "mypy", "ruff", "types-pyyaml"]
 
 [tool.uv]
 package = false # the root is a virtual project: it only ties the workspace together
 
 [tool.uv.workspace]
-members = ["libs/tessera_core", "pipelines"]
+members = ["libs/tessera_core", "pipelines", "simulators/hello_kafka", "agents"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
 tessera-pipelines = { workspace = true }
+tessera-hello-kafka = { workspace = true }
+tessera-agents = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -26,7 +28,7 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
 
 [tool.ruff.lint.isort]
-known-first-party = ["tessera_core"]
+known-first-party = ["tessera_core", "tessera_agents"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
@@ -38,3 +40,5 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+# Third-party noise only (pydantic warnings raised inside litellm's own type definitions).
+filterwarnings = ["ignore::UserWarning:pydantic._internal._generate_schema"]

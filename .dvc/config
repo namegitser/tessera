@@ -1,0 +1,6 @@
+[core]
+    autostage = true
+    remote = seaweedfs
+['remote "seaweedfs"']
+    url = s3://dvc/tessera
+    endpointurl = http://localhost:8333
