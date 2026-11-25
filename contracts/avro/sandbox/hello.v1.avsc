@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "Hello",
+  "namespace": "tessera.sandbox.v1",
+  "doc": "Sandbox record proving the Kafka + Avro + Schema Registry path. Deleted after Phase 01.",
+  "fields": [
+    {"name": "book_id", "type": "string"},
+    {"name": "version", "type": "int"},
+    {
+      "name": "price",
+      "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}
+    }
+  ]
+}

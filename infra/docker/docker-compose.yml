@@ -97,7 +97,9 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false" # topics come from a script, never from a typo
       KAFKA_HEAP_OPTS: "-Xms384m -Xmx384m"
     ports: ["9092:9092"]
-    volumes: ["kafka-data:/var/lib/kafka/data"]
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+      - ./kafka:/scripts:ro # create-topics.sh
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 >/dev/null 2>&1"]
       interval: 10s

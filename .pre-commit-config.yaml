@@ -28,7 +28,7 @@ repos:
     hooks:
       - id: mypy
         name: mypy (strict)
-        entry: uv run mypy libs
+        entry: uv run mypy libs agents
         language: system
         types: [python]
         pass_filenames: false
