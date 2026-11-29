@@ -1,7 +1,8 @@
 """Phase 01 acceptance spec: security master identifier lookup and resolution (blueprint §6.1).
 
 Black-box over HTTP against a running service (TESSERA_SECMASTER_URL, default
-http://localhost:8090). Until Phase 01 builds it, every call fails, which strict xfail expects.
+http://localhost:8090). Start it with `make up && make secmaster-run`; when it is not running
+(e.g. in CI) the tests are skipped. The resolve test calls the real OpenFIGI API.
 """
 
 import json
@@ -11,9 +12,18 @@ import urllib.request
 
 import pytest
 
-pytestmark = pytest.mark.xfail(strict=True, reason="spec for Phase 01: security master API")
-
 BASE = os.environ.get("TESSERA_SECMASTER_URL", "http://localhost:8090")
+
+
+def _service_up() -> bool:
+    try:
+        with urllib.request.urlopen(BASE + "/actuator/health", timeout=2):  # noqa: S310
+            return True
+    except OSError:
+        return False
+
+
+pytestmark = pytest.mark.skipif(not _service_up(), reason=f"security master not running at {BASE}")
 
 
 def _call(method: str, path: str, body: dict[str, str] | None = None) -> tuple[int, dict[str, str]]:
