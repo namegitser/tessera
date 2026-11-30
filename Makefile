@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test hello-iceberg hello-kafka topics registry-config gh-labels env-check
+.PHONY: help up down ps logs test hello-iceberg hello-kafka topics registry-config gh-labels secmaster-run env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -48,3 +48,6 @@ hello-kafka: topics registry-config ## produce one Avro record and consume it ba
 
 gh-labels: ## create/update GitHub labels from .github/labels.yml (needs gh auth)
 	uv run python .github/sync_labels.py
+
+secmaster-run: env-check ## run the security master on :8090 against the Compose Postgres
+	set -a && . ./.env && set +a && ./gradlew :services:security-master:bootRun

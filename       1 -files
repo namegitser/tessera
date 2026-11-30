@@ -1,0 +1,10 @@
+*   [33ma8648e9[m[33m ([m[1;36mHEAD -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m Merge pull request #1 from namegitser/p00-session2
+[31m|[m[32m\[m
+[31m|[m * [33mee77ea8[m[33m ([m[1;31morigin/p00-session2[m[33m)[m fix(ci): let gitleaks read pull request commits (pull-requests: read)
+[31m|[m * [33m17f40fd[m fix: sync GitHub labels via gh api (works with older gh without 'gh label')
+[31m|[m * [33m7d7daee[m chore: P00 session 2 — Kafka/Avro, CI, DVC, ADRs, AGENTS.md, LLM gateway stub
+[31m|[m[31m/[m
+* [33m80a2f31[m chore: P00 session 1 — repo skeleton, toolchain, core stack, Iceberg hello world
+* [33m34677c4[m[33m ([m[mrefs/agents/d65c7b13-94cf-449b-97f9-da4f9817cd14/checkpoints/turn/8[m[33m)[m Agent host session d65c7b13-94cf-449b-97f9-da4f9817cd14 - turn 8
+* [33md979678[m Agent host session d65c7b13-94cf-449b-97f9-da4f9817cd14 - turn 8 start
+* [33m0b87fd2[m[33m ([m[mrefs/agents/d65c7b13-94cf-449b-97f9-da4f9817cd14/checkpoints/turn/7[m[33m)[m Agent host session d65c7b13-94cf-449b-97f9-da4f9817cd14 - turn 7

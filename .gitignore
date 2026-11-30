@@ -3,6 +3,7 @@
 /Phases/
 /claude_explains/
 /initial_doc/
+/phases_by_hand/
 
 # Secrets and local config (twelve-factor: .env.example is committed, .env never is)
 .env
