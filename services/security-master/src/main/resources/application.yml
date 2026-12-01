@@ -27,3 +27,8 @@ tessera:
     timeout-millis: 5000
     max-attempts: 3 # 1 try + 2 retries on 429/5xx/timeouts
     backoff-millis: 500 # doubled each retry, plus jitter
+  relay: # outbox -> reference.securities.v1 (P01 deep dive §4)
+    enabled: ${TESSERA_RELAY_ENABLED:true}
+    bootstrap-servers: ${TESSERA_KAFKA_BOOTSTRAP:localhost:9092}
+    schema-registry-url: ${TESSERA_SCHEMA_REGISTRY_URL:http://localhost:8081}
+    poll-millis: 500

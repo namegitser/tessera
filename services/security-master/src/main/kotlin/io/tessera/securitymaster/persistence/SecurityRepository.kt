@@ -10,16 +10,18 @@ import java.util.UUID
 /** A brand-new security with everything written in its creating transaction. */
 data class NewSecurity(
     val securityId: UUID,
+    val status: String, // PENDING (resolved) or ACTIVE (steward create)
     val validFrom: LocalDate,
     val name: String,
     val assetClass: String?,
     val securityType: String?,
+    val currency: String? = null,
+    val primaryMic: String? = null,
     val xrefs: List<IdentifierRef>,
     val observations: Map<String, String>, // attribute -> value, all from one source
     val observationSource: String,
     val taskKinds: List<String>,
     val taskPayload: String,
-    val outboxPayload: String,
 )
 
 data class VersionRow(
@@ -76,9 +78,10 @@ class SecurityRepository(
             .orElse(null)
 
     /**
-     * Creates the security, version 1, identifiers, observations, steward tasks and the outbox
-     * row in ONE transaction. Returns false if the id already existed: a concurrent resolve of
-     * the same identifier won the race (same deterministic id), and nothing is written.
+     * Creates the security, version 1, identifiers, observations and steward tasks. Runs inside
+     * the caller's transaction, which also writes the outbox row. Returns false if the id
+     * already existed: a concurrent create of the same identifier won the race (same
+     * deterministic id), and nothing is written.
      */
     @Transactional
     fun create(s: NewSecurity): Boolean {
@@ -87,23 +90,27 @@ class SecurityRepository(
                 .sql(
                     """
                     INSERT INTO security (security_id, status, current_version)
-                    VALUES (:id, 'PENDING', 1) ON CONFLICT (security_id) DO NOTHING
+                    VALUES (:id, :status, 1) ON CONFLICT (security_id) DO NOTHING
                     """,
                 ).param("id", s.securityId)
+                .param("status", s.status)
                 .update()
         if (inserted == 0) return false
 
         jdbc
             .sql(
                 """
-                INSERT INTO security_version (security_id, version, valid_from, name, asset_class, security_type)
-                VALUES (:id, 1, :from, :name, :assetClass, :securityType)
+                INSERT INTO security_version
+                    (security_id, version, valid_from, name, asset_class, security_type, currency, primary_mic)
+                VALUES (:id, 1, :from, :name, :assetClass, :securityType, :currency, :primaryMic)
                 """,
             ).param("id", s.securityId)
             .param("from", s.validFrom)
             .param("name", s.name)
             .param("assetClass", s.assetClass)
             .param("securityType", s.securityType)
+            .param("currency", s.currency)
+            .param("primaryMic", s.primaryMic)
             .update()
 
         for (x in s.xrefs) {
@@ -145,15 +152,6 @@ class SecurityRepository(
                 .param("payload", s.taskPayload)
                 .update()
         }
-        jdbc
-            .sql(
-                """
-                INSERT INTO outbox (aggregate_id, aggregate_version, event_type, payload)
-                VALUES (:id, 1, 'SecurityCreated', :payload::jsonb)
-                """,
-            ).param("id", s.securityId)
-            .param("payload", s.outboxPayload)
-            .update()
         return true
     }
 

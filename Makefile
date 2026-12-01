@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test hello-iceberg hello-kafka topics registry-config gh-labels secmaster-run env-check
+.PHONY: help up down ps logs test hello-iceberg hello-kafka topics registry-config gh-labels secmaster-run schemas compaction-demo env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -35,7 +35,7 @@ test: ## unit tests: Python and JVM
 hello-iceberg: env-check ## write and read one row in tessera.bronze.smoke_test
 	JAVA_HOME=$(SPARK_JAVA_HOME) uv run python pipelines/spark_jobs/hello_iceberg.py
 
-topics: env-check ## create Kafka topics (idempotent)
+topics: env-check ## create Kafka topics from infra/docker/kafka/topics.yaml (idempotent)
 	$(COMPOSE) exec -T kafka bash /scripts/create-topics.sh
 
 registry-config: ## set Schema Registry global compatibility to BACKWARD (explicit, not default)
@@ -51,3 +51,9 @@ gh-labels: ## create/update GitHub labels from .github/labels.yml (needs gh auth
 
 secmaster-run: env-check ## run the security master on :8090 against the Compose Postgres
 	set -a && . ./.env && set +a && ./gradlew :services:security-master:bootRun
+
+schemas: registry-config ## register value schemas + per-subject compatibility from topics.yaml
+	uv run --with pyyaml python contracts/register_schemas.py
+
+compaction-demo: env-check ## watch a compacted topic drop old versions (~3 min, needs `make schemas`)
+	bash infra/docker/kafka/compaction-demo.sh

@@ -1,6 +1,9 @@
 package io.tessera.securitymaster.api
 
 import io.tessera.securitymaster.domain.IdType
+import io.tessera.securitymaster.golden.IdentifierConflictException
+import io.tessera.securitymaster.golden.StewardCreate
+import io.tessera.securitymaster.golden.StewardService
 import io.tessera.securitymaster.persistence.SecurityRepository
 import io.tessera.securitymaster.persistence.VersionRow
 import io.tessera.securitymaster.persistence.XrefRow
@@ -54,6 +57,24 @@ data class ResolveResponse(
     val status: String,
 )
 
+data class IdentifierInput(
+    val idType: IdType,
+    val idValue: String,
+    val mic: String? = null,
+)
+
+/** Steward create request body (snake_case JSON). */
+data class CreateRequest(
+    val name: String,
+    val source: String = "MANUAL",
+    val securityType: String? = null,
+    val assetClass: String? = null,
+    val currency: String? = null,
+    val primaryMic: String? = null,
+    val validFrom: LocalDate? = null,
+    val identifiers: List<IdentifierInput> = emptyList(),
+)
+
 class SecurityNotFoundException(
     message: String,
 ) : RuntimeException(message)
@@ -84,8 +105,30 @@ private fun identifierFrom(
 class SecurityController(
     private val repo: SecurityRepository,
     private val resolution: ResolutionService,
+    private val steward: StewardService,
     private val clock: Clock,
 ) {
+    /** Validated create by a data steward: 201, 400 invalid, 409 identifier already mapped. */
+    @PostMapping
+    fun create(
+        @RequestBody req: CreateRequest,
+    ): ResponseEntity<ResolveResponse> {
+        val id =
+            steward.create(
+                StewardCreate(
+                    name = req.name,
+                    source = req.source,
+                    securityType = req.securityType,
+                    assetClass = req.assetClass,
+                    currency = req.currency,
+                    primaryMic = req.primaryMic,
+                    validFrom = req.validFrom ?: LocalDate.now(clock),
+                    identifiers = req.identifiers.map { IdentifierRef(it.idType, it.idValue, it.mic.orEmpty()) },
+                ),
+            )
+        return ResponseEntity.status(HttpStatus.CREATED).body(ResolveResponse(id, repo.status(id)!!))
+    }
+
     @GetMapping("/{id}")
     fun byId(
         @PathVariable id: UUID,
@@ -149,6 +192,9 @@ class ApiErrors {
 
     @ExceptionHandler(IdentifierNotFoundException::class)
     fun unknownAtOpenFigi(e: IdentifierNotFoundException) = problem(HttpStatus.UNPROCESSABLE_CONTENT, e)
+
+    @ExceptionHandler(IdentifierConflictException::class)
+    fun conflict(e: IdentifierConflictException) = problem(HttpStatus.CONFLICT, e)
 
     private fun problem(
         status: HttpStatus,

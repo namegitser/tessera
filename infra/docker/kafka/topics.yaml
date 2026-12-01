@@ -1,0 +1,26 @@
+# Declarative topic list (P01 "Kafka topics"). Applied idempotently by:
+#   make topics   -> create-topics.sh (partitions, configs)
+#   make schemas  -> contracts/register_schemas.py (value schema + compatibility per subject)
+# Keep the format flat (one "key: value" per line): create-topics.sh parses it with awk.
+# Replication factor 1 locally; 3 on MSK with min.insync.replicas=2.
+topics:
+  - name: trading.trade_events.v1
+    partitions: 6
+    config: retention.ms=2592000000,cleanup.policy=delete
+    schema: contracts/avro/trading/trade_event.v1.avsc
+    compatibility: BACKWARD
+  - name: reference.securities.v1
+    partitions: 3
+    config: cleanup.policy=compact
+    schema: contracts/avro/reference/security_state.v1.avsc
+    compatibility: BACKWARD_TRANSITIVE # compacted: old versions are read forever
+  - name: market.ticks.v1
+    partitions: 12
+    config: retention.ms=259200000,cleanup.policy=delete
+    schema: contracts/avro/market/tick.v1.avsc
+    compatibility: BACKWARD
+  - name: sandbox.hello.v1 # P00 hello world; removed with simulators/hello_kafka
+    partitions: 1
+    config: retention.ms=86400000,cleanup.policy=delete
+    schema: contracts/avro/sandbox/hello.v1.avsc
+    compatibility: BACKWARD

@@ -31,7 +31,7 @@ import java.util.concurrent.Executors
  * Spec for POST /securities/resolve (P01 deep dive §2): real Postgres (Testcontainers),
  * fake OpenFIGI (WireMock). Written before the implementation.
  */
-@SpringBootTest
+@SpringBootTest(properties = ["tessera.relay.enabled=false"]) // no Kafka here: OutboxRelayIT covers it
 @Testcontainers
 class ResolutionServiceIT(
     @Autowired private val context: WebApplicationContext,

@@ -1,0 +1,35 @@
+{
+  "type": "record",
+  "name": "SecurityState",
+  "namespace": "tessera.reference.v1",
+  "doc": "FULL current state of one security, never a delta (P01). Topic reference.securities.v1 (compacted), key = security_id. Consumers ignore a record whose version is lower than one they hold.",
+  "fields": [
+    {"name": "security_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "version", "type": "int"},
+    {"name": "status", "type": {"type": "enum", "name": "SecurityStatus",
+      "symbols": ["PENDING", "ACTIVE", "DELISTED", "MATURED", "MERGED"]}},
+    {"name": "valid_from", "type": {"type": "int", "logicalType": "date"}},
+    {"name": "recorded_at", "type": {"type": "long", "logicalType": "timestamp-millis"},
+     "doc": "Knowledge time: when the security master recorded this version."},
+    {"name": "name", "type": "string"},
+    {"name": "asset_class", "type": ["null", "string"], "default": null,
+     "doc": "Nullable: a PENDING security may not have it yet."},
+    {"name": "security_type", "type": ["null", "string"], "default": null},
+    {"name": "currency", "type": ["null", "string"], "default": null, "doc": "ISO 4217."},
+    {"name": "primary_mic", "type": ["null", "string"], "default": null},
+    {"name": "country_of_risk", "type": ["null", "string"], "default": null},
+    {"name": "issuer_lei", "type": ["null", "string"], "default": null},
+    {"name": "lot_size", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}},
+    {"name": "tick_size", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}},
+    {"name": "identifiers", "type": {"type": "array", "items": {
+      "type": "record", "name": "SecurityIdentifier", "fields": [
+        {"name": "id_type", "type": "string"},
+        {"name": "id_value", "type": "string"},
+        {"name": "mic", "type": "string", "doc": "Empty when exchange-independent."},
+        {"name": "valid_from", "type": {"type": "int", "logicalType": "date"}},
+        {"name": "valid_to", "type": ["null", {"type": "int", "logicalType": "date"}], "default": null}
+      ]}}},
+    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"},
+     "doc": "When the relay published the record (UTC)."}
+  ]
+}
