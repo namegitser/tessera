@@ -2,9 +2,11 @@ package io.tessera.securitymaster.resolve
 
 import io.tessera.securitymaster.domain.IdType
 import io.tessera.securitymaster.domain.SecurityIds
+import io.tessera.securitymaster.outbox.OutboxWriter
 import io.tessera.securitymaster.persistence.NewSecurity
 import io.tessera.securitymaster.persistence.SecurityRepository
 import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.json.JsonMapper
 import java.time.LocalDate
 import java.util.UUID
@@ -28,6 +30,8 @@ class IdentifierNotFoundException(
 class ResolutionService(
     private val repo: SecurityRepository,
     private val openFigi: OpenFigiClient,
+    private val outbox: OutboxWriter,
+    private val tx: TransactionTemplate,
 ) {
     private val json = JsonMapper.builder().build()
 
@@ -43,7 +47,9 @@ class ResolutionService(
         if (figi is FigiResult.NoMatch) throw IdentifierNotFoundException("OpenFIGI found no security for ${ref.key()}")
 
         val id = SecurityIds.forKey(ref.key())
-        val created = repo.create(newSecurity(id, ref, asOf, figi)) // 7. one transaction
+        // 7. One transaction: the security and its outbox row commit (or roll back) together.
+        val security = newSecurity(id, ref, asOf, figi)
+        val created = tx.execute { repo.create(security).also { if (it) outbox.write(id, "SecurityCreated") } }
         // Lost the race to a concurrent resolve of the same identifier: return what it created.
         return ResolveResult(id, repo.status(id)!!, created)
     }
@@ -81,6 +87,7 @@ class ResolutionService(
             )
         return NewSecurity(
             securityId = id,
+            status = "PENDING",
             validFrom = asOf,
             name = listing?.name ?: "PENDING ${ref.key()}",
             assetClass = listing?.marketSector,
@@ -90,16 +97,6 @@ class ResolutionService(
             observationSource = if (listing != null) "OPENFIGI" else "REQUEST",
             taskKinds = tasks,
             taskPayload = payload,
-            outboxPayload =
-                json.writeValueAsString(
-                    mapOf(
-                        "security_id" to id.toString(),
-                        "version" to 1,
-                        "status" to "PENDING",
-                        "name" to (listing?.name ?: "PENDING ${ref.key()}"),
-                        "identifiers" to xrefs.map { mapOf("type" to it.type.name, "value" to it.value, "mic" to it.mic) },
-                    ),
-                ),
         )
     }
 

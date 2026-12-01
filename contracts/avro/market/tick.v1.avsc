@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "Tick",
+  "namespace": "tessera.market.v1",
+  "doc": "One intraday price tick (blueprint §3.3). Topic market.ticks.v1, key = security_id.",
+  "fields": [
+    {"name": "security_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "ts", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "price", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}},
+    {"name": "currency", "type": "string", "doc": "ISO 4217."},
+    {"name": "seq", "type": "long", "doc": "Per security per day, starting at 0."},
+    {"name": "source", "type": "string", "default": "REPLAY"}
+  ]
+}

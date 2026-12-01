@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
-# Create Kafka topics. Idempotent: safe to run on every `make topics`.
-# Auto-creation is disabled on the broker, so a topic exists only if it is listed here.
-# Runs inside the kafka container: `docker compose exec kafka bash /scripts/create-topics.sh`.
+# Create the Kafka topics listed in topics.yaml. Idempotent: run it any number of times.
+# Auto-creation is disabled on the broker, so a topic exists only if it is listed there.
+# Runs inside the kafka container (make topics). The image has no YAML tool, so the flat
+# "key: value" format of topics.yaml is parsed with awk.
 set -euo pipefail
 
 BOOTSTRAP="${BOOTSTRAP:-kafka:29092}"
 KT=/opt/kafka/bin/kafka-topics.sh
+SPEC="${SPEC:-/scripts/topics.yaml}"
 
-# name | partitions | config (comma-separated)
-TOPICS=(
-  "sandbox.hello.v1|1|retention.ms=86400000,cleanup.policy=delete"
-)
+# Emit one "name|partitions|config" line per topic.
+specs=$(awk '
+  /^[[:space:]]*- name:/ { if (name) print name "|" parts "|" cfg; name=$3; parts=""; cfg="" }
+  /^[[:space:]]*partitions:/ { parts=$2 }
+  /^[[:space:]]*config:/ { cfg=$2 }
+  END { if (name) print name "|" parts "|" cfg }
+' "$SPEC")
 
-for spec in "${TOPICS[@]}"; do
-  IFS='|' read -r name partitions config <<<"$spec"
+while IFS='|' read -r name partitions config; do
   config_args=()
   IFS=',' read -ra pairs <<<"$config"
   for kv in "${pairs[@]}"; do config_args+=(--config "$kv"); done
@@ -21,4 +25,4 @@ for spec in "${TOPICS[@]}"; do
     --topic "$name" --partitions "$partitions" --replication-factor 1 \
     "${config_args[@]}" >/dev/null
   echo "topic ready: $name ($partitions partitions; $config)"
-done
+done <<<"$specs"

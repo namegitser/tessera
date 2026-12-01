@@ -12,7 +12,7 @@ import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.postgresql.PostgreSQLContainer
 
-@SpringBootTest
+@SpringBootTest(properties = ["tessera.relay.enabled=false"]) // no Kafka here: OutboxRelayIT covers it
 @Testcontainers
 class SecurityMasterApplicationTests(
     @Autowired private val context: WebApplicationContext,
