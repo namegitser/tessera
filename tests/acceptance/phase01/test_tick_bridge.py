@@ -1,20 +1,16 @@
 """Phase 01 acceptance spec: the tick replayer's Brownian bridge (blueprint §3.3, P01 deep dive).
 
-Written in Phase 00, before the code exists. strict=True: the moment the implementation makes
-a test pass, the unexpected pass fails CI, forcing the marker to be removed.
+Written in Phase 00 as xfail(strict=True); the marker was removed in P01 session 3A when
+tick_replayer.bridge made these pass.
 """
 
 from decimal import Decimal
-
-import pytest
-
-pytestmark = pytest.mark.xfail(strict=True, reason="spec for Phase 01: tick replayer bridge")
 
 PREV, CLOSE, TICK = Decimal("110.00"), Decimal("115.00"), Decimal("0.01")
 
 
 def _path(seed: int) -> list[Decimal]:
-    from tick_replayer.bridge import bridge_path  # type: ignore[import-not-found]
+    from tick_replayer.bridge import bridge_path
 
     path: list[Decimal] = bridge_path(PREV, CLOSE, 0.02, 390, TICK, seed)
     return path

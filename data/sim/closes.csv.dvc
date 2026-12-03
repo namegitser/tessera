@@ -1,0 +1,5 @@
+outs:
+- md5: c6aba652071d2d700280d48af92c0109
+  size: 402513
+  hash: md5
+  path: closes.csv

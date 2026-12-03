@@ -1,6 +1,8 @@
 package io.tessera.securitymaster.api
 
 import io.tessera.securitymaster.domain.IdType
+import io.tessera.securitymaster.golden.Activation
+import io.tessera.securitymaster.golden.ActivationConflictException
 import io.tessera.securitymaster.golden.IdentifierConflictException
 import io.tessera.securitymaster.golden.StewardCreate
 import io.tessera.securitymaster.golden.StewardService
@@ -75,6 +77,14 @@ data class CreateRequest(
     val identifiers: List<IdentifierInput> = emptyList(),
 )
 
+/** Steward activation request body (snake_case JSON); currency and primary_mic are required. */
+data class ActivateRequest(
+    val currency: String? = null,
+    val primaryMic: String? = null,
+    val ticker: String? = null,
+    val validFrom: LocalDate? = null,
+)
+
 class SecurityNotFoundException(
     message: String,
 ) : RuntimeException(message)
@@ -127,6 +137,23 @@ class SecurityController(
                 ),
             )
         return ResponseEntity.status(HttpStatus.CREATED).body(ResolveResponse(id, repo.status(id)!!))
+    }
+
+    /** Steward activation: 200 (also for an identical repeat), 400 invalid, 404 unknown, 409 not allowed. */
+    @PostMapping("/{id}/activate")
+    fun activate(
+        @PathVariable id: UUID,
+        @RequestBody req: ActivateRequest,
+    ): ResolveResponse {
+        val activation =
+            Activation(
+                currency = requireNotNull(req.currency) { "currency is required" },
+                primaryMic = requireNotNull(req.primaryMic) { "primary_mic is required" },
+                ticker = req.ticker,
+                validFrom = req.validFrom ?: LocalDate.now(clock),
+            )
+        val status = steward.activate(id, activation) ?: throw SecurityNotFoundException("no security $id")
+        return ResolveResponse(id, status)
     }
 
     @GetMapping("/{id}")
@@ -195,6 +222,9 @@ class ApiErrors {
 
     @ExceptionHandler(IdentifierConflictException::class)
     fun conflict(e: IdentifierConflictException) = problem(HttpStatus.CONFLICT, e)
+
+    @ExceptionHandler(ActivationConflictException::class)
+    fun activationConflict(e: ActivationConflictException) = problem(HttpStatus.CONFLICT, e)
 
     private fun problem(
         status: HttpStatus,

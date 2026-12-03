@@ -20,6 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-// Later phases add :simulators:trade-generator and :streaming:flink-positions.
+// Later phases add :streaming:flink-positions.
 include(":services:security-master")
+include(":simulators:trade-generator")
 include(":contracts") // Avro contract tests (schemas themselves live in contracts/avro)

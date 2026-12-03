@@ -30,6 +30,8 @@
      "doc": "In trade_currency."},
     {"name": "counterparty_id", "type": "string", "doc": "Executing broker."},
     {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"},
-     "doc": "When the OMS emitted the event (UTC)."}
+     "doc": "When the OMS emitted the event (UTC)."},
+    {"name": "order_id", "type": ["null", "string"], "default": null,
+     "doc": "Groups the executions of one order (open question #18). Optional: old records read as null."}
   ]
 }

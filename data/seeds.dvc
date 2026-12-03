@@ -1,0 +1,6 @@
+outs:
+- md5: 2714e792ffb8a33f8617cd2fb691548e.dir
+  size: 38765
+  nfiles: 4
+  hash: md5
+  path: seeds
