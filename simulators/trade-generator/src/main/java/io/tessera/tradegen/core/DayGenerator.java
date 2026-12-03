@@ -1,10 +1,13 @@
 package io.tessera.tradegen.core;
 
+import io.tessera.tradegen.core.FaultRecord.FaultType;
 import io.tessera.tradegen.core.TradeEvent.EventType;
 import io.tessera.tradegen.core.TradeEvent.Side;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -33,6 +36,10 @@ public final class DayGenerator {
     /** Momentum tilts a target weight by 5 % of its size toward the trailing return (design addition). */
     private static final BigDecimal MOMENTUM_TILT = new BigDecimal("0.05");
     private static final long CANCEL_AFTER_MINUTES = 30;
+    /** A late trade reaches the books the next business morning, around 08:30 (blueprint §17.2). */
+    private static final LocalTime LATE_ARRIVAL = LocalTime.of(8, 30);
+    /** An amended quantity moves by 10 % (at least one lot), deep dive §7 "Fault injection". */
+    private static final BigDecimal AMEND_QUANTITY = new BigDecimal("0.10");
     private static final BigDecimal BP = new BigDecimal("10000");
     private static final DateTimeFormatter COMPACT = DateTimeFormatter.BASIC_ISO_DATE;
 
@@ -44,7 +51,7 @@ public final class DayGenerator {
     public DayGenerator(GeneratorConfig config, Prices prices) {
         this.config = config;
         this.prices = prices;
-        State seed = new State(new TreeMap<>(), List.of(), List.of());
+        State seed = new State(new TreeMap<>(), List.of(), List.of(), List.of());
         for (Book book : config.books()) {
             Map<UUID, BigDecimal> positions = new TreeMap<>();
             book.seed().forEach(h -> positions.put(h.securityId(), h.quantity()));
@@ -56,24 +63,35 @@ public final class DayGenerator {
 
     /** All events emitted on {@code date}, for every book, sorted by event time. */
     public List<TradeEvent> generate(LocalDate date) {
+        return stateAfter(date).events();
+    }
+
+    /** The faults injected into {@code date}'s events (empty when all fault rates are zero). */
+    public List<FaultRecord> faults(LocalDate date) {
+        return stateAfter(date).faults();
+    }
+
+    private State stateAfter(LocalDate date) {
         if (!date.isAfter(config.seedDate())) {
-            return List.of(); // the seed is the position at the seed date's close: nothing before
+            return new State(Map.of(), List.of(), List.of(), List.of()); // nothing happens before the seed
         }
         while (closes.lastKey().isBefore(date)) {
             LocalDate next = closes.lastKey().plusDays(1);
             closes.put(next, replay(next, closes.lastEntry().getValue()));
         }
-        return closes.get(date).events();
+        return closes.get(date);
     }
 
-    /** Positions after the close, trades still waiting to settle, and that day's events. */
-    private record State(Map<String, Map<UUID, BigDecimal>> positions, List<TradeEvent> unsettled, List<TradeEvent> events) {}
+    /** Positions after the close, trades still waiting to settle, that day's events and faults. */
+    private record State(
+            Map<String, Map<UUID, BigDecimal>> positions, List<TradeEvent> unsettled, List<TradeEvent> events, List<FaultRecord> faults) {}
 
     private State replay(LocalDate day, State before) {
         Map<String, Map<UUID, BigDecimal>> positions = new TreeMap<>();
         before.positions().forEach((book, p) -> positions.put(book, new TreeMap<>(p)));
         List<TradeEvent> events = new ArrayList<>();
         List<TradeEvent> unsettled = new ArrayList<>();
+        List<FaultRecord> faults = new ArrayList<>();
 
         for (Book book : config.books().stream().sorted(Comparator.comparing(Book::bookId)).toList()) {
             List<TradeEvent> waiting = before.unsettled().stream().filter(t -> t.bookId().equals(book.bookId())).toList();
@@ -88,13 +106,13 @@ public final class DayGenerator {
                     unsettled.add(t);
                 }
             }
-            new BookDay(book, day, positions.get(book.bookId()), events, unsettled).run();
+            new BookDay(book, day, positions.get(book.bookId()), events, unsettled, faults).run();
         }
         events.sort(Comparator.comparing(TradeEvent::eventTime)
                 .thenComparing(TradeEvent::bookId)
                 .thenComparing(TradeEvent::tradeId)
                 .thenComparing(TradeEvent::eventType));
-        return new State(positions, List.copyOf(unsettled), List.copyOf(events));
+        return new State(positions, List.copyOf(unsettled), List.copyOf(events), List.copyOf(faults));
     }
 
     /** One book on one business day: orders from the strategy, executions, lifecycle. */
@@ -104,22 +122,27 @@ public final class DayGenerator {
         private final Map<UUID, BigDecimal> positions;
         private final List<TradeEvent> events;
         private final List<TradeEvent> unsettled;
+        private final List<FaultRecord> faults;
         private final RandomGenerator orders;
         private final RandomGenerator executions;
         private final RandomGenerator lifecycle;
+        private final RandomGenerator faultStream; // its own stream: fault rates never change other trades
         private final Map<UUID, Holding> holdings = new TreeMap<>();
         private int orderCount;
         private int tradeCount;
 
-        BookDay(Book book, LocalDate day, Map<UUID, BigDecimal> positions, List<TradeEvent> events, List<TradeEvent> unsettled) {
+        BookDay(Book book, LocalDate day, Map<UUID, BigDecimal> positions, List<TradeEvent> events, List<TradeEvent> unsettled,
+                List<FaultRecord> faults) {
             this.book = book;
             this.day = day;
             this.positions = positions;
             this.events = events;
             this.unsettled = unsettled;
+            this.faults = faults;
             this.orders = Rng.stream(config.masterSeed(), day, "orders:" + book.bookId());
             this.executions = Rng.stream(config.masterSeed(), day, "executions:" + book.bookId());
             this.lifecycle = Rng.stream(config.masterSeed(), day, "lifecycle:" + book.bookId());
+            this.faultStream = Rng.stream(config.masterSeed(), day, "faults:" + book.bookId());
             book.seed().forEach(h -> holdings.put(h.securityId(), h));
         }
 
@@ -173,17 +196,8 @@ public final class DayGenerator {
             if (quantity.signum() == 0) {
                 return;
             }
-            BigDecimal held = positions.get(id);
-            if (change.signum() > 0) { // buying: first cover any short, then buy
-                BigDecimal cover = held.signum() < 0 ? quantity.min(held.negate()) : BigDecimal.ZERO;
-                leg(id, Side.BUY_TO_COVER, cover);
-                leg(id, Side.BUY, quantity.subtract(cover));
-            } else { // selling: first sell what we own, then (if allowed) sell short
-                BigDecimal sell = held.signum() > 0 ? quantity.min(held) : BigDecimal.ZERO;
-                leg(id, Side.SELL, sell);
-                if (book.shorts()) {
-                    leg(id, Side.SHORT_SELL, quantity.subtract(sell));
-                }
+            for (Sides.Leg leg : Sides.legs(change.signum() > 0, quantity, positions.get(id), book.shorts())) {
+                leg(id, leg.side(), leg.quantity());
             }
         }
 
@@ -213,24 +227,108 @@ public final class DayGenerator {
 
         private void execution(UUID id, Side side, BigDecimal quantity, BigDecimal price, LocalTime time, String broker, String orderId) {
             String tradeId = book.bookId() + "-" + day.format(COMPACT) + "-" + String.format("%06d", ++tradeCount);
-            BigDecimal fees = quantity.multiply(price).multiply(config.feeRate().get(book.currency()))
-                    .setScale(2, RoundingMode.HALF_UP); // round once, half-up, when booking
             TradeEvent trade = new TradeEvent(
                     eventId(tradeId, EventType.NEW, 1), tradeId, EventType.NEW, 1, config.fundId(), book.bookId(), id,
                     side, quantity, price, book.currency(), book.currency(), day, book.calendar().nextBusinessDay(day),
-                    config.commission().get(book.currency()), fees, broker, at(book, day, time), orderId);
-            events.add(trade);
+                    config.commission().get(book.currency()), fees(quantity, price), broker, at(book, day, time), orderId);
             positions.merge(id, trade.signedQuantity(), BigDecimal::add);
+            FaultDraws draws = FaultDraws.of(faultStream); // always the same draws per trade, used or not
 
-            // Lifecycle (own stream): a few trades are cancelled; the rest are allocated and await settlement.
+            // Lifecycle (own stream): a few trades are cancelled; a cancelled trade gets no faults.
             if (lifecycle.nextDouble() < config.cancelRate().doubleValue()) {
+                events.add(trade);
                 events.add(lifecycle(trade, EventType.CANCEL, 2, book, day, time.plusMinutes(CANCEL_AFTER_MINUTES)));
                 positions.merge(id, trade.signedQuantity().negate(), BigDecimal::add);
-            } else {
-                events.add(lifecycle(trade, EventType.ALLOCATE, 1, book, day, ALLOCATE_AT));
-                unsettled.add(trade);
+                return;
             }
+
+            GeneratorConfig.Faults rates = config.faults();
+            TradeEvent reported = trade; // the NEW event as the OMS emits it
+            TradeEvent booked = trade; // the version ALLOCATE and SETTLE carry
+            LocalDate allocateDay = day;
+            LocalTime allocateAt = ALLOCATE_AT;
+            if (draws.late() < rates.lateTrade().doubleValue()) {
+                // Late trade: executed on `day`, but reaches the books the next business morning.
+                LocalDate next = book.calendar().nextBusinessDay(day);
+                LocalTime arrival = LATE_ARRIVAL.plusMinutes(draws.lateMinutes());
+                reported = retimed(trade, at(book, next, arrival));
+                allocateDay = next;
+                allocateAt = arrival.plusMinutes(1); // never allocate before the trade arrives
+                fault(FaultType.LATE_TRADE, reported, Map.of(
+                        "delay_minutes", Long.toString(Duration.between(trade.eventTime(), reported.eventTime()).toMinutes()),
+                        "original_event_time", trade.eventTime().toString(),
+                        "new_event_time", reported.eventTime().toString()));
+            } else if (draws.amend() < rates.amend().doubleValue()) {
+                booked = amend(trade, draws, time);
+                events.add(booked);
+                positions.merge(id, booked.signedQuantity().subtract(trade.signedQuantity()), BigDecimal::add);
+                boolean quantityChanged = booked.quantity().compareTo(trade.quantity()) != 0;
+                fault(FaultType.AMENDED_TRADE, booked, Map.of(
+                        "field", quantityChanged ? "quantity" : "price",
+                        "old", (quantityChanged ? trade.quantity() : trade.price()).toPlainString(),
+                        "new", (quantityChanged ? booked.quantity() : booked.price()).toPlainString()));
+            }
+            events.add(reported);
+            if (draws.duplicate() < rates.duplicateEvent().doubleValue()) {
+                events.add(reported); // the identical event (same event_id, same bytes) a second time
+                fault(FaultType.DUPLICATE_EVENT, reported, Map.of("duplicated_event_id", reported.eventId().toString()));
+            }
+            events.add(lifecycle(booked, EventType.ALLOCATE, booked.version(), book, allocateDay, allocateAt));
+            unsettled.add(booked);
         }
+
+        /** AMEND (version 2) later the same day: quantity +-10 % (whole lots) or price a few bp (on the tick). */
+        private TradeEvent amend(TradeEvent t, FaultDraws draws, LocalTime filled) {
+            Holding h = holdings.get(t.securityId());
+            BigDecimal quantity = t.quantity();
+            BigDecimal price = t.price();
+            if (draws.amendQuantity()) {
+                BigDecimal lots = quantity.multiply(AMEND_QUANTITY).divide(h.lotSize(), 0, RoundingMode.DOWN).max(BigDecimal.ONE);
+                BigDecimal change = lots.multiply(h.lotSize());
+                quantity = draws.amendUp() || quantity.compareTo(change) <= 0 ? quantity.add(change) : quantity.subtract(change);
+            } else {
+                price = ExecutionModel.fillPrice(price, draws.amendUp() ? draws.priceBp() : -draws.priceBp(), h.tickSize());
+                if (price.compareTo(t.price()) == 0) { // too small to move a tick: move exactly one tick
+                    price = draws.amendUp() || t.price().compareTo(h.tickSize()) <= 0 ? price.add(h.tickSize()) : price.subtract(h.tickSize());
+                }
+            }
+            LocalTime when = filled.plusMinutes(draws.amendMinutes());
+            if (!when.isBefore(ALLOCATE_AT)) {
+                when = ALLOCATE_AT.minusMinutes(1); // amended before allocation, still the same day
+            }
+            return new TradeEvent(eventId(t.tradeId(), EventType.AMEND, 2), t.tradeId(), EventType.AMEND, 2, t.fundId(), t.bookId(),
+                    t.securityId(), t.side(), quantity, price, t.tradeCurrency(), t.settleCurrency(), t.tradeDate(), t.settleDate(),
+                    t.commission(), fees(quantity, price), t.counterpartyId(), at(book, day, when), t.orderId());
+        }
+
+        private void fault(FaultType type, TradeEvent event, Map<String, String> details) {
+            UUID faultId = Rng.nameUuid(config.masterSeed() + "|" + day + "|" + type + "|" + event.tradeId());
+            faults.add(new FaultRecord(faultId, day, type, event.tradeId(), event.eventId(), Map.copyOf(details)));
+        }
+
+        private BigDecimal fees(BigDecimal quantity, BigDecimal price) {
+            return quantity.multiply(price).multiply(config.feeRate().get(book.currency()))
+                    .setScale(2, RoundingMode.HALF_UP); // round once, half-up, when booking
+        }
+    }
+
+    /**
+     * The fault stream's draws for ONE trade. Always all eight, whether or not a fault fires, so
+     * raising one rate never shifts the draws of any other trade (faultStreamIndependent).
+     */
+    private record FaultDraws(double late, double amend, double duplicate, boolean amendQuantity, boolean amendUp,
+                              int lateMinutes, int amendMinutes, int priceBp) {
+        static FaultDraws of(RandomGenerator r) {
+            return new FaultDraws(r.nextDouble(), r.nextDouble(), r.nextDouble(), r.nextBoolean(), r.nextBoolean(),
+                    r.nextInt(30), r.nextInt(5, 121), r.nextInt(1, 11));
+        }
+    }
+
+    /** The same event at another time (a late trade keeps everything else). */
+    private static TradeEvent retimed(TradeEvent t, Instant eventTime) {
+        return new TradeEvent(t.eventId(), t.tradeId(), t.eventType(), t.version(), t.fundId(), t.bookId(), t.securityId(),
+                t.side(), t.quantity(), t.price(), t.tradeCurrency(), t.settleCurrency(), t.tradeDate(), t.settleDate(),
+                t.commission(), t.fees(), t.counterpartyId(), eventTime, t.orderId());
     }
 
     /** A follow-up event of an existing trade: same economics, new type/version/time. */

@@ -30,7 +30,7 @@ books:
     trades: false                # loans arrive as agent notices (P10), never as OMS trades
     seed_file: data/seeds/loans_TSR-PCRD.csv
 
-strategy: { rebalance_band_bp: 50, momentum_lookback_days: 20, noise_order_prob: "0.02" }
+strategy: { rebalance_band_bp: 10, momentum_lookback_days: 20, noise_order_prob: "0.02" }   # 10 bp: ~225 executions/day on the real seed (#127; 50 bp gave ~17)
 execution: { min_fills: 1, max_fills: 5, slippage_sd_bp: 3 }
 commission: { USD: "20.00", INR: "20.00" }   # per execution (USD 20.00 reproduces Domain Doc 22.2)
 fee_rate: { USD: "0", INR: "0.001" }         # fraction of principal (illustrative exchange/STT-style fees)

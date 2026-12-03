@@ -88,6 +88,33 @@ class DayGeneratorTest {
         }
     }
 
+    @Test
+    void faultStreamIndependent() {
+        // Raising the late-trade rate must not change any event of a trade that is not late in
+        // either run: faults draw from their own stream, a fixed number of draws per trade.
+        GeneratorConfig.Faults low = new GeneratorConfig.Faults(new java.math.BigDecimal("0.10"), java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO);
+        GeneratorConfig.Faults high = new GeneratorConfig.Faults(new java.math.BigDecimal("0.30"), java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO);
+        DayGenerator a = new DayGenerator(config(SEED, low), PRICES);
+        DayGenerator b = new DayGenerator(config(SEED, high), PRICES);
+        int lateInA = 0;
+        for (LocalDate d = GOLDEN_DAY; d.isBefore(LocalDate.of(2026, 3, 21)); d = d.plusDays(1)) {
+            Set<String> lateA = lateTrades(a, d);
+            Set<String> lateB = lateTrades(b, d);
+            assertThat(lateB).containsAll(lateA); // same draw u: u < 0.10 implies u < 0.30
+            lateInA += lateA.size();
+            List<String> eventsA = a.generate(d).stream().filter(e -> !lateB.contains(e.tradeId())).map(TradeEvent::canonical).toList();
+            List<String> eventsB = b.generate(d).stream().filter(e -> !lateB.contains(e.tradeId())).map(TradeEvent::canonical).toList();
+            assertThat(eventsB).isEqualTo(eventsA);
+        }
+        assertThat(lateInA).as("the test must actually see late trades").isPositive();
+    }
+
+    private static Set<String> lateTrades(DayGenerator generator, LocalDate day) {
+        return generator.faults(day).stream()
+                .filter(f -> f.faultType() == FaultRecord.FaultType.LATE_TRADE)
+                .map(FaultRecord::tradeId).collect(Collectors.toSet());
+    }
+
     private List<LocalDate> settleDates(LocalDate tradeDate, String book) {
         return generator.generate(tradeDate).stream()
                 .filter(e -> e.bookId().equals(book) && e.eventType() == NEW)

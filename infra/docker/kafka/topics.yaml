@@ -19,7 +19,7 @@ topics:
     config: retention.ms=259200000,cleanup.policy=delete
     schema: contracts/avro/market/tick.v1.avsc
     compatibility: BACKWARD
-  - name: sandbox.hello.v1 # P00 hello world; removed with simulators/hello_kafka
+  - name: sandbox.hello.v1 # P00 hello world; its producer was removed in P01 S3B, topic + schema kept as an example
     partitions: 1
     config: retention.ms=86400000,cleanup.policy=delete
     schema: contracts/avro/sandbox/hello.v1.avsc

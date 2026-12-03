@@ -21,6 +21,13 @@ JVM services (Kotlin + Spring Boot 4) and, later, Python services (FastAPI). Roo
 ## Commands
 `./gradlew test` · `./gradlew ktlintCheck` · `./gradlew --stop` after building (frees ~1 GB)
 
+Security master (P01): `make secmaster-run` (port 8090, loads `.env`; relay on unless
+`TESSERA_RELAY_ENABLED=false`) · `make topics` · `make schemas` (registers every value schema from
+`infra/docker/kafka/topics.yaml`; producers never auto-register) · `make compaction-demo`.
+`./gradlew --stop` also stops a service started with `bootRun`: stop the service first, or don't.
+Steward endpoints: `POST /securities` (create), `POST /securities/resolve`,
+`POST /securities/{id}/activate` (completes currency, primary MIC, ticker; one version + one event).
+
 ## Definition of done
 Root definition, plus: `./gradlew ktlintCheck test` green; new endpoints covered by a
 MockMvc or HTTP test.

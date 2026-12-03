@@ -18,4 +18,4 @@ Docker Compose (local), and later Terraform, Helm and observability configuratio
 
 ## Definition of done
 Root definition, plus: `make down && make up` returns with every service healthy, and the
-smoke checks (`make hello-iceberg`, `make hello-kafka`) still pass.
+smoke checks (`make hello-iceberg`, `make topics`, `make schemas`) still pass.

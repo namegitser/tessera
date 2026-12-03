@@ -1,7 +1,7 @@
 # Tessera: rules for coding agents
 
 Applies to every change in this repository. Component folders (`pipelines/`, `services/`,
-`ml/`, `agents/`, `infra/`) have their own `AGENTS.md` that narrow these rules: read it before
+`simulators/`, `ml/`, `agents/`, `infra/`) have their own `AGENTS.md` that narrow these rules: read it before
 working there.
 
 ## Scope

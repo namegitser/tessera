@@ -62,14 +62,18 @@ final class Fixture {
     };
 
     static GeneratorConfig config(long masterSeed) {
+        return config(masterSeed, GeneratorConfig.Faults.NONE);
+    }
+
+    static GeneratorConfig config(long masterSeed, GeneratorConfig.Faults faults) {
         Book usls = new Book("TSR-USLS", "USD", XNYS, ZoneId.of("America/New_York"),
-                LocalTime.of(9, 30), LocalTime.of(16, 0), new BigDecimal("3000000"), true,
+                LocalTime.of(9, 30), LocalTime.of(16, 0), LocalTime.of(16, 30), new BigDecimal("3000000"), true,
                 List.of("BRK-GS", "BRK-MS"),
                 List.of(new Holding(US_UP, new BigDecimal("10000"), BigDecimal.ONE, US_TICK),
                         new Holding(US_DOWN, new BigDecimal("-20000"), BigDecimal.ONE, US_TICK),
                         new Holding(US_FLAT, new BigDecimal("5000"), BigDecimal.ONE, US_TICK)));
         Book ineq = new Book("TSR-INEQ", "INR", XNSE, ZoneId.of("Asia/Kolkata"),
-                LocalTime.of(9, 15), LocalTime.of(15, 30), new BigDecimal("2000000"), false,
+                LocalTime.of(9, 15), LocalTime.of(15, 30), LocalTime.of(16, 0), new BigDecimal("2000000"), false,
                 List.of("BRK-KOTAK"),
                 List.of(new Holding(IN_UP, new BigDecimal("400"), BigDecimal.ONE, IN_TICK),
                         new Holding(IN_DOWN, new BigDecimal("800"), BigDecimal.ONE, IN_TICK)));
@@ -78,7 +82,8 @@ final class Fixture {
                 new GeneratorConfig.Execution(1, 5, 3),
                 Map.of("USD", new BigDecimal("20.00"), "INR", new BigDecimal("20.00")),
                 Map.of("USD", BigDecimal.ZERO, "INR", new BigDecimal("0.001")),
-                new BigDecimal("0.005"));
+                new BigDecimal("0.005"),
+                faults);
     }
 
     private Fixture() {}
