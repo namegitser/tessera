@@ -23,7 +23,8 @@ repos:
     hooks:
       - id: detect-secrets
         args: [--baseline, .secrets.baseline]
-        exclude: (uv\.lock|gradle/wrapper/.*)$
+        # Lock files and DVC pointers hold content hashes (random-looking hex), never secrets.
+        exclude: (uv\.lock|gradle/wrapper/.*|\.dvc)$
   - repo: local
     hooks:
       - id: mypy

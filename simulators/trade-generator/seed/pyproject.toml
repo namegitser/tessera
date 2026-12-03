@@ -1,0 +1,18 @@
+[project]
+name = "tessera-seed-builder"
+version = "0.1.0"
+description = "Builds the trade generator's seed holdings from SEC N-PORT filings (P01 step 13)"
+requires-python = "==3.12.*"
+# defusedxml: N-PORT files come from outside; it blocks entity-expansion bombs and external entities.
+dependencies = ["defusedxml", "exchange-calendars", "httpx", "pyyaml", "tessera-core", "tessera-tick-replayer"]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+tessera-tick-replayer = { workspace = true }
+
+[tool.uv.build-backend]
+module-name = "seed_builder"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

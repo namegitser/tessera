@@ -4,6 +4,7 @@ import io.tessera.securitymaster.resolve.IdentifierRef
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.UUID
 
@@ -33,6 +34,8 @@ data class VersionRow(
     val securityType: String?,
     val currency: String?,
     val primaryMic: String?,
+    val lotSize: BigDecimal,
+    val tickSize: BigDecimal,
 )
 
 data class XrefRow(
@@ -172,7 +175,8 @@ class SecurityRepository(
             jdbc
                 .sql(
                     """
-                    SELECT version, valid_from, valid_to, name, asset_class, security_type, currency, primary_mic
+                    SELECT version, valid_from, valid_to, name, asset_class, security_type, currency, primary_mic,
+                           lot_size, tick_size
                       FROM security_version WHERE security_id = :id $filter ORDER BY version
                     """,
                 ).param("id", id)
@@ -188,6 +192,8 @@ class SecurityRepository(
                     securityType = rs.getString("security_type"),
                     currency = rs.getString("currency"),
                     primaryMic = rs.getString("primary_mic"),
+                    lotSize = rs.getBigDecimal("lot_size"),
+                    tickSize = rs.getBigDecimal("tick_size"),
                 )
             }.list()
     }

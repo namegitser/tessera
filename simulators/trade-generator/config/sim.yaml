@@ -1,0 +1,38 @@
+# Trade generator configuration (P01 "Generator configuration"; blueprint §3.2, §3.6).
+# Change master_seed and every trade changes. Rates and sizes are STRINGS, parsed into
+# Decimal / BigDecimal, so configuration never passes through a float.
+master_seed: 20260316
+fund_id: TSR-MASTER
+seed_date: "2026-03-13"          # seed positions = holdings at this date's close (Friday before the golden day)
+
+books:
+  TSR-USLS:
+    currency: USD
+    size: "300000000"            # book currency (design addition: sizes in book currency, no FX before P02)
+    calendar: XNYS
+    session: { zone: America/New_York, open: "09:30", close: "16:00" }   # NYSE regular session
+    shorts: true
+    brokers: [BRK-GS, BRK-MS, BRK-JPM]
+    seed_file: data/seeds/seed_TSR-USLS.csv
+    filing: { cik: 1032423, accession: 0000910472-26-003561, series: DIAMOND HILL LONG SHORT FUND }
+  TSR-INEQ:
+    currency: INR
+    size: "8400000000"           # ~ USD 100 m at 84 INR/USD (illustrative)
+    calendar: XNSE
+    session: { zone: Asia/Kolkata, open: "09:15", close: "15:30" }       # NSE normal market
+    shorts: false
+    brokers: [BRK-KOTAK, BRK-ZERODHA]
+    seed_file: data/seeds/seed_TSR-INEQ.csv
+    filing: { cik: 917100, accession: 0001410368-26-020667, series: "INDIA FUND, INC." }
+  TSR-PCRD:
+    currency: USD
+    size: "100000000"
+    trades: false                # loans arrive as agent notices (P10), never as OMS trades
+    seed_file: data/seeds/loans_TSR-PCRD.csv
+
+strategy: { rebalance_band_bp: 50, momentum_lookback_days: 20, noise_order_prob: "0.02" }
+execution: { min_fills: 1, max_fills: 5, slippage_sd_bp: 3 }
+commission: { USD: "20.00", INR: "20.00" }   # per execution (USD 20.00 reproduces Domain Doc 22.2)
+fee_rate: { USD: "0", INR: "0.001" }         # fraction of principal (illustrative exchange/STT-style fees)
+lifecycle: { cancel_rate: "0.005", allocate_at: "17:00", eod_cutoff: { XNYS: "16:30", XNSE: "16:00" } }
+faults: { late_trade: "0.01", amend: "0.02", duplicate_event: "0.001" }   # blueprint §3.6 defaults (used in 3B)

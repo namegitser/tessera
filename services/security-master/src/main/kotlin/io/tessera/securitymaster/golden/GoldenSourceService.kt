@@ -3,6 +3,7 @@ package io.tessera.securitymaster.golden
 import io.tessera.securitymaster.outbox.OutboxWriter
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.util.UUID
@@ -36,7 +37,53 @@ class GoldenSourceService(
                 .optional()
                 .orElseThrow { IllegalArgumentException("no security $securityId") }
 
-        // 1. Store the observation (winner flags are recomputed below).
+        val winner = recordObservation(securityId, attribute, source, value, asOf)
+
+        // 5. Does the golden value differ from the open version's?
+        val open =
+            jdbc
+                .sql("SELECT valid_from, $column AS value FROM security_version WHERE security_id = :id AND valid_to IS NULL")
+                .param("id", securityId)
+                .query { rs, _ -> rs.getObject("valid_from", LocalDate::class.java) to rs.getString("value") }
+                .single()
+        if (open.second == winner.value) return
+
+        if (winner.asOf < open.first) {
+            // Backdated: would need splitting existing versions. A steward decides; history is not rewritten.
+            jdbc
+                .sql(
+                    """
+                    INSERT INTO data_ops_task (task_id, security_id, kind, payload)
+                    VALUES (:task, :id, 'BACKDATED_CHANGE', jsonb_build_object('attribute', :attribute,
+                            'value', :value, 'source', :source, 'as_of', :asOf::text))
+                    """,
+                ).param("task", UUID.randomUUID())
+                .param("id", securityId)
+                .param("attribute", attribute)
+                .param("value", winner.value)
+                .param("source", winner.source)
+                .param("asOf", winner.asOf)
+                .update()
+            return
+        }
+        openVersion(securityId, currentVersion, winner.asOf, mapOf(attribute to winner.value))
+        outbox.write(securityId, "SecurityChanged")
+    }
+
+    /**
+     * Steps 1-4 of evaluation: store one observation, then re-rank that attribute's observations
+     * (latest per source; lower rank, then newer as_of_date, then source name) and flag the winner.
+     * Losers are kept for audit. Returns the winning observation. Caller holds the security lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun recordObservation(
+        securityId: UUID,
+        attribute: String,
+        source: String,
+        value: String,
+        asOf: LocalDate,
+    ): Candidate {
+        require(attribute in COLUMNS) { "attribute '$attribute' is not ranked" }
         jdbc
             .sql(
                 """
@@ -50,7 +97,6 @@ class GoldenSourceService(
             .param("asOf", asOf)
             .update()
 
-        // 2-3. Latest observation per source, ranked: lower rank, then newer as_of_date, then source name.
         val winner =
             jdbc
                 .sql(
@@ -79,7 +125,6 @@ class GoldenSourceService(
                 .sortedWith(compareBy<Candidate> { it.rank }.thenByDescending { it.asOf }.thenBy { it.source })
                 .first()
 
-        // 4. Mark the winner; every other observation of this attribute is a loser, kept for audit.
         jdbc
             .sql(
                 """
@@ -90,89 +135,79 @@ class GoldenSourceService(
             .param("id", securityId)
             .param("attribute", attribute)
             .update()
+        return winner
+    }
 
-        // 5. Does the golden value differ from the open version's?
-        val open =
-            jdbc
-                .sql("SELECT valid_from, $column AS value FROM security_version WHERE security_id = :id AND valid_to IS NULL")
-                .param("id", securityId)
-                .query { rs, _ -> rs.getObject("valid_from", LocalDate::class.java) to rs.getString("value") }
-                .single()
-        if (open.second == winner.value) return
-
-        val effective = winner.asOf
+    /**
+     * Opens the next SCD2 version on [effective] with [changes] (attribute -> value) applied, and
+     * returns its number. Same day as the open version: replaced and renumbered in place (a
+     * zero-length version is impossible; old values survive in observations). Later day: the
+     * open version is closed and a copy opened. The caller has rejected backdated changes and
+     * holds the security lock; the caller writes the outbox row.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun openVersion(
+        securityId: UUID,
+        currentVersion: Int,
+        effective: LocalDate,
+        changes: Map<String, String>,
+    ): Int {
         val next = currentVersion + 1
-        when {
-            effective < open.first -> {
-                // Backdated: would need splitting existing versions. A steward decides; history is not rewritten.
+        val sets = changes.keys.joinToString { "${COLUMNS.getValue(it)} = :$it" } // whitelisted names only
+        val openFrom =
+            jdbc
+                .sql("SELECT valid_from FROM security_version WHERE security_id = :id AND valid_to IS NULL")
+                .param("id", securityId)
+                .query(LocalDate::class.java)
+                .single()
+        check(effective >= openFrom) { "backdated change must be rejected by the caller" }
+
+        if (effective == openFrom) {
+            val update =
                 jdbc
                     .sql(
-                        """
-                        INSERT INTO data_ops_task (task_id, security_id, kind, payload)
-                        VALUES (:task, :id, 'BACKDATED_CHANGE', jsonb_build_object('attribute', :attribute,
-                                'value', :value, 'source', :source, 'as_of', :asOf::text))
-                        """,
-                    ).param("task", UUID.randomUUID())
-                    .param("id", securityId)
-                    .param("attribute", attribute)
-                    .param("value", winner.value)
-                    .param("source", winner.source)
-                    .param("asOf", effective)
-                    .update()
-                return
-            }
-            effective == open.first -> {
-                // Same-day correction (design addition): a zero-length version is impossible, so the
-                // open version is replaced and renumbered; the old value survives in observations.
-                jdbc
-                    .sql(
-                        """
-                        UPDATE security_version SET version = :next, $column = :value, recorded_at = now()
-                         WHERE security_id = :id AND valid_to IS NULL
-                        """,
+                        "UPDATE security_version SET version = :next, $sets, recorded_at = now() WHERE security_id = :id AND valid_to IS NULL",
                     ).param("next", next)
-                    .param("value", winner.value)
                     .param("id", securityId)
-                    .update()
-            }
-            else -> {
-                // Normal SCD2 change: close the open version, open a copy with the new value.
+            changes.forEach { (attribute, value) -> update.param(attribute, value) }
+            update.update()
+        } else {
+            jdbc
+                .sql("UPDATE security_version SET valid_to = :eff WHERE security_id = :id AND valid_to IS NULL")
+                .param("eff", effective)
+                .param("id", securityId)
+                .update()
+            jdbc
+                .sql(
+                    """
+                    INSERT INTO security_version (security_id, version, valid_from, name, asset_class, security_type,
+                           currency, primary_mic, country_of_risk, issuer_lei, lot_size, tick_size)
+                    SELECT security_id, :next, :eff, name, asset_class, security_type,
+                           currency, primary_mic, country_of_risk, issuer_lei, lot_size, tick_size
+                      FROM security_version WHERE security_id = :id AND version = :prev
+                    """,
+                ).param("next", next)
+                .param("eff", effective)
+                .param("id", securityId)
+                .param("prev", currentVersion)
+                .update()
+            val update =
                 jdbc
-                    .sql("UPDATE security_version SET valid_to = :eff WHERE security_id = :id AND valid_to IS NULL")
-                    .param("eff", effective)
-                    .param("id", securityId)
-                    .update()
-                jdbc
-                    .sql(
-                        """
-                        INSERT INTO security_version (security_id, version, valid_from, name, asset_class, security_type,
-                               currency, primary_mic, country_of_risk, issuer_lei, lot_size, tick_size)
-                        SELECT security_id, :next, :eff, name, asset_class, security_type,
-                               currency, primary_mic, country_of_risk, issuer_lei, lot_size, tick_size
-                          FROM security_version WHERE security_id = :id AND version = :prev
-                        """,
-                    ).param("next", next)
-                    .param("eff", effective)
-                    .param("id", securityId)
-                    .param("prev", currentVersion)
-                    .update()
-                jdbc
-                    .sql("UPDATE security_version SET $column = :value WHERE security_id = :id AND version = :next")
-                    .param("value", winner.value)
+                    .sql("UPDATE security_version SET $sets WHERE security_id = :id AND version = :next")
                     .param("id", securityId)
                     .param("next", next)
-                    .update()
-            }
+            changes.forEach { (attribute, value) -> update.param(attribute, value) }
+            update.update()
         }
         jdbc
             .sql("UPDATE security SET current_version = :next WHERE security_id = :id")
             .param("next", next)
             .param("id", securityId)
             .update()
-        outbox.write(securityId, "SecurityChanged")
+        return next
     }
 
-    private data class Candidate(
+    data class Candidate(
         val obsId: Long,
         val value: String,
         val source: String,
@@ -188,6 +223,7 @@ class GoldenSourceService(
                 "security_type" to "security_type",
                 "primary_mic" to "primary_mic",
                 "country_of_risk" to "country_of_risk",
+                "currency" to "currency",
             )
     }
 }

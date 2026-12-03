@@ -1,0 +1,14 @@
+[project]
+name = "tessera-tick-replayer"
+version = "0.1.0"
+description = "Intraday tick paths as Brownian bridges between real daily closes (blueprint §3.3)"
+requires-python = "==3.12.*"
+# numpy's random streams are pinned through uv.lock (P01 deep dive §8: determinism across versions).
+dependencies = ["numpy", "httpx", "yfinance"]
+
+[tool.uv.build-backend]
+module-name = "tick_replayer" # the import name the Phase 01 specs use
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

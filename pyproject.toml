@@ -3,22 +3,24 @@ name = "tessera"
 version = "0.0.0"
 description = "Tessera — investment data and AI operations platform (workspace root)"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-pipelines", "tessera-hello-kafka", "tessera-agents"]
+dependencies = ["tessera-core", "tessera-pipelines", "tessera-hello-kafka", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder"]
 
 [dependency-groups]
-dev = ["pytest", "hypothesis", "mypy", "ruff", "types-pyyaml"]
+dev = ["pytest", "hypothesis", "mypy", "ruff", "types-pyyaml", "types-defusedxml"]
 
 [tool.uv]
 package = false # the root is a virtual project: it only ties the workspace together
 
 [tool.uv.workspace]
-members = ["libs/tessera_core", "pipelines", "simulators/hello_kafka", "agents"]
+members = ["libs/tessera_core", "pipelines", "simulators/hello_kafka", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
 tessera-pipelines = { workspace = true }
 tessera-hello-kafka = { workspace = true }
 tessera-agents = { workspace = true }
+tessera-tick-replayer = { workspace = true }
+tessera-seed-builder = { workspace = true }
 
 [tool.ruff]
 line-length = 100

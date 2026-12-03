@@ -35,3 +35,12 @@ derby.log
 # Editors / OS
 .idea/
 .DS_Store
+
+# jqwik property-test failure cache (machine-local, like build/)
+.jqwik-database
+
+# Raw downloads (NSE bhavcopies, SEC files): a cache, re-fetchable; the derived files are DVC-tracked
+/data/raw/
+
+# Tick paths are rebuilt from closes (build_path); only golden dates are DVC-tracked
+/data/sim/paths/*.csv.gz
