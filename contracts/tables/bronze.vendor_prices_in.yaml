@@ -1,0 +1,39 @@
+# NSE daily bhavcopy, every published column under its published name, as strings.
+table: tessera.bronze.vendor_prices_in
+layer: bronze
+schema_version: 1
+columns:
+  - {name: TradDt, type: string}
+  - {name: BizDt, type: string}
+  - {name: Sgmt, type: string}
+  - {name: Src, type: string}
+  - {name: FinInstrmTp, type: string}
+  - {name: FinInstrmId, type: string}
+  - {name: ISIN, type: string}
+  - {name: TckrSymb, type: string}
+  - {name: SctySrs, type: string}
+  - {name: XpryDt, type: string}
+  - {name: FininstrmActlXpryDt, type: string}
+  - {name: StrkPric, type: string}
+  - {name: OptnTp, type: string}
+  - {name: FinInstrmNm, type: string}
+  - {name: OpnPric, type: string}
+  - {name: HghPric, type: string}
+  - {name: LwPric, type: string}
+  - {name: ClsPric, type: string}
+  - {name: LastPric, type: string}
+  - {name: PrvsClsgPric, type: string}
+  - {name: UndrlygPric, type: string}
+  - {name: SttlmPric, type: string}
+  - {name: OpnIntrst, type: string}
+  - {name: ChngInOpnIntrst, type: string}
+  - {name: TtlTradgVol, type: string}
+  - {name: TtlTrfVal, type: string}
+  - {name: TtlNbOfTxsExctd, type: string}
+  - {name: SsnId, type: string}
+  - {name: NewBrdLotQty, type: string}
+  - {name: Rmks, type: string}
+  - {name: Rsvd1, type: string}
+  - {name: Rsvd2, type: string}
+  - {name: Rsvd3, type: string}
+  - {name: Rsvd4, type: string}

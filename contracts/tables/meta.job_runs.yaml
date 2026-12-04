@@ -1,0 +1,26 @@
+# One row per job run (open question #61: ONE superset contract; P06 adds Airflow-filled values,
+# never columns). Names follow P06 (run_id, ended_at); P02 adds job_name, knowledge_cutoff,
+# watermark and error.
+table: tessera.meta.job_runs
+layer: meta
+schema_version: 1
+partitioned_by: [months(business_date)]
+columns:
+  - {name: run_id, type: string, nullable: false}
+  - {name: job_name, type: string, nullable: false, doc: "e.g. load_bronze:fred.sofr"}
+  - {name: dag_id, type: string, doc: "Airflow (P06)"}
+  - {name: task_id, type: string, doc: "Airflow (P06)"}
+  - {name: business_date, type: date, nullable: false}
+  - {name: try_number, type: int}
+  - {name: status, type: string, nullable: false, doc: "RUNNING, SUCCESS, FAILED"}
+  - {name: started_at, type: timestamp, nullable: false}
+  - {name: ended_at, type: timestamp}
+  - {name: duration_s, type: double, doc: "operational metric, not money"}
+  - {name: spark_app_id, type: string}
+  - {name: input_snapshot_ids, type: string, doc: "JSON map table -> Iceberg snapshot id read"}
+  - {name: output_snapshot_ids, type: string, doc: "JSON map table -> snapshot id written"}
+  - {name: knowledge_cutoff, type: timestamp, doc: "k used by the run (ADR 0013)"}
+  - {name: watermark, type: string, doc: "e.g. Kafka offsets consumed (JSON)"}
+  - {name: git_sha, type: string}
+  - {name: image_digest, type: string}
+  - {name: error, type: string}

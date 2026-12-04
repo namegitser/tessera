@@ -1,0 +1,9 @@
+# Splits and dividends from vendor history (yfinance), as strings; value = amount or split ratio.
+table: tessera.bronze.vendor_corp_actions
+layer: bronze
+schema_version: 1
+columns:
+  - {name: symbol, type: string}
+  - {name: action_type, type: string}
+  - {name: ex_date, type: string}
+  - {name: value, type: string}

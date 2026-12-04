@@ -1,0 +1,12 @@
+# US end-of-day prices for the US seed tickers, ONLY the business date's row (P02 deep dive §4:
+# free history is re-adjusted after splits, so re-downloading the past would rewrite it).
+# yfinance is a library, not a raw HTTP file: the extractor writes its unadjusted values to CSV
+# as text (repr of the numbers it returned) and lands that file.
+source: yfinance.us_eod
+schema_version: 1
+format: csv
+bronze_table: tessera.bronze.vendor_prices_us
+symbols_file: data/seeds/seed_TSR-USLS.csv
+file_name: us_eod.csv
+columns: [symbol, date, open, high, low, close, adj_close, volume]
+required: [symbol, date, close]

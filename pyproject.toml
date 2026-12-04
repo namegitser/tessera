@@ -6,7 +6,7 @@ requires-python = "==3.12.*"
 dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder"]
 
 [dependency-groups]
-dev = ["pytest", "hypothesis", "mypy", "ruff", "types-pyyaml", "types-defusedxml"]
+dev = ["pytest", "hypothesis", "mypy", "ruff", "types-pyyaml", "types-defusedxml", "pandas-stubs"]
 
 [tool.uv]
 package = false # the root is a virtual project: it only ties the workspace together
@@ -29,17 +29,20 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
 
 [tool.ruff.lint.isort]
-known-first-party = ["tessera_core", "tessera_agents"]
+known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
+"pipelines/tests/**" = ["S101", "S608"] # pytest asserts; SQL built only from test values
 
 [tool.mypy]
 strict = true
+mypy_path = "pipelines:pipelines/tests" # pipeline modules import as extractors.*, spark_jobs.*
 plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "pipelines/tests"]
+pythonpath = ["pipelines", "pipelines/tests"] # import spark_jobs.*, extractors.*
 addopts = "-ra"
 # Third-party noise only (pydantic warnings raised inside litellm's own type definitions).
 filterwarnings = ["ignore::UserWarning:pydantic._internal._generate_schema"]

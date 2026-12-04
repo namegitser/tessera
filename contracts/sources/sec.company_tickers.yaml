@@ -1,0 +1,11 @@
+# SEC company tickers with their primary exchange (weekly). SEC requires a contact in the
+# User-Agent: the owner sets TESSERA_SEC_USER_AGENT in .env; code only reads it.
+source: sec.company_tickers
+schema_version: 1
+format: sec_tickers_json
+bronze_table: tessera.bronze.vendor_reference
+url: https://www.sec.gov/files/company_tickers_exchange.json
+user_agent_env: TESSERA_SEC_USER_AGENT
+file_name: company_tickers_exchange.json
+columns: [cik, name, ticker, exchange]
+required: [cik, ticker]

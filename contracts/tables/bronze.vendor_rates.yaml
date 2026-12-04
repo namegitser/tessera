@@ -1,0 +1,9 @@
+# FRED observations (SOFR, USD/INR) exactly as sent. layer: bronze adds the metadata columns and
+# the partition spec from docs/conventions.md. Values are strings: FRED sends "." for no data.
+table: tessera.bronze.vendor_rates
+layer: bronze
+schema_version: 1
+columns:
+  - {name: series_id, type: string}
+  - {name: date, type: string}
+  - {name: value, type: string}

@@ -1,0 +1,11 @@
+# NSE daily bhavcopy (official, zipped CSV). The zip is landed verbatim; the loader unzips it.
+# Explicit column names: a layout change by NSE fails loudly instead of shifting columns.
+source: nse.bhavcopy
+schema_version: 1
+format: csv_zip
+bronze_table: tessera.bronze.vendor_prices_in
+url: https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{yyyymmdd}_F_0000.csv.zip
+referer: https://www.nseindia.com/
+file_name: bhavcopy.csv.zip
+columns: [TradDt, BizDt, Sgmt, Src, FinInstrmTp, FinInstrmId, ISIN, TckrSymb, SctySrs, XpryDt, FininstrmActlXpryDt, StrkPric, OptnTp, FinInstrmNm, OpnPric, HghPric, LwPric, ClsPric, LastPric, PrvsClsgPric, UndrlygPric, SttlmPric, OpnIntrst, ChngInOpnIntrst, TtlTradgVol, TtlTrfVal, TtlNbOfTxsExctd, SsnId, NewBrdLotQty, Rmks, Rsvd1, Rsvd2, Rsvd3, Rsvd4]
+required: [TradDt, ISIN, TckrSymb, SctySrs, ClsPric]

@@ -1,0 +1,13 @@
+# US daily prices exactly as received (yfinance, unadjusted; #126: the only US source for now).
+table: tessera.bronze.vendor_prices_us
+layer: bronze
+schema_version: 1
+columns:
+  - {name: symbol, type: string}
+  - {name: date, type: string}
+  - {name: open, type: string}
+  - {name: high, type: string}
+  - {name: low, type: string}
+  - {name: close, type: string}
+  - {name: adj_close, type: string}
+  - {name: volume, type: string}

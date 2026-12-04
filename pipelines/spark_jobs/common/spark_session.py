@@ -1,0 +1,62 @@
+"""Spark sessions for Tessera jobs and tests (P02; catalog name `tessera` everywhere)."""
+
+from pathlib import Path
+
+from pyspark.sql import SparkSession
+
+from tessera_core.settings import Settings
+
+# Keep in step with TESSERA_SPARK_ICEBERG_PACKAGES in .env.example (same Iceberg version).
+ICEBERG_RUNTIME = "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.10.1"
+_EXTENSIONS = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
+
+
+def local_session(warehouse: Path) -> SparkSession:
+    """A small local session with a FILE-based Iceberg catalog called `tessera`: no Docker, no S3.
+
+    Used by tests (and usable offline). Same SQL as production; only the catalog type differs.
+    """
+    cat = "spark.sql.catalog.tessera"
+    return (
+        SparkSession.builder.appName("tessera-local")
+        .master("local[2]")
+        .config("spark.driver.memory", "1g")
+        .config("spark.sql.shuffle.partitions", "2")  # tiny test data: avoid 200 empty tasks
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.ui.enabled", "false")
+        .config("spark.ui.showConsoleProgress", "false")
+        .config("spark.jars.packages", ICEBERG_RUNTIME)
+        .config("spark.sql.extensions", _EXTENSIONS)
+        .config(cat, "org.apache.iceberg.spark.SparkCatalog")
+        .config(f"{cat}.type", "hadoop")
+        .config(f"{cat}.warehouse", warehouse.as_uri())
+        .getOrCreate()
+    )
+
+
+def build_session(settings: Settings, app_name: str) -> SparkSession:
+    """The real session: Iceberg REST catalog (pointers in Postgres), files in S3 (SeaweedFS
+    locally). Same settings as P00's hello_iceberg, with the P02 memory limits."""
+    cat = "spark.sql.catalog.tessera"
+    return (
+        SparkSession.builder.appName(app_name)
+        .master("local[2]")
+        .config("spark.driver.memory", "2g")  # P02 "Running it on an 8 GB laptop"
+        .config("spark.sql.shuffle.partitions", "8")
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.ui.enabled", "false")
+        .config("spark.ui.showConsoleProgress", "false")
+        .config("spark.jars.packages", settings.spark_iceberg_packages)
+        .config("spark.sql.extensions", _EXTENSIONS)
+        .config(cat, "org.apache.iceberg.spark.SparkCatalog")
+        .config(f"{cat}.type", "rest")
+        .config(f"{cat}.uri", settings.iceberg_rest_uri)
+        .config(f"{cat}.warehouse", "s3://warehouse/")
+        .config(f"{cat}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO")
+        .config(f"{cat}.s3.endpoint", settings.s3_endpoint)
+        .config(f"{cat}.s3.path-style-access", "true")
+        .config(f"{cat}.s3.access-key-id", settings.s3_access_key.get_secret_value())
+        .config(f"{cat}.s3.secret-access-key", settings.s3_secret_key.get_secret_value())
+        .config(f"{cat}.client.region", settings.s3_region)
+        .getOrCreate()
+    )
