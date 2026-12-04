@@ -82,10 +82,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with: { enable-cache: true }
+      # PySpark 3.5 runs on JDK 17 (decision #1): the pipeline specs start a local Spark + Iceberg.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "17" }
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy libs agents
+      - run: uv run mypy libs agents pipelines/extractors pipelines/spark_jobs pipelines/tests
       - run: uv run pytest -q
 
   jvm:

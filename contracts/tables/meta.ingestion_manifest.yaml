@@ -1,0 +1,19 @@
+# The landing manifest (blueprint §4.5; P02 deep dive §2). One row per landed file; a re-sent file
+# gets a SKIPPED_DUPLICATE row. Written only by the Spark loader, always with MERGE on ingest_id.
+table: tessera.meta.ingestion_manifest
+layer: meta
+schema_version: 1
+partitioned_by: [months(received_at)]
+columns:
+  - {name: ingest_id, type: string, nullable: false, doc: "sha256(source | checksum) hex; a skip row gets sha256(source | checksum | business_date | SKIPPED_DUPLICATE)"}
+  - {name: source, type: string, nullable: false, doc: "e.g. fred.sofr, nse.bhavcopy"}
+  - {name: file_name, type: string, nullable: false, doc: "landing object key"}
+  - {name: checksum_sha256, type: string, nullable: false, doc: "over the exact bytes received"}
+  - {name: size_bytes, type: bigint, nullable: false}
+  - {name: row_count, type: bigint, doc: "rows loaded into bronze; null until LOADED"}
+  - {name: received_at, type: timestamp, nullable: false, doc: "UTC: when the bytes landed"}
+  - {name: business_date, type: date, nullable: false}
+  - {name: status, type: string, nullable: false, doc: "RECEIVED, LOADED, VALIDATED, FAILED, SKIPPED_DUPLICATE"}
+  - {name: schema_version, type: int, nullable: false, doc: "source contract layout version"}
+  - {name: error, type: string, doc: "failure reason, or the duplicate's original business date"}
+  - {name: job_run_id, type: string, nullable: false, doc: "links to meta.job_runs.run_id"}

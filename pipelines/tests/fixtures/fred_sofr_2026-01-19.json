@@ -1,0 +1,1 @@
+{"realtime_start":"2026-01-20","realtime_end":"2026-01-20","observation_start":"2026-01-19","observation_end":"2026-01-19","units":"lin","output_type":1,"file_type":"json","order_by":"observation_date","sort_order":"asc","count":1,"offset":0,"limit":100000,"observations":[{"realtime_start":"2026-01-20","realtime_end":"2026-01-20","date":"2026-01-19","value":"."}]}

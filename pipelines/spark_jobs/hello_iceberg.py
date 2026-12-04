@@ -72,7 +72,7 @@ def build_spark(s: Settings) -> SparkSession:
 
 
 def main() -> None:
-    s = Settings()  # type: ignore[call-arg]  # required values come from .env / environment
+    s = Settings()
     spark = build_spark(s)
     spark.sparkContext.setLogLevel("WARN")
 

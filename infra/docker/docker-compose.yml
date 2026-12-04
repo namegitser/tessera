@@ -11,12 +11,14 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     # The S3 identity file is written from environment variables at start-up, so no key
     # ever lives in the repository.
+    # -volume.max: every bucket is a collection that grabs 7 volumes when first written; 20 left
+    # no room for a third bucket (`landing` failed in P02). Empty volumes cost no disk.
     command:
       - |
         printf '{"identities":[{"name":"tessera","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' \
           "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json
         exec weed server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -s3.config=/tmp/s3.json \
-          -master.volumeSizeLimitMB=256 -volume.max=20
+          -master.volumeSizeLimitMB=256 -volume.max=50
     environment:
       S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
       S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}

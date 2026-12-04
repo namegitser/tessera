@@ -1,0 +1,9 @@
+# SEC company_tickers_exchange.json rows (feeds the security master, not silver directly).
+table: tessera.bronze.vendor_reference
+layer: bronze
+schema_version: 1
+columns:
+  - {name: cik, type: string}
+  - {name: name, type: string}
+  - {name: ticker, type: string}
+  - {name: exchange, type: string}

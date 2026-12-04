@@ -22,5 +22,6 @@ blueprint's planned ADRs stay reserved.
 | 0010 | Kubernetes (EKS) for services, managed services for data | Reserved | P14 |
 | [0011](0011-spark-3.5-on-jdk17.md) | Spark 3.5 on JDK 17; services on Java 21 | Accepted | P00 |
 | [0012](0012-seaweedfs-local-s3.md) | SeaweedFS as the local S3 store (MinIO is gone) | Accepted | P00 |
+| [0013](0013-nav-valuation-point-two-closes.md) | NAV valuation point: each market at its own close, NAV next morning (k = D+1 07:00 IST) | Accepted | P02 |
 
-Next free number: **0013**.
+Next free number: **0014**.

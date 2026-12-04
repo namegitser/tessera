@@ -33,7 +33,7 @@ Bronze stores exactly what arrived, append-only, never updated or deleted. Every
 
 | Column | Type | Meaning |
 |---|---|---|
-| `_ingest_id` | string (UUID) | One per ingestion run |
+| `_ingest_id` | string | `sha256(source ‖ checksum)` as hex: one per landed file, identical for identical bytes, so re-loads are no-ops (P02) |
 | `_source` | string | Source system, for example `pb_alpha`, `stooq` |
 | `_file_name` | string, nullable | Original file name, if the data came as a file |
 | `_received_at` | timestamptz (UTC) | When the platform received the record: the Kafka **LogAppendTime** for streamed records, the fetch/landing time for files and API responses. It is the knowledge time for that record. |

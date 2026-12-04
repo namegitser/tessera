@@ -1,0 +1,11 @@
+# Splits and dividends whose ex-date is the business date, for the US seed tickers (yfinance).
+source: yfinance.actions
+schema_version: 1
+format: csv
+bronze_table: tessera.bronze.vendor_corp_actions
+symbols_file: data/seeds/seed_TSR-USLS.csv
+file_name: actions.csv
+columns: [symbol, action_type, ex_date, value]
+required: [symbol, action_type, ex_date, value]
+# A business date with no splits or dividends is normal: zero rows is VALIDATED, not FAILED.
+allow_empty: true
