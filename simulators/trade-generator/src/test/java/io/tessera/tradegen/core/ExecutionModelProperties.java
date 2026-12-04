@@ -34,4 +34,19 @@ class ExecutionModelProperties {
             assertThat(p.remainder(lot).signum()).isZero(); // whole lots only
         });
     }
+
+    @Property(tries = 2000)
+    void fillPricesAreOnTheTickGrid(
+            @ForAll @IntRange(min = 1, max = 5_000_000) int pathCents,
+            @ForAll @IntRange(min = -50, max = 50) int slippageBp,
+            @ForAll("ticks") BigDecimal tick) {
+        BigDecimal price = ExecutionModel.fillPrice(BigDecimal.valueOf(pathCents, 2), slippageBp, tick);
+        assertThat(price.remainder(tick).signum()).isZero();
+        assertThat(price.signum()).isNotNegative();
+    }
+
+    @net.jqwik.api.Provide
+    net.jqwik.api.Arbitrary<BigDecimal> ticks() {
+        return net.jqwik.api.Arbitraries.of(new BigDecimal("0.01"), new BigDecimal("0.05"), new BigDecimal("0.10"));
+    }
 }

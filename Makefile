@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test hello-iceberg hello-kafka topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -42,10 +42,6 @@ registry-config: ## set Schema Registry global compatibility to BACKWARD (explic
 	@curl -sf -X PUT -H 'Content-Type: application/vnd.schemaregistry.v1+json' \
 	  --data '{"compatibility":"BACKWARD"}' http://localhost:8081/config && echo
 
-hello-kafka: topics registry-config ## produce one Avro record and consume it back exactly
-	uv run python simulators/hello_kafka/produce.py
-	uv run python simulators/hello_kafka/consume.py
-
 gh-labels: ## create/update GitHub labels from .github/labels.yml (needs gh auth)
 	uv run python .github/sync_labels.py
 
@@ -58,8 +54,8 @@ schemas: registry-config ## register value schemas + per-subject compatibility f
 paths: ## build one day's tick paths: make paths D=2026-03-16 (needs data/sim/closes.csv: dvc pull)
 	uv run python -m tick_replayer.build_path --date $(D)
 
-generate: ## generate one business day and print a summary: make generate D=2026-03-16 (needs its paths)
-	./gradlew -q :simulators:trade-generator:run --args="--date $(D)"
+generate: env-check ## make generate D=2026-03-16, or ARGS="--from 2026-03-16 --to 2026-04-13 --log-faults"
+	set -a && . ./.env && set +a && ./gradlew -q :simulators:trade-generator:run --args="$(if $(ARGS),$(ARGS),--date $(D))"
 
 compaction-demo: env-check ## watch a compacted topic drop old versions (~3 min, needs `make schemas`)
 	bash infra/docker/kafka/compaction-demo.sh

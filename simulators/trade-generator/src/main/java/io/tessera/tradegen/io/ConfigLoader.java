@@ -48,6 +48,7 @@ public final class ConfigLoader {
                     ZoneId.of(session.get("zone").asString()),
                     LocalTime.parse(session.get("open").asString()),
                     LocalTime.parse(session.get("close").asString()),
+                    LocalTime.parse(y.get("lifecycle").get("eod_cutoff").get(b.get("calendar").asString()).asString()),
                     new BigDecimal(b.get("size").asString()),
                     b.get("shorts").asBoolean(),
                     List.copyOf(brokers),
@@ -68,7 +69,11 @@ public final class ConfigLoader {
                         execution.get("min_fills").asInt(), execution.get("max_fills").asInt(), execution.get("slippage_sd_bp").asInt()),
                 decimals(y.get("commission")),
                 decimals(y.get("fee_rate")),
-                new BigDecimal(y.get("lifecycle").get("cancel_rate").asString()));
+                new BigDecimal(y.get("lifecycle").get("cancel_rate").asString()),
+                new GeneratorConfig.Faults(
+                        new BigDecimal(y.get("faults").get("late_trade").asString()),
+                        new BigDecimal(y.get("faults").get("amend").asString()),
+                        new BigDecimal(y.get("faults").get("duplicate_event").asString())));
     }
 
     /** Each security's market time zone (from its book), for reading the UTC tick paths. */
