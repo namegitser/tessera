@@ -11,6 +11,7 @@ Scale: a few hundred positions and trades a day, so one date's inputs are collec
 and the pure functions run there (ADR 0007).
 """
 
+import os
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -37,7 +38,9 @@ CONFIG = Path(__file__).with_name("config.yaml")
 
 
 def config() -> dict[str, Any]:
-    loaded: dict[str, Any] = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    """The engine configuration; TESSERA_ENGINE_CONFIG points elsewhere (the golden day's own)."""
+    path = Path(os.environ.get("TESSERA_ENGINE_CONFIG", str(CONFIG)))
+    loaded: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
     return loaded
 
 

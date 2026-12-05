@@ -20,6 +20,7 @@ from spark_jobs.engines.run_journal import run_journal
 from spark_jobs.engines.run_lots_positions import run_lots_positions
 from spark_jobs.engines.run_nav import run_nav
 from spark_jobs.engines.run_pricing import run_pricing
+from spark_jobs.marts.ops_mart import build_ops_mart
 from tessera_core.knowledge import cutoff
 
 STEPS: dict[str, Callable[[SparkSession, date, datetime], object]] = {
@@ -30,6 +31,7 @@ STEPS: dict[str, Callable[[SparkSession, date, datetime], object]] = {
     "journal": run_journal,
     "nav": run_nav,
     "attribution": run_attribution,
+    "ops_mart": build_ops_mart,
 }
 
 

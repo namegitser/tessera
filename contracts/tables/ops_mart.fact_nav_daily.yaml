@@ -1,0 +1,24 @@
+# Gold: daily NAV per fund and share class (blueprint §5.9 contract; P03 §11). Owner fund-accounting;
+# SLA available by 19:00 Asia/Kolkata; consumers Superset, MCP server, client-share publisher.
+# The latest version of each class per date; overwrite per date.
+table: tessera.ops_mart.fact_nav_daily
+layer: gold
+schema_version: "1.1"  # 1.0 = blueprint §5.9 columns; 1.1 adds the nullable P03 columns below
+partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: fund_id, type: string, nullable: false}
+  - {name: share_class_id, type: string, nullable: false}
+  - {name: nav, type: "decimal(38,10)", nullable: false}
+  - {name: shares_outstanding, type: "decimal(38,10)", nullable: false}
+  - {name: nav_per_share, type: "decimal(38,10)", nullable: false, doc: "positive"}
+  - {name: nav_status, type: string, nullable: false, doc: "DRAFT, REVIEWED, SIGNED_OFF, RESTATED"}
+  - {name: nav_version, type: int}
+  - {name: knowledge_cutoff, type: timestamp}
+  - {name: daily_return, type: "decimal(38,10)"}
+  - {name: mgmt_fee_accrued, type: "decimal(38,10)"}
+  - {name: perf_fee_accrued, type: "decimal(38,10)"}
+  - {name: residual_base, type: "decimal(38,10)"}
+  - {name: tolerance_flag, type: boolean}

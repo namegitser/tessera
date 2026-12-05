@@ -32,6 +32,11 @@ def sign(spark: SparkSession, d: date, action: str, maker: str | None, checker: 
         raise ValueError(f"classes disagree on status: {statuses}")
     maker = maker or rows[0].maker  # a sign-off keeps the reviewer recorded at review time
     new = next_status(statuses.pop(), action, maker=maker, checker=checker)
+    if new == "SIGNED_OFF":  # a reissued version supersedes the earlier signed-off one
+        spark.sql(f"""
+            UPDATE {NAV} SET nav_status = 'RESTATED'
+            WHERE business_date = DATE '{d}' AND nav_status = 'SIGNED_OFF'
+        """)  # noqa: S608 (a date)
     for r in rows:
         spark.sql(f"""
             UPDATE {NAV} SET nav_status = '{new}', maker = '{maker}',

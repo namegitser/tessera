@@ -94,6 +94,9 @@ def create_tables(spark: SparkSession, tables_dir: Path) -> list[str]:
         namespace = contract["table"].rsplit(".", 1)[0]
         spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {namespace}")
         spark.sql(table_ddl(contract))
+        if contract.get("properties"):  # also on tables created before the property existed
+            props = ", ".join(f"'{k}'='{v}'" for k, v in sorted(contract["properties"].items()))
+            spark.sql(f"ALTER TABLE {contract['table']} SET TBLPROPERTIES ({props})")
         if contract.get("sort_by"):  # blueprint §5.7; re-applying the same order is a no-op
             columns = ", ".join(contract["sort_by"])
             spark.sql(f"ALTER TABLE {contract['table']} WRITE ORDERED BY {columns}")

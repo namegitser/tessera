@@ -5,6 +5,8 @@ layer: silver
 schema_version: 1
 partitioned_by: [business_date]
 sort_by: [book_id, security_id]  # blueprint §5.7
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
 columns:
   - {name: business_date, type: date, nullable: false}
   - {name: book_id, type: string, nullable: false}
