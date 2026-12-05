@@ -1,0 +1,12 @@
+# Cash per account and currency at the end of each business date (P03 §5): yesterday's balance +
+# today's cash journal lines. projected_balance adds known unsettled movements. Overwrite per date.
+table: tessera.accounting.cash_balances
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: currency, type: string, nullable: false}
+  - {name: balance, type: "decimal(38,10)", nullable: false, doc: "local currency"}
+  - {name: projected_balance, type: "decimal(38,10)", nullable: false, doc: "+ receivable - payable for securities"}

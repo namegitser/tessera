@@ -1,0 +1,18 @@
+# Daily accruals per instrument and type (P03 §6). LOAN_INTEREST and PIK use the cumulative method
+# within the interest period; booked_amount is today's booking. Overwrite per date.
+table: tessera.accounting.accruals
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: instrument_id, type: string, nullable: false, doc: "loan id or security id or cash account"}
+  - {name: book_id, type: string, nullable: false}
+  - {name: accrual_type, type: string, nullable: false, doc: "LOAN_INTEREST, PIK, BORROW_FEE, DEBIT_INTEREST"}
+  - {name: currency, type: string, nullable: false}
+  - {name: base_amount, type: "decimal(38,10)", nullable: false, doc: "principal, short MV at prior close, or cash"}
+  - {name: rate, type: "decimal(38,10)", nullable: false, doc: "annual, as a fraction"}
+  - {name: day_count, type: string, nullable: false}
+  - {name: days, type: int, nullable: false}
+  - {name: cumulative_period_amount, type: "decimal(38,10)", doc: "unrounded period-to-date (periodic types)"}
+  - {name: booked_amount, type: "decimal(38,10)", nullable: false, doc: "today's booking, 0.01"}
