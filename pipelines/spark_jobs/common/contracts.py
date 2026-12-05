@@ -68,6 +68,9 @@ def table_ddl(contract: dict[str, Any]) -> str:
         columns += BRONZE_METADATA
         partitions = list(BRONZE_PARTITIONS)
         properties |= BRONZE_PROPERTIES
+    properties |= {
+        k: str(v) for k, v in contract.get("properties", {}).items()
+    }  # e.g. merge-on-read
     for c in contract["columns"]:
         columns.append((c["name"], c["type"], bool(c.get("nullable", True)), str(c.get("doc", ""))))
     cols = ",\n  ".join(
@@ -91,6 +94,9 @@ def create_tables(spark: SparkSession, tables_dir: Path) -> list[str]:
         namespace = contract["table"].rsplit(".", 1)[0]
         spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {namespace}")
         spark.sql(table_ddl(contract))
+        if contract.get("sort_by"):  # blueprint §5.7; re-applying the same order is a no-op
+            columns = ", ".join(contract["sort_by"])
+            spark.sql(f"ALTER TABLE {contract['table']} WRITE ORDERED BY {columns}")
         names.append(contract["table"])
     return names
 

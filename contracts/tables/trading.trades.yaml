@@ -1,0 +1,41 @@
+# Versioned, bitemporal trades (grain: trade x version), built by conform_trades (P02 step 12;
+# blueprint §6.2, §5.5). Knowledge interval [known_from, known_to) is half-open: at no instant are
+# two versions of one trade visible. A CANCEL version carries signed_quantity 0 (never negative),
+# and CANCEL is terminal (#25, ADR 0005).
+table: tessera.trading.trades
+layer: silver
+schema_version: 1
+partitioned_by: [months(trade_date)]
+sort_by: [book_id, trade_id]  # blueprint §5.7
+properties:  # merge-on-read: an amendment writes a small delete file, not a rewrite of the month
+  write.merge.mode: merge-on-read
+  write.update.mode: merge-on-read
+  write.delete.mode: merge-on-read
+columns:
+  - {name: trade_id, type: string, nullable: false, doc: "stable across NEW / AMEND / CANCEL"}
+  - {name: version, type: int, nullable: false}
+  - {name: event_id, type: string, nullable: false, doc: "unique per event; dedup key"}
+  - {name: event_type, type: string, nullable: false, doc: "NEW, AMEND, CANCEL"}
+  - {name: status, type: string, nullable: false, doc: "ACTIVE or CANCELLED"}
+  - {name: fund_id, type: string, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: side, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false, doc: "unsigned, as received"}
+  - {name: signed_quantity, type: "decimal(38,10)", nullable: false, doc: "+BUY/BUY_TO_COVER, -SELL/SHORT_SELL, 0 when CANCELLED"}
+  - {name: price, type: "decimal(38,10)", nullable: false}
+  - {name: commission, type: "decimal(38,10)", nullable: false}
+  - {name: fees, type: "decimal(38,10)", nullable: false}
+  - {name: trade_currency, type: string, nullable: false}
+  - {name: settle_currency, type: string, nullable: false}
+  - {name: trade_date, type: date, nullable: false}
+  - {name: settle_date, type: date, nullable: false}
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: order_id, type: string}
+  - {name: event_time, type: timestamp, nullable: false, doc: "when the OMS emitted it"}
+  - {name: valid_from, type: date, nullable: false, doc: "= trade_date"}
+  - {name: valid_to, type: date, doc: "null (open)"}
+  - {name: known_from, type: timestamp, nullable: false, doc: "bronze _received_at of the event (Kafka LogAppendTime)"}
+  - {name: known_to, type: timestamp, doc: "null = still believed"}
+  - {name: is_current, type: boolean, nullable: false, doc: "known_to IS NULL"}
+  - {name: _ingest_id, type: string, nullable: false, doc: "lineage: the bronze.trades_raw row"}

@@ -5,13 +5,9 @@ topic, partition, offset, timestamp, timestampType), so they need no broker. The
 checked on the stack (session log, "How to verify").
 """
 
-import io
-import json
 import struct
 from datetime import UTC, date, datetime
-from decimal import Decimal
 
-import fastavro
 import yaml
 from pyspark.sql import DataFrame, SparkSession
 
@@ -22,56 +18,23 @@ from spark_jobs.ingest.kafka_trades_to_bronze import (
     land_records,
     start_offsets,
 )
-from tests_paths import REPO, TABLES
+from tests_paths import TABLES
+from trade_events import CURRENT, SCHEMAS, event, kafka_frame, wire
 
-AVSC = REPO / "contracts" / "avro" / "trading" / "trade_event.v1.avsc"
-CURRENT = json.loads(AVSC.read_text())
-# The same record before order_id existed: an "old writer" the registry still knows as id 1.
-OLD = CURRENT | {"fields": [f for f in CURRENT["fields"] if f["name"] != "order_id"]}
-SCHEMAS = {1: json.dumps(OLD), 2: json.dumps(CURRENT)}
 LATE_EVENING_UTC = datetime(2026, 3, 16, 20, 0, tzinfo=UTC)  # already 17 March in India
 
 
 def _event(n: int) -> dict[str, object]:
-    return {
-        "event_id": f"00000000-0000-5000-8000-{n:012d}",
-        "trade_id": f"TSR-USLS-20260316-{n:06d}",
-        "event_type": "NEW",
-        "version": 1,
-        "fund_id": "TSR",
-        "book_id": "TSR-USLS",
-        "security_id": "00000000-0000-5000-8000-0000000000a1",
-        "side": "BUY",
-        "quantity": Decimal("1500.0000000000"),
-        "price": Decimal("252.8200000000"),
-        "trade_currency": "USD",
-        "settle_currency": "USD",
-        "trade_date": date(2026, 3, 16),
-        "settle_date": date(2026, 3, 17),
-        "commission": Decimal("7.5000000000"),
-        "fees": Decimal("0.0100000000"),
-        "counterparty_id": "BRK-01",
-        "event_time": datetime(2026, 3, 16, 14, 30, tzinfo=UTC),
-        "order_id": f"ORD-{n}",
-    }
+    return event(n)
 
 
-def _wire(schema_id: int, event: dict[str, object]) -> bytes:
-    """Confluent wire format: magic byte 0, 4-byte big-endian schema id, Avro binary."""
-    buffer = io.BytesIO()
-    writer = fastavro.parse_schema(json.loads(SCHEMAS[schema_id]))
-    fastavro.schemaless_writer(buffer, writer, event)
-    return b"\x00" + struct.pack(">I", schema_id) + buffer.getvalue()
+def _wire(schema_id: int, record: dict[str, object]) -> bytes:
+    return wire(schema_id, record)
 
 
 def _kafka(spark: SparkSession, records: list[tuple[int, int, bytes]]) -> DataFrame:
-    """(partition, offset, value) -> a frame shaped like spark.read.format("kafka")."""
-    rows = [(b"TSR-USLS", v, TOPIC, p, o, LATE_EVENING_UTC, 1) for p, o, v in records]
-    schema = (
-        "key binary, value binary, topic string, partition int, offset long, "
-        "timestamp timestamp, timestampType int"
-    )
-    return spark.createDataFrame(rows, schema)
+    """(partition, offset, value), all received late on 16 March UTC."""
+    return kafka_frame(spark, [(p, o, v, LATE_EVENING_UTC) for p, o, v in records])
 
 
 # ---- the wire format and Avro schema resolution (pure Python) -----------------------------------

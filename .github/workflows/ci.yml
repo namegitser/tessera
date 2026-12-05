@@ -90,6 +90,14 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy libs agents pipelines/extractors pipelines/spark_jobs pipelines/tests
       - run: uv run pytest -q
+      # P02 step 15: a breaking contract change needs a major version bump (deep dive §13).
+      - name: Contracts stay compatible with the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          uv run python -m tessera_core.contracts_compat --base "origin/$BASE_REF"
 
   jvm:
     needs: changes

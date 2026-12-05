@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform kafka-trades nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -43,6 +43,12 @@ ingest: env-check ## fetch + land + load one source: make ingest SOURCE=fred.sof
 
 conform: env-check ## security master + bronze -> silver for one date: make conform DATE=2026-03-16
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.run --date $(DATE)
+
+conform-trades: env-check ## bronze.trades_raw -> trading.trades (bitemporal): make conform-trades [CUTOFF=2026-03-17T01:30:00Z]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.trades $(if $(CUTOFF),--cutoff $(CUTOFF),)
+
+maintenance: env-check ## Iceberg compaction, snapshot expiry (30 d), orphan cleanup, manifest rewrite on every table
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.maintenance.iceberg_maintenance
 
 nport: env-check ## SEC N-PORT seed filings (sim.yaml) -> bronze.nport_holdings: make nport DATE=2025-12-31
 	@set -a && . ./.env && set +a && export PYTHONPATH=pipelines && \

@@ -1,0 +1,16 @@
+# Trade events conform_trades could not accept, kept with the reason (P02 deep dive §8; design
+# addition). Never silently dropped. One row per bronze record (_ingest_id); insert-only.
+# Reasons: DECODE_ERROR, INVALID, UNRESOLVED_SECURITY, STALE_VERSION, AFTER_CANCEL.
+table: tessera.trading.trades_quarantine
+layer: silver
+schema_version: 1
+partitioned_by: [days(received_at)]
+columns:
+  - {name: _ingest_id, type: string, nullable: false, doc: "the bronze.trades_raw row"}
+  - {name: event_id, type: string}
+  - {name: trade_id, type: string}
+  - {name: version, type: string, doc: "as received (text: it may not parse)"}
+  - {name: reason, type: string, nullable: false}
+  - {name: detail, type: string}
+  - {name: payload, type: string, doc: "the decoded bronze fields as JSON"}
+  - {name: received_at, type: timestamp, nullable: false, doc: "bronze _received_at"}
