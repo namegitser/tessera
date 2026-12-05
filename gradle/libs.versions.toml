@@ -7,6 +7,10 @@ jqwik = "1.10.2"
 wiremock = "3.13.2"
 avro = "1.12.2"
 confluent = "8.3.3"        # same as the cp-schema-registry image
+# Flink 2.2: newest line with a Kafka connector, an Iceberg runtime AND Managed Flink support (P04, #80).
+flink = "2.2.1"
+flink-kafka = "5.1.0-2.2"
+shadow = "9.6.1"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -31,9 +35,18 @@ testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka" }
 wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
 avro = { module = "org.apache.avro:avro", version.ref = "avro" }
+# Flink (streaming/flink-positions)
+flink-streaming-java = { module = "org.apache.flink:flink-streaming-java", version.ref = "flink" }
+flink-clients = { module = "org.apache.flink:flink-clients", version.ref = "flink" }
+flink-runtime = { module = "org.apache.flink:flink-runtime", version.ref = "flink" }
+flink-avro-confluent = { module = "org.apache.flink:flink-avro-confluent-registry", version.ref = "flink" }
+flink-avro = { module = "org.apache.flink:flink-avro", version.ref = "flink" }
+flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-kafka" }
+flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
