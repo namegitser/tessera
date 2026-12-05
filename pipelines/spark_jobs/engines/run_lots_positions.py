@@ -176,9 +176,14 @@ def _overwrite(spark: SparkSession, table: str, rows: list[dict[str, Any]], d: d
 
 
 def run_lots_positions(spark: SparkSession, business_date: date, k: datetime) -> DayResult:
-    previous = spark.table(LOTS).where(func.col("business_date") < func.lit(business_date))
-    last = previous.agg(func.max("business_date")).collect()[0][0]
-    opening = _rows(previous.where(func.col("business_date") == func.lit(last))) if last else []
+    from spark_jobs.engines.run_corp_actions import apply_actions, load_actions, opening_lots
+
+    methods = config()["lot_relief"]
+    # Corporate actions of d apply to the lots held at the close of d-1, BEFORE the trades of d
+    # (P03 §1): the same pure function run_corp_actions uses, so both see the same lots.
+    opening, _ = apply_actions(
+        opening_lots(spark, business_date), load_actions(spark, business_date, k), methods
+    )
     trades = _rows(
         as_of(spark.table(TRADES), k)
         .where(
@@ -197,8 +202,7 @@ def run_lots_positions(spark: SparkSession, business_date: date, k: datetime) ->
             "event_time",
         )  # fmt: skip
     )
-    result = roll_day(business_date, opening, trades, fx_as_of(spark, business_date, k),
-                      config()["lot_relief"])  # fmt: skip
+    result = roll_day(business_date, opening, trades, fx_as_of(spark, business_date, k), methods)
     _overwrite(spark, LOTS, result.lots, business_date)
     _overwrite(spark, CLOSURES, result.closures, business_date)
     _overwrite(spark, POSITIONS, positions_from_lots(result.lots), business_date)

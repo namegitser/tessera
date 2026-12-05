@@ -13,11 +13,12 @@ from datetime import date, datetime
 
 from pyspark.sql import SparkSession
 
+from spark_jobs.engines.run_corp_actions import run_corp_actions
 from spark_jobs.engines.run_lots_positions import run_lots_positions
 from tessera_core.knowledge import cutoff
 
 STEPS: dict[str, Callable[[SparkSession, date, datetime], object]] = {
-    # 1 corporate actions (session 2) comes before lots: it adjusts the positions held into d.
+    "corp_actions": run_corp_actions,  # first: it applies to the positions held into d
     "lots": run_lots_positions,
 }
 

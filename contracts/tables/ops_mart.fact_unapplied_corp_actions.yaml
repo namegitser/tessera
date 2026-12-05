@@ -1,0 +1,13 @@
+# Gold: the daily exception report of corporate actions that could not be applied (blueprint §6.4,
+# §5.4; P03 step 9). Overwrite per business date.
+table: tessera.ops_mart.fact_unapplied_corp_actions
+layer: gold
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: ca_id, type: string, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: action_type, type: string, nullable: false}
+  - {name: reason, type: string, nullable: false}
