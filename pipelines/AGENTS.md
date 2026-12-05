@@ -35,6 +35,12 @@ Root `AGENTS.md` applies too.
   3.11-compatible (decision #121).
 - Airflow never enters the uv workspace: DAGs only trigger jobs (decision #27).
 - Logic lives in testable Python functions; Spark entry points stay thin.
+- **Watch SQL NULL logic in boolean columns**: `False OR NULL` is NULL and `NOT NULL` is NULL, so a
+  left-join flag must be `coalesce(flag, false)` before it feeds a CASE (a real P02 bug).
+- **Freeze a staged batch before MERGEs that change its inputs** (`localCheckpoint(eager=True)`):
+  a DataFrame re-reads its source tables each time it is used.
+- Trades: consumers must filter on knowledge time (`is_current` or `bitemporal.as_of`), never sum
+  all versions (ADR 0005). Contract changes: `tessera_core.contracts_compat` runs in CI.
 - **A module with a Python UDF must not run its job as `__main__`**: Spark pickles the UDF's
   helpers by module name, and a worker cannot import `__main__.x`. Its `if __name__ ==
   "__main__":` block imports the module by its real name and calls `main()` from there. Workers
@@ -43,7 +49,7 @@ Root `AGENTS.md` applies too.
 ## Commands
 `make hello-iceberg` · `make create-tables` · `make ingest SOURCE=fred.sofr DATE=2026-03-16` ·
 `make conform DATE=…` · `make kafka-trades` · `make nport DATE=2025-12-31` ·
-`make filings DATE=2026-03-16` ·
+`make filings DATE=2026-03-16` · `make conform-trades [CUTOFF=…]` · `make maintenance` ·
 `make test` (sets JAVA_HOME for the Spark specs) · `uv run mypy libs`
 
 ## Definition of done

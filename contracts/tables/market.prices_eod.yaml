@@ -4,6 +4,7 @@ table: tessera.market.prices_eod
 layer: silver
 schema_version: 1
 partitioned_by: [months(price_date)]
+sort_by: [security_id]  # blueprint §5.7
 columns:
   - {name: security_id, type: string, nullable: false}
   - {name: price_date, type: date, nullable: false}

@@ -7,6 +7,7 @@ so "what did we believe at time k?" stays answerable forever.
 """
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as func
@@ -64,3 +65,31 @@ def bitemporal_merge(
           VALUES ({", ".join(f"s.{c}" for c in columns)}, NULL, true)
     """)  # noqa: S608 (identifiers from code and the table's own schema; values in a temp view)
     return MergeCounts(n_new + n_changed, n_changed)
+
+
+def as_of(df: DataFrame, k: datetime) -> DataFrame:
+    """Versions believed at instant k: known_from <= k < known_to, known_to NULL = +infinity.
+
+    Half-open on purpose: at the exact instant of a correction the new version is visible and
+    the old one is not, so no instant ever sees two versions of one fact.
+    """
+    at = func.lit(k).cast("timestamp")
+    return df.where(
+        (func.col("known_from") <= at)
+        & (func.col("known_to").isNull() | (func.col("known_to") > at))
+    )
+
+
+def restatement_diff(
+    df: DataFrame, d: date, k: datetime, date_column: str = "trade_date"
+) -> DataFrame:
+    """The versions that explain "believed at k" vs "believed now" for facts dated <= d: those
+    learned after k (still believed) and those believed at k but replaced since."""
+    at = func.lit(k).cast("timestamp")
+    learned_after = func.col("known_to").isNull() & (func.col("known_from") > at)
+    replaced = (
+        (func.col("known_from") <= at)
+        & func.col("known_to").isNotNull()
+        & (func.col("known_to") > at)
+    )
+    return df.where((func.col(date_column) <= func.lit(d)) & (learned_after | replaced))

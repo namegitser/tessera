@@ -14,7 +14,7 @@ blueprint's planned ADRs stay reserved.
 | [0002](0002-iceberg.md) | Apache Iceberg over Delta Lake and Hudi | Accepted | P00 |
 | [0003](0003-kafka.md) | Kafka over Kinesis and RabbitMQ | Accepted | P00 |
 | [0004](0004-flink-and-spark.md) | Flink for streaming state, Spark for batch | Accepted | P00 |
-| 0005 | Bitemporal data model | Reserved | P02 |
+| [0005](0005-bitemporal-data-model.md) | Bitemporal data model (incl. CANCEL terminal, #25) | Accepted | P02 |
 | 0006 | Airflow over Step Functions and Dagster (and its version, decision #27) | Reserved | P06 |
 | 0007 | Decimal arithmetic for money (incl. FX-effect formula, fee order) | Reserved | P03 |
 | 0008 | Deterministic tools for agents | Reserved | P10 |
