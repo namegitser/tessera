@@ -38,7 +38,7 @@ def spark(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SparkSession]:
 @pytest.fixture
 def tables(spark: SparkSession) -> list[str]:
     """Fresh, empty tables for every test (drops what the previous test wrote)."""
-    for namespace in ("bronze", "meta"):
+    for namespace in ("bronze", "meta", "reference", "market"):
         for row in (
             spark.sql(f"SHOW TABLES IN tessera.{namespace}").collect()
             if _exists(spark, namespace)

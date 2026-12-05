@@ -1,0 +1,13 @@
+# Identifier history copied from the security master: resolves a vendor's ticker or ISIN to a
+# security_id AS OF a date (tickers are reused and change; never join on them without a date).
+table: tessera.reference.security_xref
+layer: silver
+schema_version: 1
+columns:
+  - {name: id_type, type: string, nullable: false, doc: "ISIN, CUSIP, SEDOL, FIGI, COMPOSITE_FIGI, SHARE_CLASS_FIGI, TICKER"}
+  - {name: id_value, type: string, nullable: false}
+  - {name: mic, type: string, nullable: false, doc: "'' when exchange-independent"}
+  - {name: security_id, type: string, nullable: false}
+  - {name: valid_from, type: date, nullable: false}
+  - {name: valid_to, type: date, doc: "null = still valid"}
+  - {name: source, type: string}

@@ -8,6 +8,8 @@ from tessera_core.settings import Settings
 
 # Keep in step with TESSERA_SPARK_ICEBERG_PACKAGES in .env.example (same Iceberg version).
 ICEBERG_RUNTIME = "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.10.1"
+# Same driver version the JVM services use (Spring Boot BOM): for JDBC reads of the security master.
+POSTGRES_JDBC = "org.postgresql:postgresql:42.7.14"
 _EXTENSIONS = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
 
 
@@ -23,6 +25,10 @@ def local_session(warehouse: Path) -> SparkSession:
         .config("spark.driver.memory", "1g")
         .config("spark.sql.shuffle.partitions", "2")  # tiny test data: avoid 200 empty tasks
         .config("spark.sql.session.timeZone", "UTC")
+        # The JVM itself in UTC too: JDBC sends the JVM zone to Postgres, which rejects the
+        # laptop's legacy "Asia/Calcutta" (the same bug as S06 and S09).
+        .config("spark.driver.extraJavaOptions", "-Duser.timezone=UTC")
+        .config("spark.executor.extraJavaOptions", "-Duser.timezone=UTC")
         .config("spark.ui.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
         .config("spark.jars.packages", ICEBERG_RUNTIME)
@@ -34,7 +40,9 @@ def local_session(warehouse: Path) -> SparkSession:
     )
 
 
-def build_session(settings: Settings, app_name: str) -> SparkSession:
+def build_session(
+    settings: Settings, app_name: str, extra_packages: tuple[str, ...] = ()
+) -> SparkSession:
     """The real session: Iceberg REST catalog (pointers in Postgres), files in S3 (SeaweedFS
     locally). Same settings as P00's hello_iceberg, with the P02 memory limits."""
     cat = "spark.sql.catalog.tessera"
@@ -44,9 +52,13 @@ def build_session(settings: Settings, app_name: str) -> SparkSession:
         .config("spark.driver.memory", "2g")  # P02 "Running it on an 8 GB laptop"
         .config("spark.sql.shuffle.partitions", "8")
         .config("spark.sql.session.timeZone", "UTC")
+        # The JVM itself in UTC too: JDBC sends the JVM zone to Postgres, which rejects the
+        # laptop's legacy "Asia/Calcutta" (the same bug as S06 and S09).
+        .config("spark.driver.extraJavaOptions", "-Duser.timezone=UTC")
+        .config("spark.executor.extraJavaOptions", "-Duser.timezone=UTC")
         .config("spark.ui.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
-        .config("spark.jars.packages", settings.spark_iceberg_packages)
+        .config("spark.jars.packages", ",".join((settings.spark_iceberg_packages, *extra_packages)))
         .config("spark.sql.extensions", _EXTENSIONS)
         .config(cat, "org.apache.iceberg.spark.SparkCatalog")
         .config(f"{cat}.type", "rest")

@@ -1,0 +1,17 @@
+# FX exactly as quoted: rate = quote_ccy units per 1 base_ccy (USD/INR 92.42: 1 USD = 92.42 INR).
+# Never store the inverse in this column. FRED's H.10 rate lags: fixing = SIMULATED_4PM.
+table: tessera.market.fx_rates
+layer: silver
+schema_version: 1
+partitioned_by: [months(rate_date)]
+columns:
+  - {name: base_ccy, type: string, nullable: false}
+  - {name: quote_ccy, type: string, nullable: false}
+  - {name: rate_date, type: date, nullable: false}
+  - {name: rate, type: "decimal(38,10)", nullable: false}
+  - {name: fixing, type: string, nullable: false}
+  - {name: source, type: string, nullable: false}
+  - {name: known_from, type: timestamp, nullable: false, doc: "bronze _received_at: when Tessera learned it"}
+  - {name: known_to, type: timestamp, doc: "null = still believed"}
+  - {name: is_current, type: boolean, nullable: false, doc: "known_to IS NULL"}
+  - {name: _ingest_id, type: string, nullable: false, doc: "lineage back to bronze"}
