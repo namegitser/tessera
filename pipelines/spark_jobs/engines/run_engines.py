@@ -1,0 +1,43 @@
+"""Run the fund engines for one business date, in the fixed order of P03 §1.
+
+    make engines DATE=2026-03-16                 # every step built so far, in order
+    make engines DATE=2026-03-16 STEP=lots       # one step
+
+Every step is a function of (business date d, knowledge cut-off k); k defaults to k(d) (ADR 0013).
+Steps are added here as each session builds them.
+"""
+
+import argparse
+from collections.abc import Callable
+from datetime import date, datetime
+
+from pyspark.sql import SparkSession
+
+from spark_jobs.engines.run_lots_positions import run_lots_positions
+from tessera_core.knowledge import cutoff
+
+STEPS: dict[str, Callable[[SparkSession, date, datetime], object]] = {
+    # 1 corporate actions (session 2) comes before lots: it adjusts the positions held into d.
+    "lots": run_lots_positions,
+}
+
+
+def main() -> None:
+    from spark_jobs.common.spark_session import build_session
+    from tessera_core.settings import Settings
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--date", type=date.fromisoformat, required=True)
+    parser.add_argument("--step", choices=sorted(STEPS), help="run one step only")
+    parser.add_argument("--cutoff", type=datetime.fromisoformat, help="k (default: k(date))")
+    args = parser.parse_args()
+    k = args.cutoff or cutoff(args.date)
+    spark = build_session(Settings(), "engines")
+    spark.sparkContext.setLogLevel("WARN")
+    for name, step in STEPS.items():
+        if args.step in (None, name):
+            print(f"{name}: {step(spark, args.date, k)}")
+
+
+if __name__ == "__main__":
+    main()
