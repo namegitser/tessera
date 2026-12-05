@@ -13,13 +13,18 @@ from datetime import date, datetime
 
 from pyspark.sql import SparkSession
 
+from spark_jobs.engines.run_accruals import run_accruals
 from spark_jobs.engines.run_corp_actions import run_corp_actions
+from spark_jobs.engines.run_journal import run_journal
 from spark_jobs.engines.run_lots_positions import run_lots_positions
 from tessera_core.knowledge import cutoff
 
 STEPS: dict[str, Callable[[SparkSession, date, datetime], object]] = {
     "corp_actions": run_corp_actions,  # first: it applies to the positions held into d
     "lots": run_lots_positions,
+    # 3 pricing (session 4) values positions here, before accruals and the journal
+    "accruals": run_accruals,
+    "journal": run_journal,
 }
 
 

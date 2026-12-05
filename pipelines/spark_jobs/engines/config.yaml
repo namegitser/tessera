@@ -5,3 +5,21 @@ base_currency: USD
 lot_relief:
   TSR-USLS: FIFO
   TSR-INEQ: FIFO
+# Calendar the fund strikes NAV on (accrual days follow it: P03 §6).
+nav_calendar: XNYS
+# Loans held by the private-credit book. Seeded from the golden-day agent notice until the P10
+# extraction agent writes credit.loans / credit.rate_resets. Rates are annual fractions (strings).
+loans:
+  - loan_id: L1
+    book_id: TSR-PCRD
+    currency: USD
+    principal: "500000"
+    day_count: ACT/360
+    pik_rate: "0"
+    rate_resets:  # all-in rate (max(SOFR, floor) + spread) from each notice, by period start
+      - {period_start: "2026-03-16", all_in_rate: "0.1130"}  # Part 22: the Day 1 notice starts the period
+# Annual borrow fee on shorts, ACT/360 on the prior close MV (Domain 9.3); per-security overrides.
+borrow_rate_default: "0.005"
+borrow_rates: {}
+# Debit interest on negative prime-broker cash (Domain 9.4): reference rate + spread.
+debit_rate: "0.058"
