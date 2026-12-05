@@ -1,0 +1,14 @@
+# The applied-actions ledger (blueprint §6.4; P03 §4): one row per (action, book) that held the
+# security into the ex-date. MERGE on (ca_id, book_id): a later run can turn UNAPPLIED into APPLIED.
+table: tessera.accounting.corp_action_applications
+layer: silver
+schema_version: 1
+partitioned_by: [effective_date]
+columns:
+  - {name: ca_id, type: string, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: action_type, type: string, nullable: false}
+  - {name: effective_date, type: date, nullable: false, doc: "the ex-date"}
+  - {name: status, type: string, nullable: false, doc: "APPLIED or UNAPPLIED"}
+  - {name: reason, type: string, doc: "why UNAPPLIED"}
