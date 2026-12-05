@@ -34,6 +34,7 @@ known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
 "pipelines/tests/**" = ["S101", "S608"] # pytest asserts; SQL built only from test values
+"posters/*.py" = ["E501", "N806", "S101", "S608"] # one-off SVG/HTML generator: long path strings, chart-geometry names (W, H), sanity asserts
 
 [tool.mypy]
 strict = true
