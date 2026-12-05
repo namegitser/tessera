@@ -1,0 +1,17 @@
+# One row per (closing trade, lot) closed on the business date (P03 §3; design addition).
+table: tessera.accounting.lot_closures
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: lot_id, type: string, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: closing_trade_id, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false, doc: "positive: how much was closed"}
+  - {name: unit_cost, type: "decimal(38,10)", nullable: false}
+  - {name: close_price, type: "decimal(38,10)", nullable: false}
+  - {name: realised_local, type: "decimal(38,10)", nullable: false, doc: "after commission share, unrounded"}
+  - {name: realised_base, type: "decimal(38,10)", nullable: false, doc: "local / FX of the business date"}
+  - {name: method, type: string, nullable: false, doc: "FIFO, HIFO or SPECIFIC"}

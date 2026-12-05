@@ -1,0 +1,22 @@
+# End-of-day positions per book and security (P03 §3). Quantity and cost from the lots; price, FX,
+# market values and unrealised P&L filled by the pricing step (session 4). Overwrite per date.
+table: tessera.accounting.positions_eod
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+sort_by: [book_id, security_id]  # blueprint §5.7
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: currency, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false}
+  - {name: cost_local, type: "decimal(38,10)", nullable: false}
+  - {name: cost_base, type: "decimal(38,10)", nullable: false}
+  - {name: price, type: "decimal(38,10)"}
+  - {name: price_source, type: string}
+  - {name: price_quality, type: string, doc: "OK, STALE, MANUAL, MISSING"}
+  - {name: fx_rate, type: "decimal(38,10)", doc: "local per 1 USD on the business date"}
+  - {name: mv_local, type: "decimal(38,10)"}
+  - {name: mv_base, type: "decimal(38,10)", doc: "booked: rounded to 0.01"}
+  - {name: unrealised_base, type: "decimal(38,10)", doc: "mv_base - cost_base"}

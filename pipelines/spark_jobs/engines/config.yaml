@@ -1,0 +1,7 @@
+# Fund engine configuration (P03). Versioned in git, so a run's configuration is reproducible.
+fund_id: TSR-MASTER
+base_currency: USD
+# Lot relief method per book (P03 §3; "reference.lot_relief_policy" in the phase doc).
+lot_relief:
+  TSR-USLS: FIFO
+  TSR-INEQ: FIFO

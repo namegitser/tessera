@@ -1,0 +1,19 @@
+# Open tax lots at the end of each business date: a complete daily snapshot (P03 §1, §3). The run
+# for date d overwrites exactly partition d; d-1 is never touched. Quantity signed (short < 0).
+table: tessera.accounting.tax_lots
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+sort_by: [book_id, security_id, lot_id]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: lot_id, type: string, nullable: false, doc: "trade_id that opened the lot"}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: currency, type: string, nullable: false, doc: "local (trade) currency"}
+  - {name: open_date, type: date, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false}
+  - {name: unit_cost_local, type: "decimal(38,10)", nullable: false, doc: "commission included"}
+  - {name: cost_local, type: "decimal(38,10)", nullable: false, doc: "quantity x unit_cost_local"}
+  - {name: fx_at_open, type: "decimal(38,10)", nullable: false, doc: "local per 1 USD on open_date (1 for USD)"}
+  - {name: cost_base, type: "decimal(38,10)", nullable: false, doc: "cost_local / fx_at_open (historical FX)"}
