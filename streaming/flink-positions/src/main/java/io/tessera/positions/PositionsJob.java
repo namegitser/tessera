@@ -26,6 +26,7 @@ public final class PositionsJob {
     static final String TRADES = "trading.trade_events.v1";
     static final String TICKS = "market.ticks.v1";
     static final String SECURITIES = "reference.securities.v1";
+    static final String SOD = "ibor.sod_positions.v1";
 
     private PositionsJob() {}
 
@@ -33,6 +34,7 @@ public final class PositionsJob {
         String bootstrap = env("TESSERA_KAFKA_BOOTSTRAP", "kafka:29092");
         String registry = env("TESSERA_SCHEMA_REGISTRY_URL", "http://schema-registry:8081");
         StreamExecutionEnvironment flink = StreamExecutionEnvironment.getExecutionEnvironment();
+        flink.enableCheckpointing(30_000); // the Redis sink flushes on every checkpoint (session 3: 2PC sinks)
 
         DataStream<TradeEvent> trades = source(flink, bootstrap, registry, TRADES, "trading/trade_event.v1.avsc",
                         OffsetsInitializer.earliest())
@@ -52,10 +54,30 @@ public final class PositionsJob {
                 .keyBy(TradeEvent::securityId).connect(securities).process(new EnrichFunction())
                 .name("enrich").uid("enrich");
 
-        enriched.print("enriched").name("log-enriched");
+        DataStream<SodPosition> sod = source(flink, bootstrap, registry, SOD, "ibor/sod_position.v1.avsc",
+                        OffsetsInitializer.earliest()) // compacted: the latest baseline per position
+                .map(AvroDecoders::sod).returns(SodPosition.class).name("decode-sod").uid("decode-sod");
+
+        SingleOutputStreamOperator<PositionDelta> deltas = enriched
+                .keyBy(e -> e.trade().tradeId()).process(new LifecycleFunction()).name("lifecycle").uid("lifecycle");
+        SingleOutputStreamOperator<PositionSnapshot> positions = deltas
+                .keyBy(PositionDelta::key).connect(sod.keyBy(SodPosition::key)).process(new PositionFunction())
+                .name("positions").uid("positions");
+        SingleOutputStreamOperator<MtmRow> marked = positions
+                .keyBy(PositionSnapshot::securityId).connect(ticks.keyBy(Tick::securityId))
+                .process(new MarkToMarketFunction()).name("mark-to-market").uid("mark-to-market");
+        SingleOutputStreamOperator<Mtm.BookTotals> totals = marked
+                .keyBy(MtmRow::bookId).process(new BookAggregateFunction()).name("book-totals").uid("book-totals");
+
+        marked.map(RedisWrites::position).returns(RedisWrite.class)
+                .union(totals.map(RedisWrites::book).returns(RedisWrite.class),
+                        ticks.map(RedisWrites::tick).returns(RedisWrite.class))
+                .sinkTo(new RedisSink(env("TESSERA_REDIS_HOST", "redis"), 6379)).name("redis").uid("redis");
+
         unique.getSideOutput(DedupFunction.DUPLICATES).print("duplicate").name("log-duplicates");
         enriched.getSideOutput(EnrichFunction.UNENRICHED).print("unenriched").name("log-unenriched");
-        ticks.filter(Tick::isClose).print("close-tick").name("log-close-ticks");
+        deltas.getSideOutput(LifecycleFunction.STALE).print("stale").name("log-stale");
+        positions.getSideOutput(PositionFunction.PRE_SOD).print("pre-sod").name("log-pre-sod");
 
         flink.execute("tessera-positions");
     }

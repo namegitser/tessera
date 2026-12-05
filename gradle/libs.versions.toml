@@ -11,6 +11,7 @@ confluent = "8.3.3"        # same as the cp-schema-registry image
 flink = "2.2.1"
 flink-kafka = "5.1.0-2.2"
 shadow = "9.6.1"
+jedis = "8.1.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -43,6 +44,7 @@ flink-avro-confluent = { module = "org.apache.flink:flink-avro-confluent-registr
 flink-avro = { module = "org.apache.flink:flink-avro", version.ref = "flink" }
 flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-kafka" }
 flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
+jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

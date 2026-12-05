@@ -19,6 +19,7 @@ dependencies {
     // Shipped in the job jar (connectors and formats are not part of the Flink distribution).
     implementation(libs.flink.connector.kafka)
     implementation(libs.flink.avro)
+    implementation(libs.jedis) // Redis sink: no maintained official Flink Redis connector
     // Confluent's registry client pulls its kafka-clients fork ("-ccs"), which wins version
     // resolution (7.5.3 > 4.x) and is not on Maven Central: use the connector's Apache client.
     implementation(libs.flink.avro.confluent) { exclude(group = "org.apache.kafka", module = "kafka-clients") }

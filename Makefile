@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden flink-job ticks kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden flink-job ticks sod kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -62,6 +62,9 @@ golden: ## golden-day test (P03 §12): runs the engines on tests/golden/2026-03-
 flink-job: env-check ## build the positions job jar and submit it to the stream-profile Flink cluster (P04)
 	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
 	$(COMPOSE) exec -T flink-jobmanager flink run -d /opt/flink/usrlib/flink-positions.jar
+
+sod: env-check ## start-of-day positions for the IBOR (P04): make sod DATE=2026-03-16 [FROM_SEED=1]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.build_sod_positions --date $(DATE) $(if $(FROM_SEED),--from-seed,)
 
 ticks: env-check ## publish a day's intraday ticks to Kafka: make ticks D=2026-03-16 [SPEED=60] [LIMIT=30]
 	set -a && . ./.env && set +a && uv run --package tessera-tick-replayer python -m tick_replayer.publish --date $(D) --speed $(if $(SPEED),$(SPEED),60) $(if $(LIMIT),--limit $(LIMIT),)
