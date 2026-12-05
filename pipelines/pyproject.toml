@@ -4,7 +4,19 @@ version = "0.1.0"
 description = "PySpark jobs, Airflow DAG code (later) and data quality suites"
 requires-python = "==3.12.*"
 # Spark 3.5 runs on JDK 17 (decision #1); the Makefile sets JAVA_HOME for Spark targets.
-dependencies = ["tessera-core", "pyspark==3.5.9", "pyyaml", "httpx", "tenacity", "boto3"]
+dependencies = [
+    "tessera-core",
+    "pyspark==3.5.9",
+    "pyyaml",
+    "httpx",
+    "tenacity",
+    "boto3",
+    "fastavro>=1.14.0",
+    "pyarrow>=26.0.1",
+    "selectolax>=1.0.2",
+    "lxml>=6.2.1",
+    "confluent-kafka>=2.16.2",
+]
 
 [tool.uv]
 package = false # jobs are scripts run with `uv run python ...`, not an installed package

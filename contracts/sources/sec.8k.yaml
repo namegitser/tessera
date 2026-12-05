@@ -1,0 +1,16 @@
+# SEC 8-K filings filed on the business date by issuers in the US universe. EDGAR's daily form
+# index lists the day's filings; the submissions API gives each one's primary document and
+# acceptance time. Fair access: a contact User-Agent (from .env) and at most 10 requests/s.
+source: sec.8k
+schema_version: 1
+format: sec_8k_html
+bronze_table: tessera.bronze.filings
+symbols_file: data/seeds/seed_TSR-USLS.csv
+tickers_url: https://www.sec.gov/files/company_tickers_exchange.json
+index_url: https://www.sec.gov/Archives/edgar/daily-index/{yyyy}/QTR{q}/form.{yyyymmdd}.idx
+submissions_url: https://data.sec.gov/submissions/CIK{cik10}.json
+document_url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession_folder}/{document}
+user_agent_env: TESSERA_SEC_USER_AGENT
+file_name: "{accession}.htm"
+columns: [cik, accession_no, form_type, filed_at, primary_document, raw_html, text]
+required: [cik, accession_no, form_type, text]

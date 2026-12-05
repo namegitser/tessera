@@ -1,0 +1,26 @@
+# SEC N-PORT holdings, one row per <invstOrSec>, exactly as filed (P02 step 10; design addition:
+# the blueprint says "seed portfolios only"). Header fields (filer, series, report date) repeat
+# on every row so a row stands alone. Strings, like every bronze table.
+table: tessera.bronze.nport_holdings
+layer: bronze
+schema_version: 1
+columns:
+  - {name: accession_no, type: string, doc: "EDGAR accession number (from the landed file name)"}
+  - {name: filer_cik, type: string, doc: "genInfo/regCik"}
+  - {name: series_id, type: string}
+  - {name: series_name, type: string}
+  - {name: report_date, type: string, doc: "genInfo/repPdDate, the holdings date"}
+  - {name: name, type: string}
+  - {name: lei, type: string}
+  - {name: title, type: string}
+  - {name: cusip, type: string}
+  - {name: isin, type: string}
+  - {name: balance, type: string}
+  - {name: units, type: string, doc: "NS = number of shares, PA = principal amount, ..."}
+  - {name: cur_cd, type: string}
+  - {name: val_usd, type: string, doc: "signed: negative for a short"}
+  - {name: pct_val, type: string}
+  - {name: payoff_profile, type: string}
+  - {name: asset_cat, type: string, doc: "EC = common equity; from assetCat or assetConditional"}
+  - {name: issuer_cat, type: string}
+  - {name: inv_country, type: string}

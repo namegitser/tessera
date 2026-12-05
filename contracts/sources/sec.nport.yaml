@@ -1,0 +1,13 @@
+# SEC N-PORT primary_doc.xml for each book's seed filing (the filings are listed once, in
+# simulators/trade-generator/config/sim.yaml). One-off load; business date = report date.
+# SEC requires a contact in the User-Agent: the owner sets it in .env; code only reads it.
+source: sec.nport
+schema_version: 1
+format: nport_xml
+bronze_table: tessera.bronze.nport_holdings
+filings_file: simulators/trade-generator/config/sim.yaml
+url: https://www.sec.gov/Archives/edgar/data/{cik}/{accession_folder}/primary_doc.xml
+user_agent_env: TESSERA_SEC_USER_AGENT
+file_name: "{accession}.xml"
+columns: [accession_no, filer_cik, series_id, series_name, report_date, name, lei, title, cusip, isin, balance, units, cur_cd, val_usd, pct_val, payoff_profile, asset_cat, issuer_cat, inv_country]
+required: [accession_no, filer_cik, report_date, name, val_usd]

@@ -29,6 +29,12 @@ def spark(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SparkSession]:
         pytest.exit(
             "Spark 3.5 needs JDK 17 (decision #1): run `make test`, or set JAVA_HOME to a JDK 17"
         )
+    # Python UDFs run in separate worker processes that import our modules by name; they
+    # inherit the environment, not pytest's sys.path: put pipelines/ on PYTHONPATH (as make does).
+    pipelines = str(Path(__file__).resolve().parents[1])
+    os.environ["PYTHONPATH"] = os.pathsep.join(
+        p for p in (pipelines, os.environ.get("PYTHONPATH")) if p
+    )
     session = local_session(tmp_path_factory.mktemp("warehouse"))
     session.sparkContext.setLogLevel("ERROR")
     yield session

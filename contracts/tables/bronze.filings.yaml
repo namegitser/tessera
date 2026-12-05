@@ -1,0 +1,13 @@
+# SEC 8-K filings: the primary document as sent, plus its text (P02 step 10). P11 indexes `text`
+# for search. Facts about the filing (cik, form, accepted-at) come from EDGAR's own index.
+table: tessera.bronze.filings
+layer: bronze
+schema_version: 1
+columns:
+  - {name: cik, type: string}
+  - {name: accession_no, type: string}
+  - {name: form_type, type: string, doc: "8-K or 8-K/A"}
+  - {name: filed_at, type: string, doc: "EDGAR acceptanceDateTime (UTC, ISO 8601)"}
+  - {name: primary_document, type: string}
+  - {name: raw_html, type: string, doc: "the landed bytes decoded as UTF-8 (landing keeps the exact bytes)"}
+  - {name: text, type: string, doc: "visible text from selectolax; null when empty (fails the load)"}
