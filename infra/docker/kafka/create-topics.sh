@@ -24,5 +24,9 @@ while IFS='|' read -r name partitions config; do
   "$KT" --bootstrap-server "$BOOTSTRAP" --create --if-not-exists \
     --topic "$name" --partitions "$partitions" --replication-factor 1 \
     "${config_args[@]}" >/dev/null
+  # --create only applies configs to a NEW topic; --alter makes topics.yaml win for existing ones
+  # too (setting a value it already has changes nothing, so this stays idempotent).
+  [ -n "$config" ] && /opt/kafka/bin/kafka-configs.sh --bootstrap-server "$BOOTSTRAP" --alter \
+    --entity-type topics --entity-name "$name" --add-config "$config" >/dev/null
   echo "topic ready: $name ($partitions partitions; $config)"
 done <<<"$specs"

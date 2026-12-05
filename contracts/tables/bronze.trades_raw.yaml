@@ -1,0 +1,38 @@
+# Trade events from Kafka topic trading.trade_events.v1, exactly as they arrived (P02 step 9).
+# layer: bronze adds the metadata columns: _source = the topic, _received_at = the Kafka record
+# timestamp (LogAppendTime, #56), _ingest_id = sha256(topic|partition|offset), _file_name =
+# topic/partition/offset. One row per (kafka_partition, kafka_offset), never two.
+# The decoded fields are strings, like every bronze table: decimals keep their exact text.
+table: tessera.bronze.trades_raw
+layer: bronze
+schema_version: 1
+columns:
+  - {name: kafka_topic, type: string, nullable: false}
+  - {name: kafka_partition, type: int, nullable: false}
+  - {name: kafka_offset, type: bigint, nullable: false}
+  - {name: kafka_key, type: string, doc: "record key as UTF-8 (book_id)"}
+  - {name: kafka_timestamp, type: timestamp, nullable: false}
+  - {name: kafka_timestamp_type, type: string, nullable: false, doc: "CreateTime or LogAppendTime"}
+  - {name: _schema_id, type: int, doc: "Schema Registry id from the wire format; null if not wire format"}
+  - {name: _raw_value, type: binary, nullable: false, doc: "the exact record bytes"}
+  - {name: decode_error, type: string, doc: "why the value could not be decoded; null if it was"}
+  # The fields of contracts/avro/trading/trade_event.v1.avsc, in order (a spec checks they match).
+  - {name: event_id, type: string}
+  - {name: trade_id, type: string}
+  - {name: event_type, type: string}
+  - {name: version, type: string}
+  - {name: fund_id, type: string}
+  - {name: book_id, type: string}
+  - {name: security_id, type: string}
+  - {name: side, type: string}
+  - {name: quantity, type: string}
+  - {name: price, type: string}
+  - {name: trade_currency, type: string}
+  - {name: settle_currency, type: string}
+  - {name: trade_date, type: string}
+  - {name: settle_date, type: string}
+  - {name: commission, type: string}
+  - {name: fees, type: string}
+  - {name: counterparty_id, type: string}
+  - {name: event_time, type: string, doc: "ISO 8601 UTC"}
+  - {name: order_id, type: string}

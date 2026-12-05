@@ -8,6 +8,7 @@ is the same however often the same file arrives. The Spark loader decides what i
 import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime
+from pathlib import Path
 from typing import Protocol
 
 from tessera_core.settings import Settings
@@ -51,7 +52,9 @@ def land(
     business_date: date,
     file_name: str,
     received_at: datetime,
+    metadata: dict[str, str] | None = None,
 ) -> Landed:
+    """Store the bytes; `metadata` adds facts about the file from the vendor's own index (SEC)."""
     if received_at.tzinfo is None:
         raise ValueError("received_at must be timezone-aware UTC")
     digest = checksum(raw)
@@ -64,7 +67,8 @@ def land(
         len(raw),
         received_at,
     )
-    store.put(landed.key, raw, {"received-at": received_at.isoformat(), "checksum-sha256": digest})
+    facts = {"received-at": received_at.isoformat(), "checksum-sha256": digest}
+    store.put(landed.key, raw, (metadata or {}) | facts)
     return landed
 
 
@@ -90,3 +94,15 @@ class S3Store:
         bucket, _, name = key.partition("/")
         obj = self._s3.get_object(Bucket=bucket, Key=name)
         return obj["Body"].read(), dict(obj["Metadata"])
+
+    def list(self, prefix: str) -> list[str]:
+        """Keys (bucket/...) under a prefix, e.g. every file landed for one source and date."""
+        bucket, _, name = prefix.partition("/")
+        pages = self._s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=name)
+        return sorted(f"{bucket}/{o['Key']}" for page in pages for o in page.get("Contents", []))
+
+    def download(self, key: str, path: Path) -> dict[str, str]:
+        """Stream an object to a local file (never whole in memory); returns its metadata."""
+        bucket, _, name = key.partition("/")
+        self._s3.download_file(bucket, name, str(path))
+        return dict(self._s3.head_object(Bucket=bucket, Key=name)["Metadata"])

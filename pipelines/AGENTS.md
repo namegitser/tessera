@@ -17,7 +17,12 @@ Root `AGENTS.md` applies too.
 - **Bronze writes are insert-only `MERGE` on `_ingest_id`** (`WHEN NOT MATCHED THEN INSERT` only).
   Never `UPDATE`, `DELETE`, `MERGE … WHEN MATCHED`, or a partition overwrite against `bronze.*`:
   a re-run must insert nothing, and nothing in bronze is ever removed.
-- `_ingest_id = sha256(source | checksum)`: the same bytes always get the same id.
+- `_ingest_id = sha256(source | checksum)`: the same bytes always get the same id. Kafka is the
+  exception: one row per record, keyed on (topic, partition, offset), `_ingest_id` = sha256 of
+  those; start offsets come from the bronze table itself (`kafka_trades_to_bronze.py`).
+- **A large file never sits in memory whole** (N-PORT): stream it (lxml `iterparse`, clear each
+  element), write rows to a temporary Parquet file in batches, and pass `load_bronze.load_file`
+  a `parse` that returns a frame over it. Small vendor files may use `load_landed_file`.
 - Bronze stores source values **as strings**, by explicit column name from the source contract;
   silver casts. Never infer schemas.
 - **Silver writes are `MERGE`s keyed on the business key and version**; a correction closes the
@@ -30,9 +35,15 @@ Root `AGENTS.md` applies too.
   3.11-compatible (decision #121).
 - Airflow never enters the uv workspace: DAGs only trigger jobs (decision #27).
 - Logic lives in testable Python functions; Spark entry points stay thin.
+- **A module with a Python UDF must not run its job as `__main__`**: Spark pickles the UDF's
+  helpers by module name, and a worker cannot import `__main__.x`. Its `if __name__ ==
+  "__main__":` block imports the module by its real name and calls `main()` from there. Workers
+  find modules through `PYTHONPATH` (the Makefile and the test `spark` fixture set it).
 
 ## Commands
 `make hello-iceberg` · `make create-tables` · `make ingest SOURCE=fred.sofr DATE=2026-03-16` ·
+`make conform DATE=…` · `make kafka-trades` · `make nport DATE=2025-12-31` ·
+`make filings DATE=2026-03-16` ·
 `make test` (sets JAVA_HOME for the Spark specs) · `uv run mypy libs`
 
 ## Definition of done

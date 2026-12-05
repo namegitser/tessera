@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from extractors import fred, yfinance_us
+from extractors import fred, sec, yfinance_us
 from extractors.common.http import TokenBucket, fetch
 from extractors.common.landing import S3Store, land
 from spark_jobs.common.contracts import SourceContract, load_source_contract
@@ -69,6 +69,18 @@ def extract(contract: SourceContract, day: date) -> bytes | None:
     raise SystemExit(f"no extractor for {contract.source} ({contract.format})")
 
 
+def extract_files(contract: SourceContract, day: date) -> list[sec.LandingFile]:
+    """Sources that land several files per date (SEC filings), each with EDGAR's facts."""
+    agent = _env(contract.options["user_agent_env"])
+    with httpx.Client(headers={"User-Agent": agent}) as client:
+        if contract.format == "nport_xml":
+            return sec.nport_files(contract, client)
+        return sec.eight_k_files(contract, day, client)
+
+
+MULTI_FILE = ("nport_xml", "sec_8k_html")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", required=True)
@@ -76,6 +88,23 @@ def main() -> None:
     args = parser.parse_args()
 
     contract = load_source_contract(REPO / "contracts" / "sources" / f"{args.source}.yaml")
+    if contract.format in MULTI_FILE:
+        files = extract_files(contract, args.date)
+        for f in files:
+            landed = land(
+                S3Store(Settings()),
+                f.raw,
+                contract.source,
+                args.date,
+                f.file_name,
+                datetime.now(UTC),
+                f.metadata,
+            )
+            print(f"landed {landed.key} ({landed.size_bytes} bytes)")
+        if not files:
+            print(f"{contract.source} {args.date}: nothing to land")
+            raise SystemExit(3)
+        return
     raw = extract(contract, args.date)
     if raw is None:
         print(f"{contract.source} {args.date}: no file from the vendor (holiday?), nothing landed")

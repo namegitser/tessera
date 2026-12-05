@@ -6,7 +6,16 @@ requires-python = "==3.12.*"
 dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder"]
 
 [dependency-groups]
-dev = ["pytest", "hypothesis", "mypy", "ruff", "types-pyyaml", "types-defusedxml", "pandas-stubs"]
+dev = [
+    "pytest",
+    "hypothesis",
+    "mypy",
+    "ruff",
+    "types-pyyaml",
+    "types-defusedxml",
+    "pandas-stubs",
+    "lxml-stubs>=0.5.1",
+]
 
 [tool.uv]
 package = false # the root is a virtual project: it only ties the workspace together

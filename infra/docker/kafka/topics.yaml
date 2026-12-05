@@ -6,7 +6,9 @@
 topics:
   - name: trading.trade_events.v1
     partitions: 6
-    config: retention.ms=2592000000,cleanup.policy=delete
+    # LogAppendTime: the broker stamps each record when it is appended, so bronze's knowledge time
+    # (_received_at) is the broker's clock, not the producer's (open question #56).
+    config: retention.ms=2592000000,cleanup.policy=delete,message.timestamp.type=LogAppendTime
     schema: contracts/avro/trading/trade_event.v1.avsc
     compatibility: BACKWARD
   - name: reference.securities.v1

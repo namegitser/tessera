@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import col
+from pyspark.sql.functions import col, lit
 from pyspark.sql.types import (
     DateType,
     IntegerType,
@@ -102,6 +102,17 @@ _MANIFEST_SCHEMA = StructType(
 )
 
 
+@dataclass(frozen=True)
+class LandedFile:
+    """What the manifest records about one landed object (its bytes may stay on disk)."""
+
+    key: str  # landing/<source>/<business_date>/<file_name>
+    checksum: str  # sha256 of the exact bytes
+    size_bytes: int
+    business_date: date
+    received_at: datetime  # UTC
+
+
 def load_landed_file(
     spark: SparkSession,
     contract: SourceContract,
@@ -111,9 +122,39 @@ def load_landed_file(
     received_at: datetime,
     job_run_id: str,
 ) -> LoadResult:
-    """Register, load (insert-only MERGE) and validate one landed file; idempotent per file."""
-    digest = checksum(raw)
-    file_id = ingest_id(contract.source, digest)
+    """Register, load and validate one small landed file held in memory (vendor CSV/JSON)."""
+    landed = LandedFile(landing_key, checksum(raw), len(raw), business_date, received_at)
+    return load_file(
+        spark,
+        contract,
+        landed,
+        lambda: rows_frame(spark, contract, PARSERS[contract.format](contract, raw)),
+        job_run_id,
+    )
+
+
+def rows_frame(
+    spark: SparkSession, contract: SourceContract, rows: list[dict[str, str | None]]
+) -> DataFrame:
+    """Parsed rows -> a DataFrame of the contract's columns, all strings (bronze stores text)."""
+    schema = StructType([StructField(c, StringType(), True) for c in contract.columns])
+    return spark.createDataFrame([tuple(r.get(c) for c in contract.columns) for r in rows], schema)
+
+
+def load_file(
+    spark: SparkSession,
+    contract: SourceContract,
+    landed: LandedFile,
+    parse: Callable[[], DataFrame],
+    job_run_id: str,
+) -> LoadResult:
+    """The manifest state machine for one landed file; idempotent per file.
+
+    `parse` returns the file's rows as the contract's string columns. Small files are parsed in
+    memory (rows_frame); a large one (N-PORT) can stream to Parquet and return a frame over it.
+    """
+    file_id = ingest_id(contract.source, landed.checksum)
+    business_date = landed.business_date
 
     def manifest(
         status: str, row_count: int | None = None, error: str | None = None, row_id: str = file_id
@@ -121,11 +162,11 @@ def load_landed_file(
         row = (
             row_id,
             contract.source,
-            landing_key,
-            digest,
-            len(raw),
+            landed.key,
+            landed.checksum,
+            landed.size_bytes,
             row_count,
-            received_at,
+            landed.received_at,
             business_date,
             status,
             contract.schema_version,
@@ -145,7 +186,7 @@ def load_landed_file(
     )
     if previous and previous[0].status in DONE:
         skip_id = hashlib.sha256(
-            f"{contract.source}|{digest}|{business_date}|SKIPPED_DUPLICATE".encode()
+            f"{contract.source}|{landed.checksum}|{business_date}|SKIPPED_DUPLICATE".encode()
         ).hexdigest()
         manifest(
             "SKIPPED_DUPLICATE",
@@ -157,25 +198,25 @@ def load_landed_file(
     # 2. Register, 3. parse into strings by explicit column names.
     manifest("RECEIVED")
     try:
-        rows = PARSERS[contract.format](contract, raw)
+        rows = parse()
     except (
         KeyError,
         ValueError,
-    ) as e:  # missing field, bad JSON/CSV: the vendor changed the layout
+    ) as e:  # missing field, bad JSON/CSV/XML: the vendor changed the layout
         manifest("FAILED", error=f"parse error: {e!r}")
         return LoadResult(file_id, "FAILED", None)
 
     # 4. Insert-only MERGE: bronze is append-only by construction; a re-run inserts nothing.
-    metadata = {
-        "_ingest_id": file_id,
-        "_source": contract.source,
-        "_file_name": landing_key,
-        "_received_at": received_at,
-        "_business_date": business_date,
-        "_schema_version": contract.schema_version,
-        "_ingest_date": ingest_date(received_at),
-    }
-    staged = _bronze_frame(spark, contract, [metadata | r for r in rows])
+    staged = rows.select(
+        lit(file_id).alias("_ingest_id"),
+        lit(contract.source).alias("_source"),
+        lit(landed.key).alias("_file_name"),
+        lit(landed.received_at).cast(TimestampType()).alias("_received_at"),
+        lit(business_date).cast(DateType()).alias("_business_date"),
+        lit(contract.schema_version).cast(IntegerType()).alias("_schema_version"),
+        lit(ingest_date(landed.received_at)).cast(DateType()).alias("_ingest_date"),
+        *[col(c).cast(StringType()) for c in contract.columns],
+    )
     staged.createOrReplaceTempView("staged_bronze")
     spark.sql(f"""
         MERGE INTO {contract.bronze_table} t
@@ -190,26 +231,6 @@ def load_landed_file(
     problem = _structure_problem(spark, contract, file_id, loaded)
     manifest("FAILED" if problem else "VALIDATED", row_count=loaded, error=problem)
     return LoadResult(file_id, "FAILED" if problem else "VALIDATED", loaded)
-
-
-def _bronze_frame(
-    spark: SparkSession, contract: SourceContract, rows: list[dict[str, object]]
-) -> DataFrame:
-    schema = StructType(
-        [
-            StructField("_ingest_id", StringType(), False),
-            StructField("_source", StringType(), False),
-            StructField("_file_name", StringType(), True),
-            StructField("_received_at", TimestampType(), False),
-            StructField("_business_date", DateType(), False),
-            StructField("_schema_version", IntegerType(), False),
-            StructField("_ingest_date", DateType(), False),
-        ]
-        + [StructField(c, StringType(), True) for c in contract.columns]  # bronze stores strings
-    )
-    return spark.createDataFrame(
-        [tuple(r.get(f.name) for f in schema.fields) for r in rows], schema
-    )
 
 
 def _structure_problem(
