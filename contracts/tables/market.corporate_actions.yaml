@@ -1,0 +1,22 @@
+# One row per event: ca_id = sha256(security_id | action_type | ex_date), so a re-sent split is
+# the same event. Splits as an exact ratio (2-for-1 -> 2/1, 1-for-10 reverse -> 1/10).
+table: tessera.market.corporate_actions
+layer: silver
+schema_version: 1
+partitioned_by: [years(ex_date)]
+columns:
+  - {name: ca_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: action_type, type: string, nullable: false, doc: "SPLIT, DIVIDEND"}
+  - {name: ex_date, type: date, nullable: false}
+  - {name: record_date, type: date}
+  - {name: pay_date, type: date}
+  - {name: ratio_num, type: "decimal(38,10)"}
+  - {name: ratio_den, type: "decimal(38,10)"}
+  - {name: cash_amount, type: "decimal(38,10)", doc: "per share, in currency"}
+  - {name: currency, type: string}
+  - {name: source, type: string, nullable: false}
+  - {name: known_from, type: timestamp, nullable: false, doc: "bronze _received_at: when Tessera learned it"}
+  - {name: known_to, type: timestamp, doc: "null = still believed"}
+  - {name: is_current, type: boolean, nullable: false, doc: "known_to IS NULL"}
+  - {name: _ingest_id, type: string, nullable: false, doc: "lineage back to bronze"}

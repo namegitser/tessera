@@ -1,0 +1,16 @@
+# End-of-day closes, every source kept (the pricing hierarchy is applied in P03), bitemporal:
+# a vendor correction closes the old version (known_to) instead of overwriting it.
+table: tessera.market.prices_eod
+layer: silver
+schema_version: 1
+partitioned_by: [months(price_date)]
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: price_date, type: date, nullable: false}
+  - {name: close_price, type: "decimal(38,10)", nullable: false}
+  - {name: currency, type: string, nullable: false}
+  - {name: source, type: string, nullable: false}
+  - {name: known_from, type: timestamp, nullable: false, doc: "bronze _received_at: when Tessera learned it"}
+  - {name: known_to, type: timestamp, doc: "null = still believed"}
+  - {name: is_current, type: boolean, nullable: false, doc: "known_to IS NULL"}
+  - {name: _ingest_id, type: string, nullable: false, doc: "lineage back to bronze"}

@@ -1,0 +1,23 @@
+# SCD Type 2 snapshot of the security master (blueprint §5.6; P02 deep dive §7). The security
+# master (P01) is the system of record; this is its analytical copy. valid_from comes from the
+# security master's own change dates, never from the job's clock, so re-runs give the same rows.
+table: tessera.reference.securities
+layer: silver
+schema_version: 1
+columns:
+  - {name: security_id, type: string, nullable: false, doc: "UUID from the security master"}
+  - {name: ticker, type: string}
+  - {name: exchange, type: string, doc: "primary MIC"}
+  - {name: isin, type: string}
+  - {name: cusip, type: string}
+  - {name: figi, type: string}
+  - {name: name, type: string}
+  - {name: currency, type: string, doc: "ISO 4217"}
+  - {name: asset_class, type: string}
+  - {name: sector, type: string, doc: "not in the security master yet: null"}
+  - {name: country, type: string, doc: "country of risk"}
+  - {name: status, type: string}
+  - {name: attr_hash, type: string, nullable: false, doc: "sha256 of the tracked attributes: a change opens a new version"}
+  - {name: valid_from, type: date, nullable: false}
+  - {name: valid_to, type: date, doc: "null = current; half-open [valid_from, valid_to)"}
+  - {name: is_current, type: boolean, nullable: false}
