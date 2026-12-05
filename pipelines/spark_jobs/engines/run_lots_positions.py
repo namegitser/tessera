@@ -24,6 +24,7 @@ from pyspark.sql import functions as func
 
 from spark_jobs.common.bitemporal import as_of
 from spark_jobs.engines.core.lots import Lot, LotTrade, Method, roll_forward
+from spark_jobs.engines.io import replace_slice
 from tessera_core.money import MONEY_CONTEXT
 
 TRADES = "tessera.trading.trades"
@@ -206,9 +207,11 @@ def run_lots_positions(spark: SparkSession, business_date: date, k: datetime) ->
     _overwrite(spark, LOTS, result.lots, business_date)
     _overwrite(spark, CLOSURES, result.closures, business_date)
     _overwrite(spark, POSITIONS, positions_from_lots(result.lots), business_date)
-    exceptions = spark.table(EXCEPTIONS).schema
-    rows = [tuple(e.get(f.name) for f in exceptions.fields) for e in result.exceptions]
-    spark.createDataFrame(rows, exceptions).writeTo(EXCEPTIONS).overwrite(
-        (func.col("business_date") == func.lit(business_date)) & (func.col("engine") == "lots")
+    replace_slice(
+        spark,
+        EXCEPTIONS,
+        result.exceptions,
+        f"t.business_date = DATE '{business_date}' AND t.engine = 'lots'",
+        ["business_date", "engine", "book_id", "security_id", "ref_id", "reason"],
     )
     return result

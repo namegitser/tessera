@@ -1,0 +1,11 @@
+# Approved manual prices (P03 §8 pricing hierarchy, last resort). Written by data ops (P10 console).
+table: tessera.market.price_overrides
+layer: silver
+schema_version: 1
+partitioned_by: [months(price_date)]
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: price_date, type: date, nullable: false}
+  - {name: price, type: "decimal(38,10)", nullable: false}
+  - {name: approved_by, type: string, nullable: false}
+  - {name: reason, type: string, nullable: false}

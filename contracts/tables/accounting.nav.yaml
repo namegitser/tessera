@@ -1,0 +1,23 @@
+# NAV per fund, share class and version (P03 §8; blueprint §5.9). Versions are kept: a re-run
+# replaces a DRAFT/REVIEWED version; a SIGNED_OFF one is never overwritten (restatement adds n+1).
+table: tessera.accounting.nav
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: fund_id, type: string, nullable: false}
+  - {name: share_class_id, type: string, nullable: false}
+  - {name: nav_version, type: int, nullable: false}
+  - {name: nav, type: "decimal(38,10)", nullable: false}
+  - {name: shares_outstanding, type: "decimal(38,10)", nullable: false, doc: "4 dp policy"}
+  - {name: nav_per_share, type: "decimal(38,10)", nullable: false, doc: "4 dp, HALF_UP"}
+  - {name: daily_return, type: "decimal(38,10)", doc: "7 dp; null on the first NAV"}
+  - {name: nav_status, type: string, nullable: false, doc: "DRAFT, REVIEWED, SIGNED_OFF, RESTATED"}
+  - {name: maker, type: string}
+  - {name: checker, type: string}
+  - {name: knowledge_cutoff, type: timestamp, nullable: false, doc: "k of the run (ADR 0013)"}
+  - {name: input_snapshot_ids, type: string, doc: "table=snapshot_id, ... of the inputs read"}
+  - {name: tolerance_flag, type: boolean, nullable: false, doc: "|daily return| > 2%"}
+  - {name: attribution_residual, type: "decimal(38,10)", doc: "fund residual, set by attribution"}
+  - {name: residual_flag, type: boolean, doc: "residual over USD 100 or 0.1 bp of NAV"}
