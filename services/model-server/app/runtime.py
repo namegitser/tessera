@@ -19,7 +19,12 @@ def make_session(onnx_bytes: bytes) -> ort.InferenceSession:
 
 
 def run(session: ort.InferenceSession, x: np.ndarray, kind: str) -> np.ndarray:
-    """[N, K] probabilities for classifiers; [N, 1] anomaly score s for the forest."""
+    """[N, K] probabilities for classifiers; [N, 1] anomaly score s for the forest.
+
+    The forest was trained with missing features as 0 (np.nan_to_num, "no deviation"), so serving
+    does the same; the XGBoost classifiers handle NaN natively (learned default directions)."""
+    if kind == "anomaly":
+        x = np.nan_to_num(x)
     out = session.run(None, {"input": x.astype(np.float32)})
     if kind == "anomaly":
         return -(np.asarray(out[1]).reshape(-1, 1) - 0.5)  # s = -(decision + offset), offset -0.5

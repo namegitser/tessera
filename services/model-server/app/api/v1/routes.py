@@ -8,15 +8,19 @@ quota (§3). /explain is slower and runs in a single-thread executor so it canno
 import asyncio
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 import numpy as np
 from fastapi import APIRouter, Body, HTTPException, Path
 
-from app import registry, runtime
+from app import registry, runtime, shadow
 from app.features import enrich, vector
+from app.inference_log import POD
 from app.metrics import LATENCY, REQUESTS
+from app.resilience import CircuitBreaker, LoadShedder
+from app.routing import route
 from app.schemas import (
     BatchRequest,
     BatchResponse,
@@ -45,7 +49,10 @@ ERRORS: dict[int | str, dict[str, object]] = {
     404: PROBLEM,
     409: PROBLEM,
     422: PROBLEM,
+    503: PROBLEM,  # shed (Retry-After) or no model left to answer
 }
+SHEDDER = LoadShedder(Settings().max_in_flight)
+BREAKER = CircuitBreaker()
 ModelName = Annotated[str, Path(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 
 
@@ -88,17 +95,116 @@ def _check(m: registry.LoadedModel, entity: Entity) -> None:
         )
 
 
-def _response(
-    m: registry.LoadedModel, request_id: UUID, out: np.ndarray, degraded: bool, started: float
-) -> PredictResponse:
-    classes = m.signature["classes"]
+def _entity_id(entity: Entity) -> str:
+    return entity.break_id if isinstance(entity, BreakPayload) else entity.security_id
+
+
+def _outputs(m: registry.LoadedModel, out: np.ndarray) -> tuple[str, dict[str, float]]:
     if m.kind == "anomaly":
-        probs = {"anomaly_score": float(out[0])}
-        prediction = "SUSPECT" if float(out[0]) > 0.6 else "OK"  # ranking is the batch job's job
-    else:
-        probs = {c: float(p) for c, p in zip(classes, out, strict=True)}
-        prediction = classes[int(np.argmax(out))]
-    REQUESTS.labels(m.name, "champion", str(degraded).lower()).inc()
+        return ("SUSPECT" if float(out[0]) > 0.6 else "OK"), {"anomaly_score": float(out[0])}
+    classes = m.signature["classes"]
+    return classes[int(np.argmax(out))], {c: float(p) for c, p in zip(classes, out, strict=True)}
+
+
+def _score(
+    m: registry.LoadedModel, champion: registry.LoadedModel, x: np.ndarray
+) -> tuple[np.ndarray, str]:
+    """The chosen model behind its circuit breaker; on failure or an open breaker, the champion's
+    fallback (logistic baseline). No fallback either: 503, never a wrong answer."""
+    key = f"{m.name}:{m.version}"
+    if BREAKER.allow(key):
+        try:
+            out = runtime.run(m.session, x, m.kind)
+            BREAKER.success(key)
+            return out, "champion" if m is champion else "challenger"
+        except Exception:  # noqa: BLE001 (any runtime failure counts towards the breaker)
+            BREAKER.failure(key)
+    if champion.fallback is not None:
+        return runtime.run(champion.fallback, x, champion.kind), "fallback"
+    raise HTTPException(503, f"{m.name} unavailable and has no fallback")
+
+
+def _log(
+    m: registry.LoadedModel,
+    role: str,
+    request_id: UUID,
+    entity: Entity,
+    x: np.ndarray,
+    missing: list[str],
+    out: np.ndarray,
+    degraded: bool,
+    latency_ms: float,
+) -> None:
+    if STATE.logger is None:
+        return
+    prediction, probs = _outputs(m, out)
+    STATE.logger.log(
+        {
+            "request_id": str(request_id),
+            "event_time": datetime.now(UTC),
+            "api_version": "v1",
+            "model_name": m.name,
+            "model_version": m.version,
+            "feature_set_version": m.feature_set_version,
+            "role": role,
+            "entity_id": _entity_id(entity),
+            "features": {n: float(v) for n, v in zip(m.signature["features"], x, strict=True)},
+            "defaulted_features": missing,
+            "prediction": prediction,
+            "probabilities": probs,
+            "latency_ms": latency_ms,
+            "stage_ms": {"total": latency_ms},
+            "degraded": degraded,
+            "pod": POD,
+            "caller": None,
+        }
+    )
+
+
+def _after_response(
+    name: str,
+    served: registry.LoadedModel,
+    request_id: UUID,
+    entity: Entity,
+    x: np.ndarray,
+    missing: list[str],
+    degraded: bool,
+) -> None:
+    """Paired scoring (the challenger stage scores the model that did not serve) and shadow
+    scoring, on the same vector, after the response: bounded queue, dropped when full."""
+    others = [(role.upper(), m) for role, m in STATE.roles.get(name, {}).items() if m is not served]
+    if served is not STATE.models.get(name) and name in STATE.models:
+        others.append(("CHAMPION", STATE.models[name]))
+    for role, m in others:
+
+        def job(m: registry.LoadedModel = m, role: str = role) -> None:
+            t = time.perf_counter()
+            out = runtime.run(m.session, x.reshape(1, -1), m.kind)[0]
+            _log(
+                m,
+                role,
+                request_id,
+                entity,
+                x,
+                missing,
+                out,
+                degraded,
+                (time.perf_counter() - t) * 1000,
+            )
+
+        shadow.submit(job)
+
+
+def _response(
+    m: registry.LoadedModel,
+    request_id: UUID,
+    out: np.ndarray,
+    degraded: bool,
+    started: float,
+    served_by: str,
+) -> PredictResponse:
+    prediction, probs = _outputs(m, out)
+    REQUESTS.labels(m.name, served_by, str(degraded).lower()).inc()
     return PredictResponse(
         request_id=request_id,
         model_name=m.name,
@@ -106,10 +212,29 @@ def _response(
         feature_set_version=m.feature_set_version,
         prediction=prediction,
         probabilities=probs,
-        served_by="champion",
-        degraded=degraded,
+        served_by=served_by,
+        degraded=degraded,  # type: ignore[arg-type]
         latency_ms=round((time.perf_counter() - started) * 1000, 3),
     )
+
+
+def _choose(
+    name: str, champion: registry.LoadedModel, entity: Entity, pinned: int | None
+) -> registry.LoadedModel:
+    challenger = STATE.roles.get(name, {}).get("challenger")
+    if pinned is not None or challenger is None:
+        return champion
+    s = Settings()
+    return (
+        challenger
+        if route(_entity_id(entity), s.challenger_salt, s.challenger_pct) == "challenger"
+        else champion
+    )
+
+
+def _shed() -> None:
+    if not SHEDDER.try_enter():
+        raise HTTPException(503, "overloaded: retry shortly", headers={"Retry-After": "1"})
 
 
 @router.get("/models", response_model=ModelList, summary="Served models, versions and aliases")
@@ -130,13 +255,23 @@ async def model_info(name: ModelName) -> ModelInfo:
 )
 async def predict(name: ModelName, req: Annotated[PredictRequest, Body()]) -> PredictResponse:
     started = time.perf_counter()
-    m = _model(name, req.model_version)
-    _check(m, req.entity)
-    (entity,) = await enrich([req.entity], Settings())
-    x, missing = vector(entity, m.feature_set_version)
-    out = runtime.run(m.session, x.reshape(1, -1), m.kind)[0]
-    LATENCY.labels(name, "predict").observe(time.perf_counter() - started)
-    return _response(m, req.request_id, out, bool(missing), started)
+    _shed()
+    try:
+        champion = _model(name, req.model_version)
+        _check(champion, req.entity)
+        (entity,), stale = await enrich([req.entity], Settings())
+        x, missing = vector(entity, champion.feature_set_version)
+        degraded = bool(missing) or bool(stale)
+        m = _choose(name, champion, entity, req.model_version)
+        out, served_by = _score(m, champion, x.reshape(1, -1))
+        latency = time.perf_counter() - started
+        LATENCY.labels(name, "predict").observe(latency)
+        role = "FALLBACK" if served_by == "fallback" else served_by.upper()
+        _log(m, role, req.request_id, entity, x, missing, out[0], degraded, latency * 1000)
+        _after_response(name, m, req.request_id, entity, x, missing, degraded)
+        return _response(m, req.request_id, out[0], degraded, started, served_by)
+    finally:
+        SHEDDER.leave()
 
 
 @router.post(
@@ -146,21 +281,29 @@ async def predict(name: ModelName, req: Annotated[PredictRequest, Body()]) -> Pr
     summary="Score up to 1,000 entities",
 )
 async def predict_batch(name: ModelName, req: Annotated[BatchRequest, Body()]) -> BatchResponse:
+    """Champion only (a batch is one caller's job, not a routing experiment); every item logged."""
     started = time.perf_counter()
-    m = _model(name, req.model_version)
-    for e in req.items:
-        _check(m, e)
-    items = await enrich(list(req.items), Settings())
-    vectors = [vector(e, m.feature_set_version) for e in items]
-    out = runtime.run(m.session, np.stack([v for v, _ in vectors]), m.kind)
-    LATENCY.labels(name, "predict_batch").observe(time.perf_counter() - started)
-    results = [
-        _response(m, req.request_id, out[i], bool(miss), started)
-        for i, (_, miss) in enumerate(vectors)
-    ]
-    return BatchResponse(
-        request_id=req.request_id, model_name=m.name, model_version=m.version, results=results
-    )
+    _shed()
+    try:
+        m = _model(name, req.model_version)
+        for e in req.items:
+            _check(m, e)
+        items, stale = await enrich(list(req.items), Settings())
+        vectors = [vector(e, m.feature_set_version) for e in items]
+        out, served_by = _score(m, m, np.stack([v for v, _ in vectors]))
+        latency = time.perf_counter() - started
+        LATENCY.labels(name, "predict_batch").observe(latency)
+        role = "FALLBACK" if served_by == "fallback" else "CHAMPION"
+        results = []
+        for i, (x, miss) in enumerate(vectors):
+            degraded = bool(miss) or i in stale
+            _log(m, role, req.request_id, items[i], x, miss, out[i], degraded, latency * 1000)
+            results.append(_response(m, req.request_id, out[i], degraded, started, served_by))
+        return BatchResponse(
+            request_id=req.request_id, model_name=m.name, model_version=m.version, results=results
+        )
+    finally:
+        SHEDDER.leave()
 
 
 def _explain(m: registry.LoadedModel, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -36,6 +36,7 @@ class LoadedModel:
     snapshot_ids: dict[str, str]
     metrics: dict[str, float]
     booster_path: Path | None
+    fallback: Any = None  # baseline ONNX session from the same run (the degrade path)
     loaded_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @property
@@ -79,6 +80,19 @@ def load(name: str, version: int, cache_dir: str) -> LoadedModel:
         raise ModelLoadError(f"{name} v{version}: golden predictions do not reproduce")
     run = client.get_run(mv.run_id)
     booster = local / "model.ubj"
+    fallback = None
+    # classifiers carry their logistic baseline; the forest has none. List first: downloading a
+    # missing path from the MLflow artefact proxy stalls instead of failing fast.
+    if any(
+        a.path.endswith("baseline.onnx")
+        for a in client.list_artifacts(mv.run_id, "serving_fallback")
+    ):
+        fb = Path(
+            download_artifacts(
+                run_id=mv.run_id, artifact_path="serving_fallback", dst_path=str(target)
+            )
+        )
+        fallback = runtime.make_session((fb / "baseline.onnx").read_bytes())
     return LoadedModel(
         name=name,
         version=int(version),
@@ -93,4 +107,5 @@ def load(name: str, version: int, cache_dir: str) -> LoadedModel:
         },
         metrics=dict(run.data.metrics),
         booster_path=booster if booster.exists() else None,
+        fallback=fallback,
     )

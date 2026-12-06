@@ -32,8 +32,9 @@ SERVED = Gauge("model_server_served_version", "version answering as champion", [
 
 
 def _held(state: ServingState, name: str) -> int:
+    pinned = sum(n == name for n, _ in state.pinned)
     return (
-        (name in state.models) + (name in state.previous) + sum(n == name for n, _ in state.pinned)
+        (name in state.models) + (name in state.previous) + pinned + len(state.roles.get(name, {}))
     )
 
 
@@ -78,8 +79,34 @@ def poll_once(state: ServingState, settings: Settings, now: datetime) -> dict[st
         else:
             state.previous[name] = (current, now + ROLLBACK_WINDOW)
             report[name] = f"swapped v{current.version} -> v{version}"
+    for name in settings.models:  # challenger and shadow aliases (optional; P09 §9)
+        for role in ("challenger", "shadow"):
+            report |= _poll_role(state, settings, name, role)
     state.ready = bool(state.models)
     return report
+
+
+def _poll_role(state: ServingState, settings: Settings, name: str, role: str) -> dict[str, str]:
+    slots = state.roles.setdefault(name, {})
+    try:
+        version = registry.resolve(name, role)
+    except Exception:  # noqa: BLE001 (no such alias: the stage is not running)
+        if slots.pop(role, None) is not None:
+            return {f"{name}@{role}": "removed"}
+        return {}
+    if role in slots and slots[role].version == version:
+        return {}
+    if _held(state, name) - (role in slots) >= MAX_VERSIONS:
+        LOAD_REFUSED.labels(name).inc()
+        return {f"{name}@{role}": f"refused v{version}: {MAX_VERSIONS} versions already held"}
+    try:
+        model = registry.load(name, version, settings.cache_dir)
+        warm_up(model)
+    except Exception as exc:  # noqa: BLE001
+        LOAD_FAILED.labels(name, str(version)).inc()
+        return {f"{name}@{role}": f"rejected v{version}: {exc}"}
+    slots[role] = model
+    return {f"{name}@{role}": f"loaded v{version}"}
 
 
 async def poll_forever(settings: Settings) -> None:

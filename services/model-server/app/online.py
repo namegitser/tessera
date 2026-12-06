@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from app.resilience import LastKnown
 from app.settings import Settings
 
 VIEWS = {  # entity kind -> (feature view, join key, features the payload may lack)
@@ -40,6 +41,7 @@ VIEWS = {  # entity kind -> (feature view, join key, features the payload may la
     ),
 }
 _client: httpx.AsyncClient | None = None
+LAST_KNOWN = LastKnown()  # per worker: the degrade path when the store is down
 
 
 def client() -> httpx.AsyncClient:
