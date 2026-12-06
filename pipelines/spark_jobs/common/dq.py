@@ -3,10 +3,23 @@
 import json
 import uuid
 from datetime import UTC, date, datetime
+from typing import Any
 
 from pyspark.sql import SparkSession
 
+from spark_jobs.common.run_context import airflow_ids
+
 DQ = "tessera.meta.dq_results"
+
+
+def write_results(spark: SparkSession, rows: list[dict[str, Any]]) -> None:
+    """Append dq rows (one per check), stamped with the Airflow task running this job (P06 §9)."""
+    if not rows:
+        return
+    ids = airflow_ids()
+    schema = spark.table(DQ).schema  # full schema: columns a row lacks stay null
+    data = [tuple((row | ids).get(f.name) for f in schema.fields) for row in rows]
+    spark.createDataFrame(data, schema).writeTo(DQ).append()
 
 
 def record_check(
@@ -33,7 +46,4 @@ def record_check(
         "started_at": now,
         "finished_at": now,
     }
-    schema = spark.table(DQ).schema  # full schema: the Airflow columns stay null until P06
-    spark.createDataFrame([tuple(values.get(f.name) for f in schema.fields)], schema).writeTo(
-        DQ
-    ).append()
+    write_results(spark, [values])

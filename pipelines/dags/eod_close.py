@@ -7,8 +7,10 @@ P06 deep dive §2). Airflow only orchestrates: every task runs a job from pipeli
     publish      10 nav_and_attribution -> 11 refresh_risk_mart, 12 nav_review_agent,
                  13 await_signoff (emits the NAV_SIGNED_OFF asset)
 
-Placeholders (EmptyOperator) until their phase: gates 3 and 9 (P06 session 2), ml_scoring (P08),
-risk (P07), the review agent (P10), and the PB-ALPHA loader/conform (hand-built, decision #30).
+Gates 3 and 9, the NAV residual check and the PUBLISH contract check run spark_jobs.quality.gate
+(P06 session 2): never retried, a block exits 2. Every task's failure opens an incident.
+Placeholders (EmptyOperator) until their phase: ml_scoring (P08), risk (P07), the review agent
+(P10), and the PB-ALPHA loader/conform (hand-built, decision #30).
 """
 
 from datetime import time
@@ -16,14 +18,20 @@ from datetime import time
 import pendulum
 from airflow.providers.standard.operators.empty import EmptyOperator
 from airflow.providers.standard.operators.python import ShortCircuitOperator
-from airflow.sdk import DAG, TaskGroup
+from airflow.sdk import DAG, BaseOperator, TaskGroup
 from common.business_date import FUND_TZ, business_date, resolve_business_date
+from common.callbacks import incident_on_failure
 from common.datasets import NAV_SIGNED_OFF
 from common.sensors import CutoffSFTPSensor, JobSensor
 from common.spark_task import BD, spark_task
 
 VENDOR_SOURCES = "yfinance.us_eod,nse.bhavcopy,fred.usdinr"
 D8 = "{{ business_date(dag_run) | replace('-', '') }}"
+
+
+def gate(task_id: str, name: str) -> BaseOperator:
+    """A quality gate (checks.yaml): a data failure is final, so no retries."""
+    return spark_task(task_id, "spark_jobs.quality.gate", "--gate", name, "--date", BD, retries=0)
 
 
 def is_business_day(dag_run=None, **_: object) -> bool:  # type: ignore[no-untyped-def]
@@ -38,7 +46,7 @@ with DAG(
     catchup=False,
     max_active_runs=1,  # D needs D-1's books: dates run one after another
     user_defined_macros={"business_date": business_date},
-    default_args={"owner": "tessera"},
+    default_args={"owner": "tessera", "on_failure_callback": incident_on_failure},
     tags=["close", "p06"],
     doc_md=__doc__,
 ) as dag:
@@ -81,7 +89,7 @@ with DAG(
         fetch_cust >> custodian_bronze
         fetch_pb >> pb_bronze
 
-    gate_1 = EmptyOperator(task_id="gate_1_inputs", retries=0)  # run_gate("GATE_1"): session 2
+    gate_1 = gate("gate_1_inputs", "GATE_1")
 
     with TaskGroup("conform") as conform:
         trades_bronze = spark_task("trades_to_bronze", "spark_jobs.ingest.kafka_trades_to_bronze")
@@ -120,7 +128,7 @@ with DAG(
         score_prices = EmptyOperator(task_id="score_price_anomalies")
         score_breaks = EmptyOperator(task_id="score_breaks")
 
-    gate_2 = EmptyOperator(task_id="gate_2_books", retries=0)  # run_gate("GATE_2"): session 2
+    gate_2 = gate("gate_2_books", "GATE_2")
 
     with TaskGroup("nav_and_attribution") as nav_and_attribution:
         nav = spark_task("nav", "spark_jobs.engines.run_engines", "--date", BD, "--step", "nav")
@@ -130,7 +138,9 @@ with DAG(
         ops_mart = spark_task(
             "ops_mart", "spark_jobs.engines.run_engines", "--date", BD, "--step", "ops_mart"
         )
-        nav >> attribution >> ops_mart
+        residual = gate("nav_residual", "NAV_RESIDUAL")
+        publish = gate("publish_gate", "PUBLISH")
+        nav >> attribution >> residual >> ops_mart >> publish
 
     refresh_risk_mart = EmptyOperator(task_id="refresh_risk_mart")  # Phase 07
     nav_review_agent = EmptyOperator(task_id="nav_review_agent")  # Phase 10; never blocks NAV

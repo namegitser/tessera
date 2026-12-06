@@ -1,0 +1,11 @@
+# Yahoo closes for D, as landed (bronze columns are text). A close that is not a number casts to
+# null and fails the not-null expectation; zero or negative fails the bound.
+dataset: tessera.bronze.vendor_prices_us
+query: >-
+  SELECT symbol, CAST(close AS DECIMAL(38,18)) AS close
+  FROM tessera.bronze.vendor_prices_us
+  WHERE _source = 'yfinance.us_eod' AND _business_date = DATE '{business_date}'
+expectations:
+  - {type: expect_column_values_to_not_be_null, column: symbol}
+  - {type: expect_column_values_to_not_be_null, column: close}
+  - {type: expect_column_values_to_be_between, column: close, min_value: 0, strict_min: true}

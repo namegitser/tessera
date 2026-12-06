@@ -75,10 +75,48 @@ def test_schedule_and_concurrency(dagbag: DagBag) -> None:
     assert dag.catchup is False
 
 
+GATES = {  # task -> the gate it runs (P06 step 11)
+    "gate_1_inputs": "GATE_1",
+    "gate_2_books": "GATE_2",
+    "nav_and_attribution.nav_residual": "NAV_RESIDUAL",
+    "nav_and_attribution.publish_gate": "PUBLISH",
+}
+
+
 def test_dq_tasks_have_zero_retries(dagbag: DagBag) -> None:
     dag = dagbag.dags["eod_close"]
-    for task_id in ("gate_1_inputs", "gate_2_books"):
+    for task_id in GATES:
         assert dag.get_task(task_id).retries == 0
+
+
+def test_gates_run_the_gate_job(dagbag: DagBag) -> None:
+    from common.spark_task import JobOperator
+
+    dag = dagbag.dags["eod_close"]
+    for task_id, gate in GATES.items():
+        task = dag.get_task(task_id)
+        assert isinstance(task, JobOperator) and task.module == "spark_jobs.quality.gate"
+        assert task.args[task.args.index("--gate") + 1] == gate
+
+
+def test_residual_after_attribution_and_publish_gate_before_signoff(dagbag: DagBag) -> None:
+    dag = dagbag.dags["eod_close"]
+    assert (
+        "nav_and_attribution.attribution"
+        in dag.get_task("nav_and_attribution.nav_residual").upstream_task_ids
+    )
+    publish = dag.get_task("nav_and_attribution.publish_gate")
+    assert "nav_and_attribution.ops_mart" in publish.upstream_task_ids
+    assert "await_signoff" in publish.downstream_task_ids
+
+
+def test_every_task_reports_failures_as_incidents(dagbag: DagBag) -> None:
+    from common.callbacks import incident_on_failure
+
+    for task in dagbag.dags["eod_close"].tasks:
+        callbacks = task.on_failure_callback
+        listed = callbacks if isinstance(callbacks, list) else [callbacks]
+        assert incident_on_failure in listed, task.task_id
 
 
 def test_spark_tasks_use_spark_pool(dagbag: DagBag) -> None:
@@ -87,7 +125,8 @@ def test_spark_tasks_use_spark_pool(dagbag: DagBag) -> None:
     jobs = [t for t in dagbag.dags["eod_close"].tasks if isinstance(t, JobOperator)]
     assert len(jobs) >= 8
     assert {t.pool for t in jobs} == {"spark"}
-    assert all(t.retries == 3 and t.retry_exponential_backoff for t in jobs)
+    work = [t for t in jobs if t.task_id not in GATES]  # gates never retry (data failures)
+    assert all(t.retries == 3 and t.retry_exponential_backoff for t in work)
 
 
 def test_sensors_reschedule(dagbag: DagBag) -> None:
@@ -95,3 +134,10 @@ def test_sensors_reschedule(dagbag: DagBag) -> None:
 
     sensors = [t for t in dagbag.dags["eod_close"].tasks if isinstance(t, BaseSensorOperator)]
     assert sensors and all(s.mode == "reschedule" for s in sensors)
+
+
+def test_incident_relay_runs_often_outside_the_spark_pool(dagbag: DagBag) -> None:
+    dag = dagbag.dags["ops_incident_relay"]
+    (task,) = dag.tasks
+    assert task.module == "spark_jobs.ops.incident_relay" and task.args == ["--once"]
+    assert task.pool == "default_pool" and dag.max_active_runs == 1

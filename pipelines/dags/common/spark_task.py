@@ -43,6 +43,18 @@ def job_env() -> dict[str, str]:
     }
 
 
+def task_env(context: Any) -> dict[str, str]:
+    """The running task's identity for the job (meta.dq_results / job_runs / incidents columns):
+    the job runs in its own process and venv and cannot read Airflow's context itself."""
+    ti = context["ti"]
+    return {
+        "TESSERA_DAG_ID": ti.dag_id,
+        "TESSERA_TASK_ID": ti.task_id,
+        "TESSERA_RUN_ID": ti.run_id,
+        "TESSERA_TRY_NUMBER": str(ti.try_number),
+    }
+
+
 class JobOperator(BaseOperator):
     template_fields: Sequence[str] = ("args",)
     ui_color = "#e8f0fe"
@@ -83,7 +95,7 @@ class JobOperator(BaseOperator):
             stderr=subprocess.STDOUT,
             text=True,
             cwd=job_home(),
-            env=job_env(),
+            env={**job_env(), **task_env(context)},
         )
         lines: list[str] = []
         assert proc.stdout is not None  # noqa: S101 (PIPE was requested)

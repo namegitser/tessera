@@ -1,0 +1,11 @@
+# Today's live trades: settle on or after trade date, positive price and quantity.
+dataset: tessera.trading.trades
+query: >-
+  SELECT trade_id, trade_date, settle_date, price, quantity
+  FROM tessera.trading.trades
+  WHERE trade_date = DATE '{business_date}' AND known_to IS NULL AND status = 'ACTIVE'
+expectations:
+  - {type: expect_column_pair_values_a_to_be_greater_than_b, column_A: settle_date,
+     column_B: trade_date, or_equal: true}
+  - {type: expect_column_values_to_be_between, column: price, min_value: 0, strict_min: true}
+  - {type: expect_column_values_to_be_between, column: quantity, min_value: 0, strict_min: true}
