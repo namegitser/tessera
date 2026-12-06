@@ -50,3 +50,4 @@ derby.log
 
 # Generated broker/custodian files (P05): regenerate with make broker-files D=...
 data/sim/broker/
+data/sim/borrower/

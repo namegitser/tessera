@@ -6,7 +6,14 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from broker_files.pb_alpha import PbPosition, apply_position_faults, positions_csv, write_delivery
+from broker_files.pb_alpha import (
+    PbPosition,
+    apply_position_faults,
+    apply_schema_drift,
+    drift_kind,
+    positions_csv,
+    write_delivery,
+)
 from tessera_faults import Drawer, load_config
 
 CONFIG = Path(__file__).resolve().parents[3] / "config" / "sim" / "faults.yaml"
@@ -80,3 +87,38 @@ def test_the_marker_lists_every_file_with_its_checksum(tmp_path: Path) -> None:
     for entry, path in zip(marker["files"], files, strict=True):
         assert entry["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert marker["files"][0]["rows"] == 2 and marker["counterparty"] == "PB-ALPHA"
+
+
+def test_schema_drift_happens_on_exactly_one_weekday_per_month() -> None:
+    cfg = load_config(CONFIG)
+    for month in (3, 4, 5):
+        days = [date(2026, month, d) for d in range(1, 32) if _valid(2026, month, d)]
+        drifted = [(d, drift_kind(cfg, d, "pb_alpha")) for d in days]
+        hits = [(d, k) for d, k in drifted if k is not None]
+        assert len(hits) == 1, hits
+        assert hits[0][0].weekday() < 5
+        assert hits[0][1] in ("ADD_COLUMN", "RENAME_COLUMN")
+
+
+def _valid(y: int, m: int, d: int) -> bool:
+    try:
+        date(y, m, d)
+    except ValueError:
+        return False
+    return True
+
+
+def test_drifted_headers() -> None:
+    text = positions_csv(DAY, GOLDEN)
+    renamed = apply_schema_drift(text, "RENAME_COLUMN").splitlines()
+    added = apply_schema_drift(text, "ADD_COLUMN").splitlines()
+    assert renamed[0].split(",")[5] == "qty" and renamed[1:] == text.splitlines()[1:]
+    assert added[0].endswith(",accrued_interest") and added[1].endswith(",0.00")
+
+
+def test_the_marker_matches_a_drifted_file(tmp_path: Path) -> None:
+    paths = write_delivery(tmp_path, DAY, GOLDEN, [], [], pos_drift="RENAME_COLUMN")
+    marker = json.loads((tmp_path / "PB_ALPHA_20260316.done").read_text())
+    pos = next(p for p in paths if "POS" in p.name)
+    assert "qty" in pos.read_text().splitlines()[0]
+    assert marker["files"][0]["sha256"] == hashlib.sha256(pos.read_bytes()).hexdigest()

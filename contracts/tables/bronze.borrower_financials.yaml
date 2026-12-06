@@ -1,0 +1,13 @@
+# Borrower workbooks, one row per non-empty cell (P05 "Tables"). Keeping cells, not parsed rows,
+# keeps bronze robust to layout changes; the label map is applied in silver.
+table: tessera.bronze.borrower_financials
+layer: bronze
+schema_version: 1
+columns:
+  - {name: sheet, type: string, nullable: false}
+  - {name: cell_ref, type: string, nullable: false, doc: "A1 notation"}
+  - {name: row_idx, type: int, nullable: false}
+  - {name: col_idx, type: int, nullable: false}
+  - {name: raw_value, type: string, nullable: false, doc: "str() of the cell value as openpyxl read it"}
+  - {name: data_type, type: string, nullable: false, doc: "openpyxl data_type: n number, s string, d date, b bool, f formula"}
+  - {name: number_format, type: string}

@@ -1,0 +1,11 @@
+# CUST-BHARAT fixed-width statements, one row per line (P05 "Tables"). Append-only. `fields` holds
+# the raw slice of every spec field (contracts/files/cust_bharat_statement.v1.yaml), untyped.
+table: tessera.bronze.custodian_statements
+layer: bronze
+schema_version: 1
+columns:
+  - {name: _line_no, type: int, nullable: false, doc: "1-based line number in the file"}
+  - {name: _raw_line, type: string, nullable: false, doc: "exactly what arrived"}
+  - {name: file_kind, type: string, nullable: false, doc: "STATEMENT"}
+  - {name: record_type, type: string, nullable: false, doc: "H, D, C, T"}
+  - {name: fields, type: "map<string,string>", nullable: false, doc: "spec field -> raw slice"}

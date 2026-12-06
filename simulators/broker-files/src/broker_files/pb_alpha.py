@@ -4,17 +4,18 @@ The broker's format, deliberately not the fund's: unsigned quantity with an L/S 
 instead of the internal id, a market value with the broker's sign. Faults are injected per
 (account, security) with at most ONE fault per position, tried in a fixed order (MISSING, then
 QTY, then PRICE), so the catch-rate oracle stays unambiguous: one fault, one expected break.
-PB_SPLIT_NOT_APPLIED happens earlier, in the believed book.
+PB_SPLIT_NOT_APPLIED happens earlier, in the believed book. SCHEMA_DRIFT (blueprint §3.6) changes
+the positions file's header once a month: a renamed column (quantity -> qty) or an added one.
 """
 
 import hashlib
 import json
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
-from tessera_faults import Drawer
+from tessera_faults import Drawer, FaultConfig
 
 CENT = Decimal("0.01")
 
@@ -78,6 +79,34 @@ def _qty(v: Decimal) -> str:
     return format(v.normalize(), "f")
 
 
+def drift_kind(cfg: FaultConfig, business_date: date, simulator: str) -> str | None:
+    """The SCHEMA_DRIFT kind on this date, or None. Once a month: a day of the month (1-28) is
+    drawn per month (a Drawer for the 1st, so every day of the month sees the same draw), moved to
+    the next weekday; on that date one of the configured kinds is drawn."""
+    spec = cfg.faults.get("SCHEMA_DRIFT", {})
+    if not spec.get("enabled", False):
+        return None
+    month = Drawer(cfg, business_date.replace(day=1), simulator)
+    target = business_date.replace(day=month.choice("SCHEMA_DRIFT", "day", list(range(1, 29))))
+    while target.weekday() >= 5:  # Saturday, Sunday
+        target += timedelta(days=1)
+    return (
+        month.choice("SCHEMA_DRIFT", "kind", list(spec["kinds"]))
+        if business_date == target
+        else None
+    )
+
+
+def apply_schema_drift(text: str, kind: str) -> str:
+    """RENAME_COLUMN: quantity -> qty in the header. ADD_COLUMN: a trailing accrued_interest."""
+    lines = text.splitlines()
+    if kind == "RENAME_COLUMN":
+        lines[0] = ",".join("qty" if h == "quantity" else h for h in lines[0].split(","))
+    else:
+        lines = [lines[0] + ",accrued_interest"] + [line + ",0.00" for line in lines[1:]]
+    return "\n".join(lines) + "\n"
+
+
 def positions_csv(business_date: date, rows: list[PbPosition]) -> str:
     lines = [
         "account_id,as_of_date,id_type,id_value,ticker,quantity,long_short,price,price_ccy,market_value"
@@ -137,11 +166,14 @@ def write_delivery(
     positions: list[PbPosition],
     cash_rows: list[tuple[str, str, str, Decimal, date, str, str]],
     txn_rows: list[dict[str, str]],
+    pos_drift: str | None = None,
 ) -> list[Path]:
-    """Write the three CSVs, then the .done marker listing them (written LAST, by convention)."""
+    """Write the three CSVs, then the .done marker listing them (written LAST, by convention).
+    A drifted positions file is listed with its own checksum: the broker sends it consistently."""
     d8 = business_date.strftime("%Y%m%d")
+    pos = positions_csv(business_date, positions)
     contents = {
-        f"PB_ALPHA_POS_{d8}.csv": positions_csv(business_date, positions),
+        f"PB_ALPHA_POS_{d8}.csv": apply_schema_drift(pos, pos_drift) if pos_drift else pos,
         f"PB_ALPHA_CASH_{d8}.csv": cash_csv(business_date, cash_rows),
         f"PB_ALPHA_TXN_{d8}.csv": txn_csv(txn_rows),
     }

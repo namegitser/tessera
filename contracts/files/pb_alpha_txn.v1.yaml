@@ -1,0 +1,21 @@
+# PB-ALPHA daily transactions CSV (design addition: transaction matching, blueprint §6.6 level 3,
+# needs the broker's view of trades). client_ref is the fund's trade_id when the broker echoes it.
+file: pb_alpha_txn
+version: 1
+format: csv
+file_kind: TXN
+name_pattern: "PB_ALPHA_TXN_{yyyymmdd}.csv"
+columns:
+  - {name: account_id, type: string, required: true}
+  - {name: trade_date, type: date, required: true}
+  - {name: settle_date, type: date, required: true}
+  - {name: client_ref, type: string, required: false}
+  - {name: broker_ref, type: string, required: true}
+  - {name: id_type, type: string, required: true}
+  - {name: id_value, type: string, required: true}
+  - {name: side, type: string, required: true}
+  - {name: quantity, type: decimal, required: true}
+  - {name: price, type: decimal, required: true}
+  - {name: commission, type: decimal, required: true}
+  - {name: net_amount, type: decimal, required: true}
+  - {name: currency, type: string, required: true}

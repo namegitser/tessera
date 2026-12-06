@@ -1,0 +1,12 @@
+# PB-ALPHA files, one row per file line (P05 "Tables"). Append-only. `fields` is a string map
+# (header name -> raw value) so landing never fails when the broker adds or renames a column: drift
+# is detected before silver (file_contracts.check_header) and typing happens in silver.
+table: tessera.bronze.pb_statements
+layer: bronze
+schema_version: 1
+columns:
+  - {name: _line_no, type: int, nullable: false, doc: "1-based line number in the file (header = 1)"}
+  - {name: _raw_line, type: string, nullable: false, doc: "exactly what arrived"}
+  - {name: file_kind, type: string, nullable: false, doc: "POS, CASH, TXN"}
+  - {name: record_type, type: string, doc: "BAL/MOV for CASH; null otherwise"}
+  - {name: fields, type: "map<string,string>", doc: "header name -> raw value; null for the header line"}

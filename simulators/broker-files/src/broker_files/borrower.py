@@ -86,3 +86,23 @@ def write_workbooks(loans_csv: Path, quarter: str, out: Path) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     with loans_csv.open(encoding="utf-8") as f:
         return [write_workbook(loan, quarter, out) for loan in csv.DictReader(f)]
+
+
+def main() -> None:
+    """make borrower-files Q=2026Q1 -> data/sim/borrower/<quarter>/BORROWER_<loan>_<quarter>.xlsx"""
+    import argparse
+
+    repo = Path(__file__).resolve().parents[4]
+    parser = argparse.ArgumentParser(description="Borrower financials workbooks for one quarter")
+    parser.add_argument("--quarter", required=True, help="e.g. 2026Q1")
+    args = parser.parse_args()
+    paths = write_workbooks(
+        repo / "data" / "seeds" / "loans_TSR-PCRD.csv",
+        args.quarter,
+        repo / "data" / "sim" / "borrower" / args.quarter,
+    )
+    print(f"{args.quarter}: {len(paths)} workbooks in data/sim/borrower/{args.quarter}/")
+
+
+if __name__ == "__main__":
+    main()
