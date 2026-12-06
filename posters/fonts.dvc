@@ -1,0 +1,6 @@
+outs:
+- md5: 2763c21d7f2d734becbb5fbd31cce00f.dir
+  size: 2286468
+  nfiles: 6
+  hash: md5
+  path: fonts
