@@ -1,0 +1,26 @@
+# Loan events from agent-bank notices (P10 "Storage"): drawdowns, repayments, rate resets, fees,
+# PIK. Silver, bitemporal (a correction is a new version, never an overwrite). Written only by
+# post_loan_events from validated or human-approved postings.
+table: tessera.credit.loan_events
+layer: silver
+schema_version: 1
+owner: credit
+sort_by: [loan_id, effective_date]
+columns:
+  - {name: loan_event_id, type: string, nullable: false, doc: "source_document_id:event_seq"}
+  - {name: loan_id, type: string, nullable: false}
+  - {name: event_type, type: string, nullable: false, doc: "DRAWDOWN, REPAYMENT, RATE_RESET, FEE, PIK_CAPITALISATION"}
+  - {name: effective_date, type: date, nullable: false}
+  - {name: amount, type: "decimal(38,10)"}
+  - {name: currency, type: string, nullable: false}
+  - {name: principal_before, type: "decimal(38,10)"}
+  - {name: principal_after, type: "decimal(38,10)"}
+  - {name: source_document_id, type: string, nullable: false}
+  - {name: posting_basis, type: string, nullable: false, doc: "VALIDATED_AUTO, HUMAN_APPROVED, HUMAN_CORRECTED"}
+  - {name: approved_by, type: string}
+  - {name: valid_from, type: date, nullable: false, doc: "= effective_date"}
+  - {name: valid_to, type: date}
+  - {name: known_from, type: timestamp, nullable: false}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}
+  - {name: _ingest_id, type: string, nullable: false, doc: "the posting it came from"}

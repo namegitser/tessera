@@ -8,6 +8,7 @@ holds write credentials; it only reads the document and fills a schema.
 
 import hashlib
 import json
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol, TypedDict
@@ -74,7 +75,15 @@ def prompt_hash() -> str:
     return hashlib.sha256(PROMPT.read_bytes()).hexdigest()[:16]
 
 
-def build(extractor: Extractor, loans: dict[str, LoanContext], checkpointer: Any = None) -> Any:
+Poster = Callable[[Notice, str, str], None]  # (validated notice, loan_id, posting basis)
+
+
+def build(
+    extractor: Extractor,
+    loans: dict[str, LoanContext],
+    checkpointer: Any = None,
+    poster: Poster | None = None,
+) -> Any:
     def parse_node(state: State) -> State:
         p = parse(state["data"])
         return {"text": p.text, "ocr_pages": p.ocr_pages, "hidden_text": p.hidden_text}
@@ -108,7 +117,14 @@ def build(extractor: Extractor, loans: dict[str, LoanContext], checkpointer: Any
         return "post" if not blocked and state["confidence"] == "HIGH" else "review"
 
     def post_node(state: State) -> State:
-        return {"status": "AUTO_POST"}  # session 2b: posting service -> credit_staging (unique key)
+        """Code posts (ADR 0012): the posting service's unique key makes a replay a no-op."""
+        if poster is not None:
+            notice = SCHEMAS[state["doc_type"]].model_validate(state["notice"])
+            ctx = next(
+                c for c in loans.values() if notice.loan_reference in ({c.loan_id} | c.aliases)
+            )
+            poster(notice, ctx.loan_id, "VALIDATED_AUTO")
+        return {"status": "AUTO_POST"}
 
     def review_node(state: State) -> State:
         decision = interrupt(

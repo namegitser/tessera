@@ -163,6 +163,9 @@ notices-intake: env-check ## drop a day's notices into intake (idempotent by SHA
 documents-bronze: env-check ## docs.documents -> bronze.documents (append-only, new documents only)
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.documents_to_bronze
 
+post-loan-events: env-check ## pending postings -> bitemporal credit.loan_events / credit.rate_resets (P10; re-run safe)
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.credit.post_loan_events
+
 borrower-files: ## borrower financials workbooks for a quarter (P05): make borrower-files Q=2026Q1
 	uv run --package tessera-broker-files python -m broker_files.borrower --quarter $(Q)
 

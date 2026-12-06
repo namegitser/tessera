@@ -1,0 +1,28 @@
+# Interest-period terms per loan from rate-reset notices (P10 "Storage"). The accrual engine accrues
+# from THESE terms (P03), never from the notice's total, so a booked notice cannot inject the
+# counterparty's arithmetic into NAV. Rates in percent (11.30 = 11.30%). Bitemporal.
+table: tessera.credit.rate_resets
+layer: silver
+schema_version: 1
+owner: credit
+sort_by: [loan_id, period_start]
+columns:
+  - {name: loan_id, type: string, nullable: false}
+  - {name: fixing_date, type: date}
+  - {name: period_start, type: date, nullable: false}
+  - {name: period_end, type: date, nullable: false, doc: "exclusive"}
+  - {name: ref_rate_name, type: string}
+  - {name: ref_rate, type: "decimal(38,10)", nullable: false}
+  - {name: spread, type: "decimal(38,10)", nullable: false}
+  - {name: floor, type: "decimal(38,10)"}
+  - {name: all_in_rate, type: "decimal(38,10)", nullable: false}
+  - {name: day_count, type: string, nullable: false}
+  - {name: stated_interest, type: "decimal(38,10)", doc: "what the agent bank wrote"}
+  - {name: computed_interest, type: "decimal(38,10)", nullable: false, doc: "the fund's figure from the terms"}
+  - {name: source_document_id, type: string, nullable: false}
+  - {name: valid_from, type: date, nullable: false, doc: "= period_start"}
+  - {name: valid_to, type: date}
+  - {name: known_from, type: timestamp, nullable: false}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}
+  - {name: _ingest_id, type: string, nullable: false}
