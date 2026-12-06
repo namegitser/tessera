@@ -1,0 +1,18 @@
+[project]
+name = "tessera-ops-api"
+version = "0.1.0"
+description = "Ops console API (Phase 10): review queue, decisions that resume agent threads, maker-checker, audit log"
+requires-python = "==3.12.*"
+dependencies = ["tessera-core", "tessera-agents", "fastapi", "uvicorn", "pyjwt", "psycopg[binary]", "alembic", "sqlalchemy", "langgraph-checkpoint-postgres"]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+tessera-agents = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "ops_api"
+module-root = ""

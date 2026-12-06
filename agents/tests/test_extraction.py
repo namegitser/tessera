@@ -109,10 +109,19 @@ def test_notice_B_fails_V5_with_92_day_hint() -> None:  # noqa: N802 (the phase 
     assert not v5["passed"] and v5["expected"] == "54600.00" and v5["actual"] == "55200.00"
     assert v5["hint"] == "stated amount matches 92 days"
     assert "__interrupt__" in state  # paused for a human, not posted
-    resumed = graph.invoke(
-        Command(resume={"action": "CORRECTED"}), {"configurable": {"thread_id": "extract:B"}}
+    config = {"configurable": {"thread_id": "extract:B"}}
+    # step 14: correcting with the agent bank's figure again fails again -> back in the queue
+    again = graph.invoke(
+        Command(resume={"action": "CORRECT", "corrections": {"interest_amount": "55200.00"}}),
+        config,
     )
-    assert resumed["status"] == "HUMAN_CORRECTED"
+    assert "__interrupt__" in again
+    # correcting with the fund's 54,600.00 passes every check -> posted as HUMAN_CORRECTED
+    done = graph.invoke(
+        Command(resume={"action": "CORRECT", "corrections": {"interest_amount": "54600.00"}}),
+        config,
+    )
+    assert done["status"] == "HUMAN_CORRECTED" and check(done, "V5")["passed"]
 
 
 def test_llm_correction_caught_by_evidence() -> None:

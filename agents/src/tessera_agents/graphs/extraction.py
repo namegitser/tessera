@@ -66,8 +66,18 @@ class State(TypedDict, total=False):
     notice: dict[str, Any]
     checks: list[dict[str, Any]]
     confidence: str
-    status: str  # AUTO_POST, IN_REVIEW, REJECTED, OTHER
+    status: str  # AUTO_POST, HUMAN_APPROVED, HUMAN_CORRECTED, REJECTED, OTHER
     decision: dict[str, Any]
+    basis: str  # posting basis: VALIDATED_AUTO, HUMAN_APPROVED, HUMAN_CORRECTED
+    corrected: list[str]  # fields a human typed (exempt from evidence matching, audited instead)
+
+
+def _exempt(check: CheckResult, corrected: set[str]) -> CheckResult:
+    """V0 passes if its only problems are fields a human corrected."""
+    problems = [p for p in check.detail.split("; ") if p and p.split(":")[0] not in corrected]
+    return CheckResult(
+        "V0", not problems, "BLOCK", "; ".join(problems) or "quoted, or corrected by a human"
+    )
 
 
 def prompt_hash() -> str:
@@ -105,6 +115,9 @@ def build(
             (c for c in loans.values() if notice.loan_reference in ({c.loan_id} | c.aliases)), None
         )
         checks = validate(notice, state["text"], ctx)
+        corrected = set(state.get("corrected", []))
+        if corrected:  # a human typed these values: no quote exists, and the audit row records them
+            checks = [_exempt(c, corrected) if c.id == "V0" else c for c in checks]
         level = confidence(
             checks, notice.doc_type == state["doc_type"], state["ocr_pages"], state["hidden_text"]
         )
@@ -117,20 +130,46 @@ def build(
         return "post" if not blocked and state["confidence"] == "HIGH" else "review"
 
     def post_node(state: State) -> State:
-        """Code posts (ADR 0012): the posting service's unique key makes a replay a no-op."""
+        """Code posts (ADR 0012) or a human approved; the unique posting key makes replays safe."""
+        basis = state.get("basis", "VALIDATED_AUTO")
         if poster is not None:
             notice = SCHEMAS[state["doc_type"]].model_validate(state["notice"])
             ctx = next(
                 c for c in loans.values() if notice.loan_reference in ({c.loan_id} | c.aliases)
             )
-            poster(notice, ctx.loan_id, "VALIDATED_AUTO")
-        return {"status": "AUTO_POST"}
+            poster(notice, ctx.loan_id, basis)
+        return {"status": "AUTO_POST" if basis == "VALIDATED_AUTO" else basis}
 
     def review_node(state: State) -> State:
         decision = interrupt(
             {"checks": state["checks"], "notice": state["notice"]}
         )  # a human decides
-        return {"decision": decision, "status": "HUMAN_" + str(decision.get("action", "REVIEWED"))}
+        return {"decision": decision}
+
+    def after_review(state: State) -> str:
+        action = state["decision"].get("action")
+        return {"CORRECT": "correct", "APPROVE": "approve"}.get(str(action), "reject")
+
+    def correct_node(state: State) -> State:
+        corrections = state["decision"].get("corrections", {})
+        corrected = sorted(set(state.get("corrected", [])) | set(corrections))
+        return {
+            "notice": state["notice"] | corrections,
+            "basis": "HUMAN_CORRECTED",
+            "corrected": corrected,
+        }
+
+    def approve_node(state: State) -> State:
+        blocked = any(not c["passed"] and c["severity"] == "BLOCK" for c in state["checks"])
+        if blocked and not state["decision"].get("reason"):
+            raise ValueError("approving a notice with failing checks needs a written reason")
+        return {"basis": "HUMAN_APPROVED"}
+
+    def route_human(state: State) -> str:
+        blocked = any(not c["passed"] and c["severity"] == "BLOCK" for c in state["checks"])
+        return (
+            "review" if blocked else "post"
+        )  # a correction that still fails goes back to the queue
 
     g = StateGraph(State)
     g.add_node("parse", parse_node)
@@ -139,6 +178,10 @@ def build(
     g.add_node("validate", validate_node)
     g.add_node("post", post_node)
     g.add_node("review", review_node)
+    g.add_node("correct", correct_node)
+    g.add_node("revalidate", validate_node)
+    g.add_node("approve", approve_node)
+    g.add_node("reject", lambda state: {"status": "REJECTED"})
     g.add_node("other", lambda state: {"status": "OTHER"})
     g.add_edge(START, "parse")
     g.add_edge("parse", "classify")
@@ -151,6 +194,12 @@ def build(
     g.add_conditional_edges(
         "validate", route, {"post": "post", "review": "review", "other": "other"}
     )
-    for name in ("post", "review", "other"):
+    g.add_conditional_edges(
+        "review", after_review, {"correct": "correct", "approve": "approve", "reject": "reject"}
+    )
+    g.add_edge("correct", "revalidate")
+    g.add_conditional_edges("revalidate", route_human, {"post": "post", "review": "review"})
+    g.add_edge("approve", "post")
+    for name in ("post", "reject", "other"):
         g.add_edge(name, END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
