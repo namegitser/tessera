@@ -75,7 +75,8 @@ def test_a_paused_thread_resumes_in_a_new_process() -> None:
         os.environ["TESSERA_OPS_DSN"]
     ) as saver:  # the "restarted worker"
         resumed = build(model, LOANS, checkpointer=saver).invoke(
-            Command(resume={"action": "CORRECTED"}), thread
+            Command(resume={"action": "CORRECT", "corrections": {"interest_amount": "54600.00"}}),
+            thread,
         )
         assert (
             resumed["status"] == "HUMAN_CORRECTED" and resumed["checks"]

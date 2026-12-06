@@ -19,6 +19,7 @@ members = [
     "tessera-loan-notices",
     "tessera-model-server",
     "tessera-models",
+    "tessera-ops-api",
     "tessera-pipelines",
     "tessera-risk",
     "tessera-seed-builder",
@@ -2432,6 +2433,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pyjwt"
+version = "2.15.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz", hash = "sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8", size = 121252, upload-time = "2026-09-28T18:40:42.598Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
+]
+
+[[package]]
 name = "pyluach"
 version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3032,6 +3042,7 @@ dependencies = [
     { name = "tessera-loan-notices" },
     { name = "tessera-model-server" },
     { name = "tessera-models" },
+    { name = "tessera-ops-api" },
     { name = "tessera-pipelines" },
     { name = "tessera-risk" },
     { name = "tessera-seed-builder" },
@@ -3065,6 +3076,7 @@ requires-dist = [
     { name = "tessera-loan-notices", editable = "simulators/loan-notices" },
     { name = "tessera-model-server", editable = "services/model-server" },
     { name = "tessera-models", editable = "ml/models" },
+    { name = "tessera-ops-api", editable = "services/ops-console/api" },
     { name = "tessera-pipelines", virtual = "pipelines" },
     { name = "tessera-risk", editable = "ml/risk" },
     { name = "tessera-seed-builder", editable = "simulators/trade-generator/seed" },
@@ -3273,6 +3285,35 @@ requires-dist = [
     { name = "tessera-features", editable = "ml/features" },
     { name = "torch", index = "https://download.pytorch.org/whl/cpu" },
     { name = "xgboost" },
+]
+
+[[package]]
+name = "tessera-ops-api"
+version = "0.1.0"
+source = { editable = "services/ops-console/api" }
+dependencies = [
+    { name = "alembic" },
+    { name = "fastapi" },
+    { name = "langgraph-checkpoint-postgres" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pyjwt" },
+    { name = "sqlalchemy" },
+    { name = "tessera-agents" },
+    { name = "tessera-core" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic" },
+    { name = "fastapi" },
+    { name = "langgraph-checkpoint-postgres" },
+    { name = "psycopg", extras = ["binary"] },
+    { name = "pyjwt" },
+    { name = "sqlalchemy" },
+    { name = "tessera-agents", editable = "agents" },
+    { name = "tessera-core", editable = "libs/tessera_core" },
+    { name = "uvicorn" },
 ]
 
 [[package]]
