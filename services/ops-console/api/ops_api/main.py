@@ -219,3 +219,71 @@ def audit_log(conn: Conn, user: CurrentUser, entity_id: str | None = None) -> li
         "reason",
     ]
     return [dict(zip(keys, r, strict=True)) for r in rows]
+
+
+class SignoffIn(BaseModel):
+    nav_version: int = Field(ge=1)
+    recommendation: Literal["SIGN_OFF", "SIGN_OFF_WITH_NOTES", "HOLD"] | None = None
+    override_reason: str | None = None
+
+
+@app.post("/v1/nav/{business_date}/{book_id}/review")
+def nav_review(
+    business_date: date, book_id: str, s: SignoffIn, conn: Conn, user: CurrentUser
+) -> dict[str, Any]:
+    """The maker: DRAFT -> REVIEWED, recording the memo's recommendation."""
+    conn.execute(
+        """INSERT INTO ops.nav_signoffs
+               (business_date, book_id, nav_version, recommendation, status, maker_id, maker_at)
+           VALUES (%s, %s, %s, %s, 'REVIEWED', %s, now())
+           ON CONFLICT (business_date, book_id, nav_version) DO UPDATE
+               SET status = 'REVIEWED', maker_id = EXCLUDED.maker_id, maker_at = now(),
+                   recommendation = EXCLUDED.recommendation
+               WHERE ops.nav_signoffs.status = 'DRAFT'""",
+        (business_date, book_id, s.nav_version, s.recommendation, user.sub),
+    )
+    audit.write(
+        conn,
+        user.sub,
+        "NAV_REVIEWED",
+        "nav",
+        f"{business_date}/{book_id}/v{s.nav_version}",
+        after={"recommendation": s.recommendation},
+    )
+    return {"status": "REVIEWED"}
+
+
+@app.post("/v1/nav/{business_date}/{book_id}/signoff")
+def nav_signoff(
+    business_date: date, book_id: str, s: SignoffIn, conn: Conn, user: CurrentUser
+) -> dict[str, Any]:
+    """The checker: REVIEWED -> SIGNED_OFF, never by the maker; HOLD needs a written reason."""
+    row = conn.execute(
+        "SELECT status, maker_id, recommendation FROM ops.nav_signoffs"
+        " WHERE business_date = %s AND book_id = %s AND nav_version = %s FOR UPDATE",
+        (business_date, book_id, s.nav_version),
+    ).fetchone()
+    if row is None or row[0] != "REVIEWED":
+        raise HTTPException(409, "the NAV must be REVIEWED by a maker first")
+    if row[1] == user.sub:
+        raise HTTPException(409, "maker-checker: the maker cannot sign off their own review")
+    if row[2] == "HOLD" and not s.override_reason:
+        raise HTTPException(
+            422, "the memo recommends HOLD: signing off needs a written override reason"
+        )
+    conn.execute(
+        "UPDATE ops.nav_signoffs SET status = 'SIGNED_OFF', checker_id = %s, checker_at = now(),"
+        " override_reason = %s WHERE business_date = %s AND book_id = %s AND nav_version = %s",
+        (user.sub, s.override_reason, business_date, book_id, s.nav_version),
+    )
+    audit.write(
+        conn,
+        user.sub,
+        "NAV_SIGNED_OFF",
+        "nav",
+        f"{business_date}/{book_id}/v{s.nav_version}",
+        before={"status": "REVIEWED"},
+        after={"status": "SIGNED_OFF"},
+        reason=s.override_reason,
+    )
+    return {"status": "SIGNED_OFF"}  # the nav_signoff_apply DAG then MERGEs nav_status (next step)
