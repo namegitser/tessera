@@ -21,12 +21,15 @@ from pyspark.sql import SparkSession
 from tessera_features.encode import encode
 from tessera_features.price_features import FEATURE_SET_VERSION as PRICE_FS
 from tessera_models.break_classifier.train import CLASSES, train, training_rows
-from tessera_models.common.mlflow_utils import start_pinned_run
+from tessera_models.common.mlflow_utils import record_gate, start_pinned_run
 from tessera_models.price_anomaly.iforest import fit_reference
 
 BREAK_FEATURES = "tessera.ml_features.break_features"
 BREAK_LABELS = "tessera.ml_features.break_labels"
 PRICE_FEATURES = "tessera.ml_features.price_anomaly_features"
+BORROWER_FEATURES = "tessera.ml_features.borrower_features"
+BORROWER_LABELS = "tessera.ml_features.borrower_labels"
+TAG_RETAIN_DAYS = 3650  # a registered model's training data outlives snapshot expiry (§9)
 MIN_LABELLED = 100
 SEED = 42
 
@@ -36,6 +39,17 @@ def current_snapshot(spark: SparkSession, table: str) -> int:
         f"SELECT snapshot_id FROM {table}.snapshots ORDER BY committed_at DESC LIMIT 1"  # noqa: S608 (table = module constant)
     ).first()
     return -1 if row is None else int(row[0])  # -1: the table was never written
+
+
+def tag_snapshots(spark: SparkSession, snaps: dict[str, int], model: str, version: str) -> None:
+    """Iceberg tag per input snapshot, e.g. `break-classifier-v3`: tagged snapshots survive the
+    maintenance DAG's expiry, so `VERSION AS OF` still works for an old model (deep dive §9)."""
+    for table, snapshot in snaps.items():
+        if snapshot > 0:
+            spark.sql(
+                f"ALTER TABLE tessera.{table} CREATE OR REPLACE TAG `{model}-v{version}` "
+                f"AS OF VERSION {snapshot} RETAIN {TAG_RETAIN_DAYS} DAYS"
+            )
 
 
 def _rows(spark: SparkSession, table: str) -> list[dict[str, Any]]:
@@ -59,9 +73,11 @@ def train_break_classifier(spark: SparkSession, cutoff: datetime) -> str:
             f" (need {MIN_LABELLED}+ and 2+)"
         )
     result = train(rows, CLASSES, snaps, holdout_days=set(), seed=SEED)
+    tag_snapshots(spark, snaps, "break-classifier", result.version)
+    verdict = record_gate("break-classifier", result.version, ["macro_f1"])
     return (
         f"break-classifier: run {result.run_id}, version {result.version}"
-        f" (baseline {result.baseline_version})"
+        f" (baseline {result.baseline_version}); {verdict}"
     )
 
 
@@ -82,7 +98,38 @@ def train_price_anomaly(spark: SparkSession) -> str:
             registered_model_name="price-anomaly",  # sklearn tree internals: safe
             skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree"],
         )
-    return f"price-anomaly: run {run.info.run_id}, version {info.registered_model_version}"
+    version = str(info.registered_model_version)
+    tag_snapshots(spark, snaps, "price-anomaly", version)
+    return f"price-anomaly: run {run.info.run_id}, version {version}"
+
+
+def train_credit_model(spark: SparkSession, cutoff: datetime) -> str:
+    from tessera_models.credit_early_warning.gbm import train_credit
+
+    snaps = {
+        t.removeprefix("tessera."): current_snapshot(spark, t)
+        for t in (BORROWER_FEATURES, BORROWER_LABELS)
+    }
+    labels = {
+        (r["loan_id"], r["as_of_date"]): r["label_breach_2q"]
+        for r in _rows(spark, BORROWER_LABELS)
+        if r["label_known_from"] is not None and r["label_known_from"].astimezone(UTC) <= cutoff
+    }
+    rows = [
+        r | {"label_breach_2q": labels[(r["loan_id"], r["as_of_date"])]}
+        for r in _rows(spark, BORROWER_FEATURES)
+        if (r["loan_id"], r["as_of_date"]) in labels
+    ]
+    positives = sum(r["label_breach_2q"] for r in rows)
+    days = len({r["as_of_date"] for r in rows})
+    if len(rows) < MIN_LABELLED or positives < 10 or days < 8:
+        return (
+            f"credit-early-warning: skipped, {len(rows)} labelled rows, {positives} breaches, "
+            f"{days} dates (need {MIN_LABELLED}+, 10+, 8+ for train/calibration/test slices)"
+        )
+    result = train_credit(rows, snaps, seed=SEED)
+    tag_snapshots(spark, snaps, "credit-early-warning", result.version)
+    return f"credit-early-warning: run {result.run_id}, version {result.version}"
 
 
 def main() -> None:  # pragma: no cover (needs the live stack and MLflow)
@@ -102,6 +149,7 @@ def main() -> None:  # pragma: no cover (needs the live stack and MLflow)
     spark = build_session(Settings(), "ml_train")
     print(train_break_classifier(spark, args.cutoff or datetime.now(UTC)))
     print(train_price_anomaly(spark))
+    print(train_credit_model(spark, args.cutoff or datetime.now(UTC)))
 
 
 if __name__ == "__main__":

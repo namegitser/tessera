@@ -156,3 +156,21 @@ def test_refresh_risk_mart_runs_the_risk_jobs_and_never_blocks_signoff(dagbag: D
     assert risk.downstream_task_ids == set()
     signoff_upstream = dag.get_task("await_signoff").upstream_task_ids
     assert not any(t.startswith("refresh_risk_mart") for t in signoff_upstream)
+
+
+def test_ml_scoring_order_inside_the_group(dagbag: DagBag) -> None:
+    """P08 §12: breaks are scored after recon wrote them (and fact_break exists to MERGE into);
+    prices and credit only need the features, so they run beside recon."""
+    dag = dagbag.dags["eod_close"]
+    up = {t.task_id: t.upstream_task_ids for t in dag.tasks}
+    assert {"reconcile.fact_break", "ml_scoring.build_ml_features"} <= up["ml_scoring.score_breaks"]
+    for task in ("ml_scoring.score_price_anomalies", "ml_scoring.score_credit"):
+        assert up[task] == {"ml_scoring.build_ml_features"}
+    assert up["ml_scoring.build_ml_features"] == {"build_books.journal"}
+    assert up["ml_scoring.ml_monitoring"] == {
+        "ml_scoring.score_price_anomalies",
+        "ml_scoring.score_breaks",
+        "ml_scoring.score_credit",
+    }
+    assert "ml_scoring.ml_monitoring" not in up["gate_2_books"]  # never holds up the close
+    assert dag.get_task("ml_scoring.ml_monitoring").trigger_rule == "all_done"

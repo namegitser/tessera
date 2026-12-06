@@ -37,6 +37,7 @@ tessera-seed-builder = { workspace = true }
 tessera-risk = { workspace = true }
 tessera-features = { workspace = true }
 tessera-models = { workspace = true }
+torch = { index = "pytorch-cpu" }  # CPU wheels: no CUDA download on a laptop or in CI
 
 [tool.ruff]
 line-length = 100
@@ -46,7 +47,7 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
 
 [tool.ruff.lint.isort]
-known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk", "tessera_features", "tessera_models", "gate"]
+known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk", "tessera_features", "tessera_models", "gate", "ml_gate"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
@@ -71,3 +72,8 @@ pythonpath = ["pipelines", "pipelines/tests", "ml/risk", "ml/features", "ml/mode
 addopts = "-ra"
 # Third-party noise only (pydantic warnings raised inside litellm's own type definitions).
 filterwarnings = ["ignore::UserWarning:pydantic._internal._generate_schema"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true  # only torch comes from here

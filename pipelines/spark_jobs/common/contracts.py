@@ -116,6 +116,26 @@ def table_ddl(contract: dict[str, Any]) -> str:
     )
 
 
+def add_missing_columns(spark: SparkSession, contract: dict[str, Any]) -> list[str]:
+    """Additive evolution of a table created from an older contract: new NULLABLE columns are added
+    (a non-breaking change); a new NOT NULL column is refused, because old rows would violate it
+    (a breaking change bumps the major version and gets a new table)."""
+    existing = {f.name for f in spark.table(contract["table"]).schema.fields}
+    added = []
+    for name, type_, nullable, doc in contract_columns(contract):
+        if name in existing:
+            continue
+        if not nullable:
+            raise ValueError(
+                f"{contract['table']}.{name}: a new NOT NULL column is a breaking change"
+            )
+        spark.sql(
+            f"ALTER TABLE {contract['table']} ADD COLUMNS ({name} {type_} COMMENT '{_quote(doc)}')"
+        )
+        added.append(name)
+    return added
+
+
 def create_tables(spark: SparkSession, tables_dir: Path) -> list[str]:
     """CREATE TABLE IF NOT EXISTS for every contract in `tables_dir`; returns the table names."""
     names = []
@@ -124,6 +144,7 @@ def create_tables(spark: SparkSession, tables_dir: Path) -> list[str]:
         namespace = contract["table"].rsplit(".", 1)[0]
         spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {namespace}")
         spark.sql(table_ddl(contract))
+        add_missing_columns(spark, contract)
         if contract.get("properties"):  # also on tables created before the property existed
             props = ", ".join(f"'{k}'='{v}'" for k, v in sorted(contract["properties"].items()))
             spark.sql(f"ALTER TABLE {contract['table']} SET TBLPROPERTIES ({props})")

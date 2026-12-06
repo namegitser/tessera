@@ -14,3 +14,8 @@ price_fs_v1:
             days_unchanged, pct_outside_52w]
   boolean: [ca_flag]
   one_hot: {}
+borrower_fs_v1:
+  numeric: [leverage, leverage_trend_qoq, interest_coverage, liquidity_months,
+            covenant_headroom_pct, revenue_growth_yoy, rate_reset_interest_delta]
+  boolean: []
+  one_hot: {}

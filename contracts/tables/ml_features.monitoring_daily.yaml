@@ -1,0 +1,16 @@
+# Daily model monitoring (P08 deep dive §11): one row per model, date, metric and feature.
+# PSI above 0.2 also raises a SEV3 digest incident; Phase 12 charts this table in Grafana.
+table: tessera.ml_features.monitoring_daily
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [as_of_date]
+sort_by: [model_name, metric, feature]
+columns:
+  - {name: model_name, type: string, nullable: false}
+  - {name: model_version, type: string, nullable: false}
+  - {name: as_of_date, type: date, nullable: false}
+  - {name: metric, type: string, nullable: false, doc: "feature_psi, prediction_psi, rolling_macro_f1"}
+  - {name: feature, type: string, doc: "the feature for feature_psi; null otherwise"}
+  - {name: value, type: double, nullable: false}
+  - {name: alert, type: boolean, nullable: false, doc: "PSI > 0.2"}
