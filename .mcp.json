@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "tessera-meera": {
+      "command": "uv",
+      "args": ["run", "--quiet", "tessera-mcp"],
+      "env": {"TESSERA_MCP_USER": "meera"}
+    },
+    "tessera-sara": {
+      "command": "uv",
+      "args": ["run", "--quiet", "tessera-mcp"],
+      "env": {"TESSERA_MCP_USER": "sara"}
+    }
+  }
+}

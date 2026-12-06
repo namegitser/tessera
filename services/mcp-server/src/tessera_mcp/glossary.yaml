@@ -1,0 +1,16 @@
+# Domain terms served as the tessera://glossary resource (blueprint §10.4).
+NAV: 'Net asset value: assets minus liabilities of a fund, struck daily. Status DRAFT, REVIEWED, SIGNED_OFF
+  or RESTATED; only SIGNED_OFF is official.'
+NAV per share: NAV divided by shares outstanding of the share class.
+break: A difference between our books and a counterparty's (prime broker, custodian) for the same position,
+  cash balance or transaction. Ages in business days until cleared.
+book: 'A strategy sleeve of the master fund: TSR-USLS (US long/short equity), TSR-INEQ (India equity),
+  TSR-PCRD (private credit loans).'
+base currency: USD. *_base amounts are converted at the day's FX; *_local are in the instrument currency.
+VaR: 'Value at risk: the loss not exceeded with the given confidence over the horizon (historical, 1
+  day).'
+ES: 'Expected shortfall: the average loss beyond the VaR quantile (97.5%).'
+stress test: Revaluation under a named shock scenario (historical or hypothetical); loss in USD.
+SOFR: Secured Overnight Financing Rate; Term SOFR is the reference rate of the floating loans.
+PIK: 'Payment in kind: interest added to principal instead of paid in cash.'
+spread: The margin over the reference rate a loan pays (e.g. 4.50%).

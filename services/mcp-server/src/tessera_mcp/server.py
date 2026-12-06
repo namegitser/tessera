@@ -1,0 +1,516 @@
+"""Tessera MCP server: 10 read-only tools, 3 resources, 2 prompts (blueprint §10; P11 deep dive §2).
+
+A thin adapter: each tool is a few lines over tessera_core.queries, the same read path the
+agents and the console use. Around every call: a rate-limit check (per user and rate class),
+entitlement errors turned into isError results the model can explain, and one audit row
+(caller, tool, redacted params, row count, latency, status).
+
+Run (stdio, one user per process; the dev identity comes from TESSERA_MCP_USER):
+    TESSERA_MCP_USER=meera uv run tessera-mcp
+Streamable HTTP with OAuth bearer tokens comes with Keycloak (P11 session 1).
+"""
+
+import json
+import os
+import sys
+import time
+import uuid
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Literal, Protocol, TypeVar
+
+import yaml
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from tessera_core import queries
+from tessera_core.entitlements import Caller, NotEntitledError
+from tessera_core.queries.backend import Backend
+from tessera_core.queries.sql import VIEWS, SqlRejectedError, query_data
+
+F = TypeVar("F", bound=Callable[..., Any])
+REPO = Path(__file__).resolve().parents[4]
+READ_ONLY = ToolAnnotations(
+    read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+)
+RATE_PER_MIN = {
+    "lookup": 60,
+    "search": 30,
+    "query": 10,
+    "heavy": 2,
+}  # design addition, starting values
+GLOSSARY = yaml.safe_load(Path(__file__).with_name("glossary.yaml").read_text())
+
+
+class Limiter(Protocol):
+    def retry_after(self, sub: str, rate_class: str) -> int | None: ...  # seconds, None = allowed
+
+
+class Auditor(Protocol):
+    def record(self, row: dict[str, Any]) -> None: ...
+
+
+class MemoryLimiter:
+    def __init__(self) -> None:
+        self.counts: dict[tuple[str, str, int], int] = {}
+
+    def retry_after(self, sub: str, rate_class: str) -> int | None:
+        minute = int(time.time() // 60)
+        key = (sub, rate_class, minute)
+        self.counts[key] = self.counts.get(key, 0) + 1
+        return None if self.counts[key] <= RATE_PER_MIN[rate_class] else 60 - int(time.time() % 60)
+
+
+class MemoryAuditor:
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+
+    def record(self, row: dict[str, Any]) -> None:
+        self.rows.append(row)
+
+
+def _row_count(result: Any) -> int:
+    if isinstance(result, dict):
+        for k in ("total_rows", "row_count"):
+            if k in result:
+                return int(result[k])
+        return len(result.get("rows") or result.get("events") or []) or 1
+    return 0
+
+
+def _redact(params: dict[str, Any]) -> dict[str, Any]:
+    """Parameters for the audit row: values truncated; SQL kept (it is the point of the audit)."""
+    return {k: (str(v)[:500] if v is not None else None) for k, v in params.items()}
+
+
+def build(
+    caller: Caller,
+    backend: Backend,
+    limiter: Limiter | None = None,
+    audit: Auditor | None = None,
+    lineage: Callable[[str], dict[str, Any]] | None = None,
+    transport: str = "stdio",
+) -> MCPServer:
+    limiter = limiter or MemoryLimiter()
+    audit = audit or MemoryAuditor()
+    mcp = MCPServer(
+        name="tessera",
+        instructions=(
+            "Tessera is an investment data platform for one master fund (TSR-MASTER) with three "
+            "books: TSR-USLS, TSR-INEQ, TSR-PCRD. Tools are read-only and entitlement-checked: a "
+            "'not entitled' error means this user may not see that fund or book; say so, do not "
+            "guess. Money is returned as strings in USD (base) unless a field says local. Quote "
+            "numbers exactly as returned and always state a NAV's status."
+        ),
+    )
+
+    def call(
+        tool: str, rate_class: str, params: dict[str, Any], fn: Callable[[], dict[str, Any]]
+    ) -> dict[str, Any]:
+        started = time.perf_counter()
+        row: dict[str, Any] = {
+            "call_id": str(uuid.uuid4()),
+            "user_sub": caller.sub,
+            "transport": transport,
+            "tool": tool,
+            "params_redacted": _redact(params),
+            "row_count": 0,
+        }
+        try:
+            wait = limiter.retry_after(caller.sub, rate_class)
+            if wait is not None:
+                row |= {"status": "ERROR", "error_code": "RATE_LIMITED"}
+                raise ToolError(
+                    f"rate limit for {rate_class} tools ({RATE_PER_MIN[rate_class]}/min) reached; "
+                    f"retry after {wait} s"
+                )
+            result = fn()
+            row |= {"status": "OK", "row_count": _row_count(result)}
+            return result
+        except (
+            NotEntitledError,
+            queries.NotFoundError,
+            SqlRejectedError,
+            LookupError,
+            ValueError,
+        ) as e:
+            code = {NotEntitledError: "NOT_ENTITLED", SqlRejectedError: "SQL_REJECTED"}.get(
+                type(e), type(e).__name__.upper()
+            )
+            row |= {"status": "ERROR", "error_code": code}
+            raise ToolError(str(e)) from e
+        finally:
+            row["latency_ms"] = int((time.perf_counter() - started) * 1000)
+            audit.record(row)
+
+    def tool(title: str, name: str | None = None) -> Callable[[F], F]:
+        return mcp.tool(name=name, title=title, annotations=READ_ONLY, structured_output=True)
+
+    @tool("Fund NAV")
+    def get_nav(
+        fund_id: str, start_date: date, end_date: date, share_class: str | None = None
+    ) -> dict[str, Any]:
+        """Daily NAV of a fund per share class: nav and nav_per_share (USD, strings),
+        shares_outstanding, nav_status (DRAFT | REVIEWED | SIGNED_OFF | RESTATED; only SIGNED_OFF is
+        official, always say the status), nav_version and daily_return (a percentage). NAV is struck
+        at fund level (TSR-MASTER), so it needs a whole-fund entitlement. Example:
+        get_nav("TSR-MASTER", "2026-03-16", "2026-03-16")."""
+        p = {
+            "fund_id": fund_id,
+            "start_date": start_date,
+            "end_date": end_date,
+            "share_class": share_class,
+        }
+        return call(
+            "get_nav",
+            "lookup",
+            p,
+            lambda: queries.get_nav(caller, backend, fund_id, start_date, end_date, share_class),
+        )
+
+    @tool("Positions of a book")
+    def get_positions(
+        book_id: Literal["TSR-USLS", "TSR-INEQ", "TSR-PCRD"], business_date: date
+    ) -> dict[str, Any]:
+        """End-of-day positions of one book: security_id, asset_class, quantity, currency,
+        market_value_local (in the position currency), market_value_base (USD) and weight in the
+        book (by base MV), largest first, plus total_market_value_base. Sum only *_base across
+        books. Example: get_positions("TSR-PCRD", "2026-03-17")."""
+        p = {"book_id": book_id, "business_date": business_date}
+        return call(
+            "get_positions",
+            "lookup",
+            p,
+            lambda: queries.get_positions(caller, backend, book_id, business_date),
+        )
+
+    @tool("Explain P&L")
+    def explain_pnl(business_date: date, book_id: str | None = None) -> dict[str, Any]:
+        """P&L attribution for a date: totals per component (e.g. price, fx, income, fees), the
+        total
+        (USD) and the top five security contributors. Omit book_id for the whole fund (needs a
+        fund-level entitlement). Example: explain_pnl("2026-03-16")."""
+        p = {"business_date": business_date, "book_id": book_id}
+        return call(
+            "explain_pnl",
+            "lookup",
+            p,
+            lambda: queries.explain_pnl(caller, backend, business_date, book_id),
+        )
+
+    @tool("Risk metrics")
+    def get_risk(
+        book_id: str, business_date: date, metric: Literal["VAR", "EXPOSURES"] = "VAR"
+    ) -> dict[str, Any]:
+        """Risk for a book (or "FUND" for the whole fund) on a date. metric=VAR: var_base and
+        es_975_base (USD, positive = loss) with method, confidence, horizon and model version.
+        metric=EXPOSURES: per-security market_value_base, beta_mkt, spread_duration, principal and
+        undrawn commitment. Example: get_risk("TSR-PCRD", "2026-03-17", "EXPOSURES")."""
+        p = {"book_id": book_id, "business_date": business_date, "metric": metric}
+        return call(
+            "get_risk",
+            "lookup",
+            p,
+            lambda: queries.get_risk(caller, backend, book_id, business_date, metric),
+        )
+
+    @tool("Stress test")
+    def run_stress_test(
+        book_id: str, business_date: date, scenario_id: str | None = None
+    ) -> dict[str, Any]:
+        """Stress-test losses for a book (or "FUND") on a date from the risk engine's daily scenario
+        run: rows per scenario and security with pnl_base (USD, negative = loss) and the shocks
+        applied, plus total_loss_by_scenario. Omit scenario_id for every scenario. Example:
+        run_stress_test("TSR-PCRD", "2026-03-17")."""
+        p = {"book_id": book_id, "business_date": business_date, "scenario_id": scenario_id}
+        return call(
+            "run_stress_test",
+            "heavy",
+            p,
+            lambda: queries.run_stress_test(caller, backend, book_id, business_date, scenario_id),
+        )
+
+    @tool("Reconciliation breaks")
+    def list_breaks(
+        business_date: date | None = None,
+        status: Literal["OPEN", "CLEARED"] | None = None,
+        book_id: str | None = None,
+        counterparty_id: str | None = None,
+        min_amount: Decimal | None = None,
+        min_age_days: int | None = None,
+    ) -> dict[str, Any]:
+        """Reconciliation breaks you are entitled to (latest date if business_date is omitted),
+        largest first: recon_type, break_type, book, counterparty, quantities, diff_base and
+        abs_diff_base (USD), status, age_bd (business days), the rule's cause hint and the
+        classifier's predicted_cause with its probability. min_amount filters on
+        abs_diff_base. Example:
+        list_breaks(status="OPEN", min_amount=10000)."""
+        p = {
+            "business_date": business_date,
+            "status": status,
+            "book_id": book_id,
+            "counterparty_id": counterparty_id,
+            "min_amount": min_amount,
+            "min_age_days": min_age_days,
+        }
+        return call(
+            "list_breaks",
+            "lookup",
+            p,
+            lambda: queries.list_breaks(
+                caller,
+                backend,
+                business_date,
+                status,
+                book_id,
+                counterparty_id,
+                min_amount,
+                min_age_days,
+            ),
+        )
+
+    @tool("Loan details")
+    def get_loan(loan_id: str) -> dict[str, Any]:
+        """One private-credit loan (book TSR-PCRD): latest exposure (principal outstanding, undrawn
+        commitment, spread duration), posted events (drawdowns, repayments, PIK, fees; each with its
+        source document and approver) and rate resets (reference rate, spread, floor, all-in rate,
+        interest). Example: get_loan("L1")."""
+        return call(
+            "get_loan",
+            "lookup",
+            {"loan_id": loan_id},
+            lambda: queries.get_loan(caller, backend, loan_id),
+        )
+
+    @tool("Search documents")
+    def search_documents(
+        query: str, doc_type: str | None = None, loan_id: str | None = None
+    ) -> dict[str, Any]:
+        """Hybrid keyword + semantic search over loan notices and filings, with citations. Not
+        available yet: the document index is built in the next release; this tool returns an error
+        saying so. Example: search_documents("rate reset notice for L1")."""
+
+        def unavailable() -> dict[str, Any]:
+            raise LookupError(
+                "document search is not available yet (the index is built in P11 session 3)"
+            )
+
+        return call(
+            "search_documents",
+            "search",
+            {"query": query, "doc_type": doc_type, "loan_id": loan_id},
+            unavailable,
+        )
+
+    @tool("Query data (SQL)", name="query_data")
+    def query_data_tool(sql: str) -> dict[str, Any]:
+        """Run ONE read-only SELECT over the allow-listed views (read tessera://catalog for their
+        columns): agent_views.nav_daily, agent_views.breaks, agent_views.positions_daily,
+        agent_views.pnl_attribution, agent_views.var_results, agent_views.stress_results. Each view
+        holds only rows you are entitled to. At most 1,000 rows; returns rows, row_count, truncated
+        and the SQL used. Example: query_data("SELECT book_id, count(*) AS n FROM agent_views.breaks
+        GROUP BY book_id")."""
+        return call("query_data", "query", {"sql": sql}, lambda: query_data(caller, backend, sql))
+
+    @tool("Data lineage")
+    def get_lineage(dataset: str) -> dict[str, Any]:
+        """Upstream jobs and datasets that produce a table, from the lineage service
+        (OpenLineage/Marquez), with the jobs that write each one. Returns an error if the lineage
+        service is not running. Example: get_lineage("ops_mart.fact_nav_daily")."""
+
+        def fetch() -> dict[str, Any]:
+            if lineage is None:
+                raise LookupError("lineage service not configured")
+            return lineage(dataset)
+
+        return call("get_lineage", "lookup", {"dataset": dataset}, fetch)
+
+    @mcp.resource(
+        "tessera://funds",
+        name="funds",
+        description="Funds and books this user may see",
+        mime_type="application/json",
+    )
+    def funds() -> str:
+        books = [b for b, f in queries.BOOKS.items() if caller.allows(f, b)]
+        return json.dumps(
+            {
+                "user": caller.sub,
+                "funds": sorted({f for f, _ in caller.grants}),
+                "fund_level_access": caller.allows(queries.FUND),
+                "books": books,
+            }
+        )
+
+    @mcp.resource(
+        "tessera://glossary",
+        name="glossary",
+        description="Domain terms",
+        mime_type="application/json",
+    )
+    def glossary() -> str:
+        return json.dumps(GLOSSARY)
+
+    @mcp.resource(
+        "tessera://catalog",
+        name="catalog",
+        mime_type="application/json",
+        description="Semantic catalog of the allow-listed views: columns, types and meaning",
+    )
+    def catalog() -> str:
+        out = {}
+        for view, table in VIEWS.items():
+            contract = yaml.safe_load((REPO / "contracts" / "tables" / f"{table}.yaml").read_text())
+            out[view] = {
+                "base_table": table,
+                "columns": [
+                    {k: c[k] for k in ("name", "type", "doc") if k in c}
+                    for c in contract["columns"]
+                ],
+            }
+        return json.dumps(out)
+
+    @mcp.prompt(name="daily_nav_review", description="Review a day's NAV with P&L and breaks")
+    def daily_nav_review(business_date: str, book_id: str = "FUND") -> str:
+        return (
+            f"Review the NAV of TSR-MASTER on {business_date} (focus: {book_id}). Call get_nav, "
+            f"then explain_pnl, then list_breaks for that date. Quote only numbers returned by "
+            f"tools, state the NAV status, and list open questions for the fund accountant."
+        )
+
+    @mcp.prompt(name="loan_summary", description="Summarise one private-credit loan")
+    def loan_summary(loan_id: str) -> str:
+        return (
+            f"Summarise loan {loan_id}: call get_loan, then get_risk for TSR-PCRD with metric "
+            f"EXPOSURES. Give principal, rate terms, recent events with their source documents, "
+            f"and risks. Quote only numbers returned by tools."
+        )
+
+    return mcp
+
+
+class RedisLimiter:  # pragma: no cover (live Redis; specced through MemoryLimiter)
+    def __init__(self, url: str) -> None:
+        import redis
+
+        self.r = redis.Redis.from_url(url)
+
+    def retry_after(self, sub: str, rate_class: str) -> int | None:
+        """Fixed one-minute window per (user, class). Fails open if Redis is down: a rate limit
+        protects capacity, not data (entitlements still apply); the error is logged."""
+        minute = int(time.time() // 60)
+        key = f"mcp:rl:{sub}:{rate_class}:{minute}"
+        try:
+            n = self.r.incr(key)
+            if n == 1:
+                self.r.expire(key, 120)
+        except Exception as e:  # noqa: BLE001
+            print(
+                f"rate limiter unavailable ({e}); allowing", file=sys.stderr
+            )  # stdout is the protocol
+            return None
+        return None if int(n) <= RATE_PER_MIN[rate_class] else 60 - int(time.time() % 60)
+
+
+AUDIT_DDL = """
+CREATE SCHEMA IF NOT EXISTS audit;
+CREATE TABLE IF NOT EXISTS audit.mcp_calls (
+    call_id uuid PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), user_sub text NOT NULL,
+    client_id text, transport text NOT NULL, tool text NOT NULL, params_redacted jsonb NOT NULL,
+    row_count int NOT NULL, latency_ms int NOT NULL, status text NOT NULL, error_code text,
+    trace_id text
+);
+"""
+
+
+class PgAuditor:  # pragma: no cover (live Postgres)
+    def __init__(self, conn: Any) -> None:
+        self.conn = conn
+        conn.execute(AUDIT_DDL)
+
+    def record(self, row: dict[str, Any]) -> None:
+        self.conn.execute(
+            "INSERT INTO audit.mcp_calls (call_id, user_sub, transport, tool, params_redacted, "
+            "row_count, latency_ms, status, error_code) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, "
+            "%s)",
+            (
+                row["call_id"],
+                row["user_sub"],
+                row["transport"],
+                row["tool"],
+                json.dumps(row["params_redacted"]),
+                row["row_count"],
+                row["latency_ms"],
+                row["status"],
+                row.get("error_code"),
+            ),
+        )
+
+
+def marquez_lineage(
+    base: str,
+) -> Callable[[str], dict[str, Any]]:  # pragma: no cover (live Marquez)
+    def fetch(dataset: str) -> dict[str, Any]:
+        import httpx
+
+        try:
+            hits = httpx.get(
+                f"{base}/api/v1/search", params={"q": dataset, "filter": "DATASET"}, timeout=3
+            ).json()
+        except httpx.HTTPError as e:
+            raise LookupError(
+                f"lineage service not reachable at {base} (start the obs profile)"
+            ) from e
+        if not hits.get("results"):
+            raise LookupError(f"no lineage recorded for {dataset}")
+        node = hits["results"][0]["nodeId"]
+        graph = httpx.get(
+            f"{base}/api/v1/lineage", params={"nodeId": node, "depth": 5}, timeout=5
+        ).json()["graph"]
+        return {
+            "dataset": dataset,
+            "node": node,
+            "upstream": sorted(n["id"] for n in graph if n["id"] != node),
+        }
+
+    return fetch
+
+
+def _ops_dsn() -> str:
+    if "TESSERA_OPS_DSN" in os.environ:
+        return os.environ["TESSERA_OPS_DSN"]
+    from dotenv import dotenv_values
+
+    pw = os.environ.get("TESSERA_PG_OPS_PASSWORD") or dotenv_values(REPO / ".env").get(
+        "TESSERA_PG_OPS_PASSWORD"
+    )
+    return f"postgresql://ops:{pw}@localhost:5432/ops"
+
+
+def main() -> None:  # pragma: no cover (process entry point)
+    import psycopg
+
+    from tessera_core import entitlements
+    from tessera_core.queries.backend import IcebergBackend
+
+    os.chdir(REPO)  # Settings reads .env from the working directory
+    conn = psycopg.connect(_ops_dsn(), autocommit=True)
+    entitlements.seed(conn)
+    caller = entitlements.load(conn, os.environ.get("TESSERA_MCP_USER", "meera"))
+    if not caller.grants:
+        raise SystemExit(f"user {caller.sub} has no entitlements")
+    server = build(
+        caller,
+        IcebergBackend(),
+        RedisLimiter(os.environ.get("TESSERA_REDIS_URL", "redis://localhost:6379/0")),
+        PgAuditor(conn),
+        marquez_lineage(os.environ.get("TESSERA_MARQUEZ_URL", "http://localhost:5000")),
+    )
+    server.run(transport="stdio")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

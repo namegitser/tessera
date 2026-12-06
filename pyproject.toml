@@ -3,7 +3,7 @@ name = "tessera"
 version = "0.0.0"
 description = "Tessera — investment data and AI operations platform (workspace root)"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder", "tessera-faults", "tessera-broker-files", "tessera-risk", "tessera-features", "tessera-models", "tessera-model-server", "tessera-loan-notices", "tessera-ops-api"]
+dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder", "tessera-faults", "tessera-broker-files", "tessera-risk", "tessera-features", "tessera-models", "tessera-model-server", "tessera-loan-notices", "tessera-ops-api", "tessera-mcp-server"]
 
 [dependency-groups]
 dev = [
@@ -26,7 +26,7 @@ dev = [
 package = false # the root is a virtual project: it only ties the workspace together
 
 [tool.uv.workspace]
-members = ["libs/tessera_core", "pipelines", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed", "simulators/faults", "simulators/broker-files", "ml/risk", "ml/features", "ml/models", "services/model-server", "simulators/loan-notices", "services/ops-console/api"]
+members = ["libs/tessera_core", "pipelines", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed", "simulators/faults", "simulators/broker-files", "ml/risk", "ml/features", "ml/models", "services/model-server", "simulators/loan-notices", "services/ops-console/api", "services/mcp-server"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
@@ -42,6 +42,7 @@ tessera-models = { workspace = true }
 tessera-model-server = { workspace = true }
 tessera-loan-notices = { workspace = true }
 tessera-ops-api = { workspace = true }
+tessera-mcp-server = { workspace = true }
 torch = { index = "pytorch-cpu" }  # CPU wheels: no CUDA download on a laptop or in CI
 
 [tool.ruff]
@@ -52,7 +53,7 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
 
 [tool.ruff.lint.isort]
-known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk", "tessera_features", "tessera_models", "gate", "ml_gate", "app", "loan_notices", "ops_api"]
+known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk", "tessera_features", "tessera_models", "gate", "ml_gate", "app", "loan_notices", "ops_api", "tessera_mcp"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
@@ -76,7 +77,7 @@ module = ["sklearn.*"] # scikit-learn ships no type information
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "pipelines/tests", "ml/risk/tests", "ml/features/tests", "ml/models/tests", "services/model-server/tests", "simulators/loan-notices/tests", "agents/tests", "services/ops-console/api/tests"]
+testpaths = ["tests", "pipelines/tests", "ml/risk/tests", "ml/features/tests", "ml/models/tests", "services/model-server/tests", "simulators/loan-notices/tests", "agents/tests", "services/ops-console/api/tests", "services/mcp-server/tests"]
 pythonpath = ["pipelines", "pipelines/tests", "ml/risk", "ml/features", "ml/models", "services/model-server", "services/ops-console/api"] # import spark_jobs.*, extractors.*
 addopts = "-ra"
 # Third-party noise only (pydantic warnings raised inside litellm's own type definitions).

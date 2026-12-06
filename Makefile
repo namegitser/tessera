@@ -103,6 +103,12 @@ ml-gate: ## break-classifier CI gate on the fixed fixture (exit 1 = this change 
 eval: ## agent eval gate (P10): make eval AGENT=extraction [N=300]; exit 1 below thresholds.yaml
 	uv run python -m tessera_agents.evals.runner --n $(or $(N),300)
 
+mcp-test: ## MCP server protocol specs (P11): in-process SDK client, golden-day fixture, no containers
+	uv run pytest -q services/mcp-server
+
+mcp-stdio: ## run the Tessera MCP server on stdio as U=<user> (meera | sara | daniel); Claude Code reads .mcp.json
+	TESSERA_MCP_USER=$(or $(U),meera) uv run --quiet tessera-mcp
+
 ml-test: ## ML feature, label and model specs (no containers, no Spark)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/features ml/models
 
