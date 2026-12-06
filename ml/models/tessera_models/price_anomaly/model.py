@@ -73,3 +73,30 @@ def if_only_catches(verdicts: list[Verdict], faulty: set[str]) -> int:
         for v in verdicts
         if v.security_id in faulty and not v.rule_hits and v.anomaly_rank <= QUEUE_SIZE
     )
+
+
+def log_price_serving(model: IsolationForest, x: np.ndarray) -> None:
+    """ONNX artefacts for the reference forest (P09 step 2), parity-checked like the classifier.
+    The served output is the anomaly score s (higher = more anomalous)."""
+    from tessera_features.encode import feature_names
+    from tessera_models.common.export_onnx import (
+        ML_OPSET,
+        OPSET,
+        export_sklearn,
+        log_serving_artefacts,
+        onnx_iforest_scores,
+    )
+
+    xf = np.nan_to_num(x).astype(np.float32)
+    onnx_bytes = export_sklearn(model, xf.shape[1])
+    scores = onnx_iforest_scores(onnx_bytes, xf)
+    if np.abs(scores - (-model.score_samples(xf))).max() > 1e-6:
+        raise ValueError("ONNX parity failed for the Isolation Forest: not registering")
+    signature = {
+        "feature_set_version": FEATURE_SET_VERSION,
+        "features": feature_names(FEATURE_SET_VERSION),
+        "classes": ["anomaly_score"],
+        "opset": {"": OPSET, "ai.onnx.ml": ML_OPSET},
+        "kind": "anomaly",
+    }
+    log_serving_artefacts(onnx_bytes, signature, xf, scores.reshape(-1, 1))

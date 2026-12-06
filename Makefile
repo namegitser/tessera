@@ -103,6 +103,15 @@ ml-gate: ## break-classifier CI gate on the fixed fixture (exit 1 = this change 
 ml-test: ## ML feature, label and model specs (no containers, no Spark)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/features ml/models
 
+model-server-run: ## the online model server on :8085, models by MLflow alias (P09; needs the `ai` profile)
+	MLFLOW_TRACKING_URI=$(MLFLOW_URI) uv run uvicorn app.main:app --app-dir services/model-server --port 8085 --workers 1
+
+model-server-openapi: ## regenerate contracts/openapi/model-server.v1.json after a deliberate API change
+	uv run python -c "import json; from app.main import app; open('contracts/openapi/model-server.v1.json', 'w').write(json.dumps(app.openapi(), indent=2, sort_keys=True) + '\n')"
+
+model-server-test: ## model-server specs incl. ONNX parity and Schemathesis (throwaway MLflow, no containers)
+	OMP_NUM_THREADS=2 uv run pytest -q services/model-server/tests ml/models/tests/test_onnx_parity.py
+
 risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
 

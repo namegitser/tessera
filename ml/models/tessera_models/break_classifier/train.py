@@ -123,6 +123,41 @@ def predict_baseline(model: Pipeline, x: np.ndarray, n_classes: int) -> np.ndarr
     return out
 
 
+def _log_serving(
+    booster: xgb.Booster, baseline: Pipeline, xt: np.ndarray, proba: np.ndarray, classes: list[str]
+) -> None:
+    """ONNX + checksum + signature + golden rows + native booster (P09 step 2). Parity is checked
+    here too: a conversion bug stops the version at training time, not in front of a user."""
+    from tessera_features.encode import feature_names
+    from tessera_models.common.export_onnx import (
+        ML_OPSET,
+        OPSET,
+        export_sklearn,
+        export_xgboost,
+        log_serving_artefacts,
+        onnx_proba,
+    )
+
+    onnx_bytes = export_xgboost(booster, xt.shape[1])
+    if np.abs(onnx_proba(onnx_bytes, xt) - proba).max() > 1e-6:
+        raise ValueError("ONNX parity failed on the test slice: not registering this version")
+    signature = {
+        "feature_set_version": FEATURE_SET_VERSION,
+        "features": feature_names(FEATURE_SET_VERSION),
+        "classes": classes,
+        "opset": {"": OPSET, "ai.onnx.ml": ML_OPSET},
+        "kind": "classifier",
+    }
+    log_serving_artefacts(onnx_bytes, signature, xt, proba, native_booster=booster)
+    base_onnx = export_sklearn(baseline, xt.shape[1])
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:  # the fallback model, for Phase 09's degrade path
+        (Path(tmp) / "baseline.onnx").write_bytes(base_onnx)
+        mlflow.log_artifact(str(Path(tmp) / "baseline.onnx"), artifact_path="serving_fallback")
+
+
 def _split(
     rows: list[dict[str, Any]], holdout_days: set[date]
 ) -> tuple[list[date], list[date], list[date]]:
@@ -182,6 +217,7 @@ def train(
         np.add.at(confusion, (yt, pred), 1)
         mlflow.log_dict({"classes": classes, "matrix": confusion.tolist()}, "confusion_matrix.json")
         mlflow.log_text(json.dumps(classes), "classes.json")
+        _log_serving(booster, baseline, xt, proba, classes)
         info = mlflow.xgboost.log_model(booster, name="model", registered_model_name=MODEL)
         # skops (MLflow's safe sklearn format) refuses unlisted types; numpy.dtype is plain data.
         info_b = mlflow.sklearn.log_model(

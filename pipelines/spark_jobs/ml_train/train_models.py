@@ -23,6 +23,7 @@ from tessera_features.price_features import FEATURE_SET_VERSION as PRICE_FS
 from tessera_models.break_classifier.train import CLASSES, train, training_rows
 from tessera_models.common.mlflow_utils import record_gate, start_pinned_run
 from tessera_models.price_anomaly.iforest import fit_reference
+from tessera_models.price_anomaly.model import log_price_serving
 
 BREAK_FEATURES = "tessera.ml_features.break_features"
 BREAK_LABELS = "tessera.ml_features.break_labels"
@@ -92,8 +93,10 @@ def train_price_anomaly(spark: SparkSession) -> str:
         mlflow.log_params(
             {"window": f"{days[0]}..{days[-1]}", "n_rows": len(rows), "n_trees": 200, "seed": SEED}
         )
+        reference = fit_reference(x, seed=SEED)
+        log_price_serving(reference, x)  # ONNX + checksum + signature + golden rows (P09)
         info = mlflow.sklearn.log_model(
-            fit_reference(x, seed=SEED),
+            reference,
             name="model",
             registered_model_name="price-anomaly",  # sklearn tree internals: safe
             skops_trusted_types=["numpy.dtype", "sklearn.tree._tree.Tree"],

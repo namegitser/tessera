@@ -1,0 +1,58 @@
+"""Request -> model input (P09 deep dive §6; session 2 adds the Feast online store).
+
+On-demand features are computed from the request with the SAME functions training used
+(tessera_features), then encoded by the SAME encoder. A context feature the request does not carry
+becomes NaN and is reported, so the response can say degraded=true instead of guessing.
+"""
+
+from decimal import Decimal
+from typing import Any
+
+import numpy as np
+
+from app.schemas import BreakPayload, PricePayload
+from tessera_features.encode import encode
+
+CONTEXT = [
+    "days_since_trade",
+    "ca_within_3d",
+    "unsettled_qty_match",
+    "sec_break_rate_60d",
+    "existed_yesterday",
+    "security_type",
+]
+
+
+def _dec(v: str | None) -> Decimal | None:
+    return None if v is None else Decimal(v)
+
+
+def _ratio(a: Decimal | None, b: Decimal | None) -> float | None:
+    return None if a is None or b is None or b == 0 else float(a / b)
+
+
+def break_row(p: BreakPayload) -> tuple[dict[str, Any], list[str]]:
+    amount = Decimal(p.amount_base)
+    price_ratio = _ratio(_dec(p.our_price), _dec(p.their_price))
+    row: dict[str, Any] = {
+        "log_abs_amount": float(np.log1p(float(abs(amount)))),
+        "amount_sign": (amount > 0) - (amount < 0),
+        "qty_ratio": _ratio(_dec(p.our_qty), _dec(p.their_qty)),
+        "frac_mv_from_qty": _ratio(_dec(p.qty_effect), amount),
+        "price_diff_bp": None if price_ratio is None else (price_ratio - 1) * 10_000,
+        "break_kind": p.break_kind,
+        "counterparty_id": p.counterparty_id,
+    }
+    missing = [c for c in CONTEXT if getattr(p, c) is None]
+    row |= {c: getattr(p, c) for c in CONTEXT}
+    return row, missing
+
+
+def price_row(p: PricePayload) -> tuple[dict[str, Any], list[str]]:
+    row = p.model_dump(exclude={"kind", "security_id"})
+    return row, [k for k, v in row.items() if v is None]
+
+
+def vector(entity: BreakPayload | PricePayload, version: str) -> tuple[np.ndarray, list[str]]:
+    row, missing = break_row(entity) if isinstance(entity, BreakPayload) else price_row(entity)
+    return np.array(encode(row, version), dtype=np.float32), missing

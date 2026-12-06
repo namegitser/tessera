@@ -3,7 +3,7 @@ name = "tessera-models"
 version = "0.1.0"
 description = "Operational models (Phase 08): break classifier, price anomaly, credit early warning; MLflow tracking and the model gate"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-features", "numpy", "scikit-learn", "xgboost", "mlflow", "pyyaml", "torch"]
+dependencies = ["tessera-core", "tessera-features", "numpy", "scikit-learn", "xgboost", "mlflow", "pyyaml", "torch", "onnx", "onnxruntime", "onnxmltools", "skl2onnx", "pyarrow"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }

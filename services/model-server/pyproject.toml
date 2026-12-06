@@ -1,0 +1,18 @@
+[project]
+name = "tessera-model-server"
+version = "0.1.0"
+description = "Online model serving (Phase 09): FastAPI + ONNX Runtime, models loaded by MLflow alias"
+requires-python = "==3.12.*"
+# tessera-features: the SAME encoder as training (training-serving skew starts with two encoders).
+dependencies = ["tessera-features", "fastapi", "uvicorn", "onnxruntime", "orjson", "prometheus-client", "mlflow", "numpy", "xgboost", "pydantic-settings"]
+
+[tool.uv.sources]
+tessera-features = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "app"
+module-root = ""  # the package sits at services/model-server/app (phase doc layout)
