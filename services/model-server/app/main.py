@@ -17,8 +17,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, ORJSONResponse
 from starlette.exceptions import HTTPException
 
+from app import shadow
 from app.api import health
 from app.api.v1 import routes
+from app.inference_log import InferenceLogger
 from app.lifecycle import poll_forever, poll_once
 from app.settings import Settings
 from app.state import STATE
@@ -32,12 +34,19 @@ def load_all(settings: Settings) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Uvicorn turns SIGTERM into this shutdown: readiness drops first (the load balancer stops
+    sending), in-flight requests finish, then the inference log is flushed, or the last seconds of
+    predictions would be lost (P09 §14)."""
     settings = Settings()
+    STATE.logger = InferenceLogger(settings.kafka_bootstrap, settings.schema_registry_url)
     load_all(settings)
-    poller = asyncio.create_task(poll_forever(settings))
+    tasks = [asyncio.create_task(poll_forever(settings)), asyncio.create_task(shadow.worker())]
     yield
-    STATE.ready = False  # draining: stop advertising readiness first
-    poller.cancel()
+    STATE.ready = False
+    for t in tasks:
+        t.cancel()
+    left = STATE.logger.flush(10.0)
+    print(f"model-server: shutdown, {left} inference-log records undelivered")
 
 
 app = FastAPI(

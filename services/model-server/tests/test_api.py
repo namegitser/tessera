@@ -131,3 +131,17 @@ def test_committed_openapi_matches_the_code() -> None:
 @pytest.mark.parametrize("path", ["/healthz"])
 def test_liveness(path: str) -> None:
     assert client.get(path).json() == {"status": "ok"}
+
+
+def test_missing_price_features_score_like_training_zeros(loaded: None) -> None:
+    """Training-serving skew guard: the forest was fit with NaN -> 0, so a missing feature must
+    score exactly like an explicit 0 (a live run once scored a calm price SUSPECT on NaNs)."""
+    lean = {"kind": "price", "security_id": "S9", "ret_1d": 0.01}
+    zeros = lean | {"ret_z_own": 0.0, "ret_vs_sector": 0.0, "ret_vs_beta_index": 0.0,
+                    "vendor_disagreement_bp": 0.0, "pct_outside_52w": 0.0}  # fmt: skip
+    s = [
+        client.post("/v1/models/price-anomaly/predict", json={"entity": e}).json()
+        for e in (lean, zeros)
+    ]
+    assert s[0]["probabilities"] == s[1]["probabilities"]
+    assert s[0]["degraded"] is True and s[1]["degraded"] is False

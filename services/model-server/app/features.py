@@ -60,11 +60,13 @@ def vector(entity: BreakPayload | PricePayload, version: str) -> tuple[np.ndarra
 
 async def enrich(
     entities: list[BreakPayload | PricePayload], settings: Any
-) -> list[BreakPayload | PricePayload]:
-    """Fill context features the caller did not send from the online store (one call per kind)."""
-    from app.online import VIEWS, fetch
+) -> tuple[list[BreakPayload | PricePayload], set[int]]:
+    """Fill context features the caller did not send from the online store (one call per kind).
+    If the store does not answer, the last values seen for that entity are used and the entity's
+    index is returned as stale, so the response still says degraded=true."""
+    from app.online import LAST_KNOWN, VIEWS, fetch
 
-    out = list(entities)
+    out, stale = list(entities), set()
     for kind, (_, key, names) in VIEWS.items():
         idx = [
             i
@@ -73,17 +75,22 @@ async def enrich(
         ]
         if not idx:
             continue
-        found = await fetch(kind, [getattr(out[i], key) for i in idx], settings)
-        for i in idx:
-            values = found.get(getattr(out[i], key), {})
+        ids = [getattr(out[i], key) for i in idx]
+        found = await fetch(kind, ids, settings)
+        for i, eid in zip(idx, ids, strict=True):
+            values = found.get(eid)
+            if values:
+                LAST_KNOWN.put(eid, values)
+            elif settings.feature_server_url and (values := LAST_KNOWN.get(eid)):
+                stale.add(i)
             fill = {
                 n: _coerce(n, values[n])
                 for n in names
-                if getattr(out[i], n) is None and n in values
+                if getattr(out[i], n) is None and n in (values or {})
             }
             if fill:
                 out[i] = out[i].model_copy(update=fill)
-    return out
+    return out, stale
 
 
 BOOLEAN = {"ca_within_3d", "unsettled_qty_match", "existed_yesterday"}

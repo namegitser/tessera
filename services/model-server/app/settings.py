@@ -13,4 +13,11 @@ class Settings(BaseSettings):
     feature_server_url: str | None = (
         None  # Feast `feast serve` (make feast-serve: http://localhost:6566)
     )
-    feature_budget_ms: float = 20.0  # §6: an online read that takes longer degrades, never blocks
+    feature_budget_ms: float = 20.0
+    challenger_salt: str = "exp-1"  # per experiment: each challenger gets a fresh, independent 10%
+    challenger_pct: int = 10
+    max_in_flight: int = 64  # per worker; beyond it 503 + Retry-After (load shedding)
+    kafka_bootstrap: str | None = None  # ml.inference_log.v1; unset = counted no-op
+    schema_registry_url: str | None = (
+        None  # §6: an online read that takes longer degrades, never blocks
+    )
