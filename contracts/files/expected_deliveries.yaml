@@ -1,0 +1,19 @@
+# Which files each counterparty owes for a business date, and by when (P05 deep dive §5). A
+# delivery counts once its .done marker is in the manifest; at the cut-off a missing marker raises
+# a SEV2 incident and that counterparty's reconciliation does not run. Phase 06 turns this into an
+# Airflow SFTPSensor with an SLA. Cut-offs are local to the counterparty (design choice). 21:00
+# New York is 06:30 IST next day in summer (EDT) but 07:30 IST in winter (EST), i.e. AFTER the
+# knowledge cut-off D+1 07:00 IST (ADR 0013): an open question for the owner (S23 log).
+counterparties:
+  pb_alpha:
+    counterparty_id: PB-ALPHA
+    timezone: America/New_York
+    cutoff: "21:00"
+    marker: "PB_ALPHA_{yyyymmdd}.done"
+    files: [pb_alpha_pos, pb_alpha_cash, pb_alpha_txn]
+  cust_bharat:
+    counterparty_id: CUST-BHARAT
+    timezone: Asia/Kolkata
+    cutoff: "21:00"
+    marker: "CUST_BHARAT_{yyyymmdd}.done"
+    files: [cust_bharat_statement]

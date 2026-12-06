@@ -1,0 +1,15 @@
+# PB-ALPHA daily cash CSV: record_type BAL (balances) and MOV (movements) (P05 "Inbound files").
+file: pb_alpha_cash
+version: 1
+format: csv
+file_kind: CASH
+name_pattern: "PB_ALPHA_CASH_{yyyymmdd}.csv"
+columns:
+  - {name: account_id, type: string, required: true}
+  - {name: as_of_date, type: date, required: true}
+  - {name: record_type, type: string, required: true, doc: "BAL or MOV"}
+  - {name: currency, type: string, required: true}
+  - {name: amount, type: decimal, required: true}
+  - {name: value_date, type: date, required: true}
+  - {name: movement_type, type: string, required: false, doc: "CLOSING for BAL; DIV, TRADE, FEE ... for MOV"}
+  - {name: reference, type: string, required: false}

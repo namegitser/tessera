@@ -1,0 +1,29 @@
+# Borrower financials with RECOMPUTED ratios (P05 deep dive §4): never trust received arithmetic.
+# Ratios are Decimal, scale 10, ROUND_HALF_EVEN; calc_mismatch compares at the reported precision.
+table: tessera.credit.borrower_financials
+layer: silver
+schema_version: 1
+columns:
+  - {name: loan_id, type: string, nullable: false}
+  - {name: borrower_id, type: string, nullable: false, doc: "borrower name from the workbook title"}
+  - {name: period_end, type: date, nullable: false, doc: "quarter end"}
+  - {name: currency, type: string, nullable: false}
+  - {name: revenue, type: "decimal(38,10)", nullable: false}
+  - {name: ebitda_ltm, type: "decimal(38,10)", nullable: false}
+  - {name: interest_expense, type: "decimal(38,10)", nullable: false}
+  - {name: total_debt, type: "decimal(38,10)", nullable: false}
+  - {name: cash, type: "decimal(38,10)", nullable: false}
+  - {name: leverage, type: "decimal(38,10)", doc: "total_debt / ebitda_ltm; null when EBITDA <= 0"}
+  - {name: interest_cover, type: "decimal(38,10)", doc: "ebitda_ltm / interest_expense; null when interest is 0"}
+  - {name: reported_leverage, type: "decimal(38,10)", nullable: false}
+  - {name: reported_interest_cover, type: "decimal(38,10)", nullable: false}
+  - {name: leverage_limit, type: "decimal(38,10)", nullable: false}
+  - {name: interest_cover_limit, type: "decimal(38,10)", nullable: false}
+  - {name: headroom_pct, type: "decimal(38,10)", doc: "(limit - leverage) / limit"}
+  - {name: calc_mismatch, type: boolean, nullable: false, doc: "reported ratio != recomputed at reported precision"}
+  - {name: source_file_id, type: string, nullable: false}
+  - {name: valid_from, type: date, nullable: false, doc: "= period_end"}
+  - {name: valid_to, type: date}
+  - {name: known_from, type: timestamp, nullable: false}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}

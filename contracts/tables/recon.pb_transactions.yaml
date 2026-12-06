@@ -1,0 +1,29 @@
+# The broker's view of trades (PB-ALPHA TXN file), typed (P05 "Tables"). Bitemporal.
+table: tessera.recon.pb_transactions
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false, doc: "file date"}
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: account_id, type: string, nullable: false}
+  - {name: book_id, type: string}
+  - {name: broker_ref, type: string, nullable: false}
+  - {name: client_ref, type: string, doc: "the fund's trade_id when the broker echoes it"}
+  - {name: trade_date, type: date, nullable: false}
+  - {name: settle_date, type: date, nullable: false}
+  - {name: security_id, type: string}
+  - {name: ext_id_type, type: string, nullable: false}
+  - {name: ext_id_value, type: string, nullable: false}
+  - {name: side, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false}
+  - {name: price, type: "decimal(38,10)", nullable: false}
+  - {name: commission, type: "decimal(38,10)", nullable: false}
+  - {name: net_amount, type: "decimal(38,10)", nullable: false}
+  - {name: currency, type: string, nullable: false}
+  - {name: source_file_id, type: string, nullable: false}
+  - {name: valid_from, type: date, nullable: false}
+  - {name: valid_to, type: date}
+  - {name: known_from, type: timestamp, nullable: false}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}

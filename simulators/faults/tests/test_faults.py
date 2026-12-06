@@ -79,3 +79,13 @@ def test_logging_the_same_fault_twice_inserts_one_row() -> None:
 
     assert (first, second) == (True, False)
     log.delete_seed_rows()  # leave the shared table as it was
+
+
+def test_share_is_deterministic_and_respects_its_probability() -> None:
+    cfg = load_config(CONFIG)
+    drawer = Drawer(cfg, date(2026, 3, 16), "pb_alpha")
+    late = [drawer.share("FILE_MISSING_OR_LATE", f"k{i}", "late_share") for i in range(2000)]
+    assert late == [
+        drawer.share("FILE_MISSING_OR_LATE", f"k{i}", "late_share") for i in range(2000)
+    ]
+    assert 0.45 < sum(late) / len(late) < 0.55  # late_share "0.5"

@@ -76,6 +76,11 @@ class Drawer:
         n = self._rng(fault_type, key, "pct").randint(0, int((hi - lo) / step))
         return lo + step * n
 
+    def share(self, fault_type: str, key: str, field: str) -> bool:
+        """An independent second draw that is True with probability spec[field] (late_share)."""
+        p = float(Decimal(str(self.cfg.faults[fault_type][field])))  # a probability, not money
+        return self._rng(fault_type, key, field).random() < p
+
     def choice(self, fault_type: str, key: str, options: list[Any]) -> Any:
         return self._rng(fault_type, key, "choice").choice(options)
 

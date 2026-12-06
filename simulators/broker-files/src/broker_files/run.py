@@ -1,11 +1,14 @@
 """Write (and optionally deliver) one business date's PB-ALPHA and CUST-BHARAT files (P05).
 
-    make broker-files D=2026-03-16 [DELIVER=1]
+    make broker-files D=2026-03-16 [DELIVER=1] [LATE=1] [DRIFT=RENAME_COLUMN|ADD_COLUMN]
 
 The broker's book = the Day 0 seed holdings (settled) + the raw trade events read from Kafka (the
 broker sees executions, not the platform's silver tables) through the believed book, priced at the
 vendor closes of data/sim/closes.csv. Position faults are injected and logged to sim.fault_log as
 the `sim` owner. Corporate actions are not fed in yet: PB_SPLIT_NOT_APPLIED is spec-only.
+FILE_MISSING_OR_LATE: a MISSING delivery writes nothing; a LATE one is written but only delivered
+with --deliver-late (run after the cut-off). SCHEMA_DRIFT hits PB-ALPHA's positions file monthly,
+or on demand with --force-drift (P05 step 12).
 """
 
 import csv
@@ -23,7 +26,7 @@ import yaml
 
 from broker_files.believed_book import Event, believed_cash, believed_positions, current_trades
 from broker_files.cust_bharat import Holding, statement_lines
-from broker_files.pb_alpha import PbPosition, apply_position_faults, write_delivery
+from broker_files.pb_alpha import PbPosition, apply_position_faults, drift_kind, write_delivery
 from tessera_faults import Drawer, FaultLog, load_config
 
 REPO = Path(__file__).resolve().parents[4]
@@ -96,6 +99,8 @@ def main() -> None:
     parser.add_argument("--date", type=date.fromisoformat, required=True)
     parser.add_argument("--out", type=Path, default=REPO / "data" / "sim" / "broker")
     parser.add_argument("--deliver", action="store_true")
+    parser.add_argument("--deliver-late", action="store_true", help="also deliver LATE deliveries")
+    parser.add_argument("--force-drift", choices=["ADD_COLUMN", "RENAME_COLUMN"])
     args = parser.parse_args()
     d: date = args.date
 
@@ -136,6 +141,14 @@ def main() -> None:
     d8 = d.strftime("%Y%m%d")
     written = []
     for name, cp in cfg["counterparties"].items():
+        drawer = Drawer(faults_cfg, d, name)
+        held = None  # FILE_MISSING_OR_LATE: one draw per counterparty-day
+        if drawer.fires("FILE_MISSING_OR_LATE", name):
+            held = "LATE" if drawer.share("FILE_MISSING_OR_LATE", name, "late_share") else "MISSING"
+            log.record(d, "FILE_MISSING_OR_LATE", name, name, None, held, {})
+        if held == "MISSING":
+            written.append((name, 0, 0, "MISSING"))
+            continue
         rows = [
             PbPosition(
                 cp["account"],
@@ -149,7 +162,7 @@ def main() -> None:
             for (acct, sid), q in positions.items()
             if acct == cp["account"]
         ]
-        rows, faults = apply_position_faults(rows, Drawer(faults_cfg, d, name))
+        rows, faults = apply_position_faults(rows, drawer)
         for f in faults:  # logged before delivery: a re-run logs nothing new (name-based ids)
             log.record(d, f.fault_type, name, f.target_key, f.original, f.injected, {})
         cash = believed_cash({cp["account"]: Decimal(cp["opening_cash"])}, base_date, events, [], d)
@@ -175,12 +188,24 @@ def main() -> None:
                 for t in current_trades(events)
                 if t.trade_date == d and t.account_id == cp["account"]
             ]
+            drift = args.force_drift or drift_kind(faults_cfg, d, name)
+            if drift:
+                log.record(
+                    d,
+                    "SCHEMA_DRIFT",
+                    name,
+                    f"PB_ALPHA_POS_{d8}.csv",
+                    None,
+                    drift,
+                    {"forced": args.force_drift is not None},
+                )
             files = write_delivery(
                 folder,
                 d,
                 rows,
                 [(cp["account"], "BAL", cp["currency"], cash[cp["account"]], d, "CLOSING", "")],
                 txns,
+                pos_drift=drift,
             )
             marker = folder / f"PB_ALPHA_{d8}.done"
         else:
@@ -202,19 +227,26 @@ def main() -> None:
                     {
                         "counterparty": "CUST-BHARAT",
                         "business_date": d.isoformat(),
-                        "files": [path.name],
-                    }
+                        "files": [  # same entries as PB-ALPHA's marker: one fetcher checks both
+                            {
+                                "name": path.name,
+                                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                                "rows": len(lines),
+                            }
+                        ],
+                    },
+                    sort_keys=True,
                 )
                 + "\n"
             )
-        written.append((name, len(rows), len(faults)))
-        if args.deliver:
+        written.append((name, len(rows), len(faults), held or "ON_TIME"))
+        if args.deliver and (held != "LATE" or args.deliver_late):
             from broker_files.deliver import connect, deliver
 
             sftp = connect("localhost", 2222, name, REPO / ".secrets" / "sftp" / name)
             deliver(sftp, files, marker)
             sftp.close()
-    print(f"{d}: " + "; ".join(f"{n} {r} positions, {f} faults" for n, r, f in written))
+    print(f"{d}: " + "; ".join(f"{n} {r} positions, {f} faults, {s}" for n, r, f, s in written))
 
 
 if __name__ == "__main__":

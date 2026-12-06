@@ -1,0 +1,22 @@
+# Borrower quarterly financials workbook (P05 deep dive §4). Fields are found by LABEL (the first
+# cell of a row), never by fixed cell position, and the value is read from the value column.
+# A required label that is missing, or whose value cell is empty, is a structural error (never 0).
+file: borrower_financials
+version: 1
+format: xlsx
+name_pattern: "BORROWER_{loan_id}_{quarter}.xlsx"
+label_column: 1
+value_column: 2
+fields:
+  "Income Statement":
+    revenue: {label: "Revenue", required: true}
+    ebitda_ltm: {label: "LTM EBITDA", required: true}
+    interest_expense: {label: "LTM Interest Expense", required: true}
+  "Balance Sheet":
+    total_debt: {label: "Total Debt", required: true}
+    cash: {label: "Cash", required: true}
+  "Compliance":
+    reported_leverage: {label: "Reported Leverage", required: true}
+    leverage_limit: {label: "Maximum Leverage", required: true}
+    reported_interest_cover: {label: "Reported Interest Cover", required: true}
+    interest_cover_limit: {label: "Minimum Interest Cover", required: true}

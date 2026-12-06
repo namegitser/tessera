@@ -1,0 +1,7 @@
+# Counterparty account -> (counterparty, fund book) (P05 deep dive §7). A design-addition mapping
+# kept as versioned config, not a table: it changes only when an account is opened or closed, and
+# a reviewed diff is the right control for that. An account missing here gives book_id = null,
+# which the reconciliation reports instead of silently dropping the rows.
+accounts:
+  PBA-TSR-USLS: {counterparty_id: PB-ALPHA, book_id: TSR-USLS}
+  TSRINEQ00001: {counterparty_id: CUST-BHARAT, book_id: TSR-INEQ}

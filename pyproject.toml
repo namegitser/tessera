@@ -15,6 +15,8 @@ dev = [
     "types-defusedxml",
     "pandas-stubs",
     "lxml-stubs>=0.5.1",
+    "types-openpyxl>=3.1.5.20261204",
+    "types-paramiko>=5.1.0.20261125",
 ]
 
 [tool.uv]

@@ -9,7 +9,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -71,8 +71,29 @@ flink-resume: env-check ## rebuild and resume the job from a savepoint: make fli
 	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
 	$(COMPOSE) exec -T flink-jobmanager flink run -d -s $(SAVEPOINT) /opt/flink/usrlib/flink-positions.jar --job-version $(GIT_SHA)
 
-broker-files: env-check ## PB-ALPHA + CUST-BHARAT files for a date (P05): make broker-files D=2026-03-16 [DELIVER=1]
-	set -a && . ./.env && set +a && uv run --package tessera-broker-files python -m broker_files.run --date $(D) $(if $(DELIVER),--deliver,)
+broker-files: env-check ## PB-ALPHA + CUST-BHARAT files for a date (P05): make broker-files D=2026-03-16 [DELIVER=1] [LATE=1] [DRIFT=RENAME_COLUMN]
+	set -a && . ./.env && set +a && uv run --package tessera-broker-files python -m broker_files.run --date $(D) $(if $(DELIVER),--deliver,) $(if $(LATE),--deliver-late,) $(if $(DRIFT),--force-drift $(DRIFT),)
+
+borrower-files: ## borrower financials workbooks for a quarter (P05): make borrower-files Q=2026Q1
+	uv run --package tessera-broker-files python -m broker_files.borrower --quarter $(Q)
+
+sftp-fetch: env-check ## fetch one counterparty's delivery from SFTP into landing + manifest: make sftp-fetch SOURCE=pb_alpha D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.sftp_fetch --source $(SOURCE) --date $(D)
+
+check-deliveries: env-check ## MISSING / LATE deliveries against contracts/files/expected_deliveries.yaml: make check-deliveries D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.sftp_fetch --check-deliveries --date $(D)
+
+custodian-bronze: env-check ## fetched CUST-BHARAT statements -> bronze (layout + trailer checks): make custodian-bronze D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.load_custodian_bronze --date $(D)
+
+recon-external: env-check ## custodian bronze -> recon.pb_positions / pb_cash: make recon-external D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.recon_external --date $(D)
+
+borrower-bronze: env-check ## land + load a quarter's borrower workbooks: make borrower-bronze Q=2026Q1
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.load_borrower_bronze --quarter $(Q)
+
+borrower-financials: env-check ## borrower bronze -> credit.borrower_financials (recomputed ratios): make borrower-financials Q=2026Q1
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.borrower_financials --quarter $(Q)
 
 flink-drill: env-check ## exactly-once failure drill (P04 step 14): kills the TaskManager twice during a replay
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python tests/acceptance/phase04/failure_drill.py $(if $(DATE),$(DATE),2026-03-16)

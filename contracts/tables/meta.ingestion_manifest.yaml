@@ -13,7 +13,7 @@ columns:
   - {name: row_count, type: bigint, doc: "rows loaded into bronze; null until LOADED"}
   - {name: received_at, type: timestamp, nullable: false, doc: "UTC: when the bytes landed"}
   - {name: business_date, type: date, nullable: false}
-  - {name: status, type: string, nullable: false, doc: "RECEIVED, LOADED, VALIDATED, FAILED, SKIPPED_DUPLICATE"}
+  - {name: status, type: string, nullable: false, doc: "RECEIVED, LOADED, VALIDATED, FAILED, SKIPPED_DUPLICATE; files (P05): QUARANTINED (checksum, row count or trailer control mismatch), REJECTED_SCHEMA (breaking header or layout drift)"}
   - {name: schema_version, type: int, nullable: false, doc: "source contract layout version"}
   - {name: error, type: string, doc: "failure reason, or the duplicate's original business date"}
   - {name: job_run_id, type: string, nullable: false, doc: "links to meta.job_runs.run_id"}
