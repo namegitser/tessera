@@ -112,6 +112,25 @@ model-server-openapi: ## regenerate contracts/openapi/model-server.v1.json after
 model-server-test: ## model-server specs incl. ONNX parity and Schemathesis (throwaway MLflow, no containers)
 	OMP_NUM_THREADS=2 uv run pytest -q services/model-server/tests ml/models/tests/test_onnx_parity.py
 
+# Feast runs in its own throwaway environment, never in uv.lock (ADR 0019: Feast 0.69 needs pandas < 3).
+FEAST_ENV := TESSERA_FEAST_REDIS=$${TESSERA_FEAST_REDIS:-localhost:6379} uv run --no-project --python 3.12 --with "feast[redis]==0.69.0" --with-editable libs/tessera_core --with-editable ml/features
+FEAST := $(FEAST_ENV) feast -c ml/features/feast_repo
+
+feast-export: env-check ## one day's ml_features -> Parquet for Feast's offline store: make feast-export DATE=…
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_features.export_feast --date $(DATE)
+
+feast-apply: ## register the Feast entities and feature views (P09 step 9)
+	$(FEAST) apply
+
+feast-materialize: ## offline -> Redis up to END (as_of_ts, UTC); a replay passes START too: make feast-materialize [START=…] END=…
+	$(FEAST) $(if $(START),materialize $(START) $(END),materialize-incremental $(END))
+
+feast-serve: ## Feast's feature server on :6566 (the model server reads online features from it)
+	$(FEAST) serve --port 6566
+
+feast-parity: ## online == offline for every entity of a day (exit 1 on any mismatch): make feast-parity DATE=…
+	$(FEAST_ENV) python ml/features/feast_repo/parity.py $(DATE)
+
 risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
 

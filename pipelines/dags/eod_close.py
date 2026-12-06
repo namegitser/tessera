@@ -143,6 +143,14 @@ with DAG(
         monitoring = spark_task(
             "ml_monitoring", "spark_jobs.ml_score.monitor", "--date", BD, trigger_rule="all_done"
         )
+        # P09: the day's features go online for the model server (ADR 0019: Feast in its own venv)
+        feast_export = spark_task(
+            "feast_export", "spark_jobs.ml_features.export_feast", "--date", BD
+        )
+        feast_materialize = spark_task(
+            "feast_materialize", "spark_jobs.ml_features.feast_materialize", "--date", BD
+        )
+        features >> feast_export >> feast_materialize
         features >> [score_prices, score_credit]
         features >> score_breaks
         [score_prices, score_breaks, score_credit] >> monitoring

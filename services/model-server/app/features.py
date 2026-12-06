@@ -56,3 +56,39 @@ def price_row(p: PricePayload) -> tuple[dict[str, Any], list[str]]:
 def vector(entity: BreakPayload | PricePayload, version: str) -> tuple[np.ndarray, list[str]]:
     row, missing = break_row(entity) if isinstance(entity, BreakPayload) else price_row(entity)
     return np.array(encode(row, version), dtype=np.float32), missing
+
+
+async def enrich(
+    entities: list[BreakPayload | PricePayload], settings: Any
+) -> list[BreakPayload | PricePayload]:
+    """Fill context features the caller did not send from the online store (one call per kind)."""
+    from app.online import VIEWS, fetch
+
+    out = list(entities)
+    for kind, (_, key, names) in VIEWS.items():
+        idx = [
+            i
+            for i, e in enumerate(out)
+            if e.kind == kind and any(getattr(e, n) is None for n in names)
+        ]
+        if not idx:
+            continue
+        found = await fetch(kind, [getattr(out[i], key) for i in idx], settings)
+        for i in idx:
+            values = found.get(getattr(out[i], key), {})
+            fill = {
+                n: _coerce(n, values[n])
+                for n in names
+                if getattr(out[i], n) is None and n in values
+            }
+            if fill:
+                out[i] = out[i].model_copy(update=fill)
+    return out
+
+
+BOOLEAN = {"ca_within_3d", "unsettled_qty_match", "existed_yesterday"}
+
+
+def _coerce(name: str, value: Any) -> Any:
+    """Feast stores booleans as 0/1 (the export's choice): back to bool for the payload."""
+    return bool(value) if name in BOOLEAN else value

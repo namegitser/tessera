@@ -15,7 +15,7 @@ import numpy as np
 from fastapi import APIRouter, Body, HTTPException, Path
 
 from app import registry, runtime
-from app.features import vector
+from app.features import enrich, vector
 from app.metrics import LATENCY, REQUESTS
 from app.schemas import (
     BatchRequest,
@@ -132,7 +132,8 @@ async def predict(name: ModelName, req: Annotated[PredictRequest, Body()]) -> Pr
     started = time.perf_counter()
     m = _model(name, req.model_version)
     _check(m, req.entity)
-    x, missing = vector(req.entity, m.feature_set_version)
+    (entity,) = await enrich([req.entity], Settings())
+    x, missing = vector(entity, m.feature_set_version)
     out = runtime.run(m.session, x.reshape(1, -1), m.kind)[0]
     LATENCY.labels(name, "predict").observe(time.perf_counter() - started)
     return _response(m, req.request_id, out, bool(missing), started)
@@ -149,7 +150,8 @@ async def predict_batch(name: ModelName, req: Annotated[BatchRequest, Body()]) -
     m = _model(name, req.model_version)
     for e in req.items:
         _check(m, e)
-    vectors = [vector(e, m.feature_set_version) for e in req.items]
+    items = await enrich(list(req.items), Settings())
+    vectors = [vector(e, m.feature_set_version) for e in items]
     out = runtime.run(m.session, np.stack([v for v, _ in vectors]), m.kind)
     LATENCY.labels(name, "predict_batch").observe(time.perf_counter() - started)
     results = [

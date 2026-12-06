@@ -291,6 +291,8 @@ services:
       TESSERA_SECMASTER_JDBC_URL: jdbc:postgresql://postgres:5432/secmaster
       TESSERA_OPS_DSN: postgresql://ops:${TESSERA_PG_OPS_PASSWORD}@postgres:5432/ops
       MLFLOW_TRACKING_URI: http://mlflow:5000  # P08 scoring and training (ai profile)
+      TESSERA_FEAST_BIN: /opt/feast-venv/bin/feast  # P09 feast_materialize (ADR 0019)
+      TESSERA_FEAST_REDIS: redis:6379
       TESSERA_SFTP_HOST: sftp
       TESSERA_SFTP_PORT: "22"
       TESSERA_SFTP_KEY: /opt/tessera/.secrets/sftp/tessera_ingest
@@ -298,6 +300,7 @@ services:
       &airflow-volumes
       - ../..:/opt/tessera:ro
       - tessera-venv:/opt/tessera-venv
+      - feast-venv:/opt/feast-venv
       - uv-cache:/opt/uv-cache
       - ivy-cache:/home/airflow/.ivy2
       - airflow-logs:/opt/airflow/logs
@@ -423,6 +426,7 @@ volumes:
   sftp-pb-alpha:
   sftp-cust-bharat:
   tessera-venv:
+  feast-venv:
   uv-cache:
   ivy-cache:
   airflow-logs:

@@ -174,3 +174,6 @@ def test_ml_scoring_order_inside_the_group(dagbag: DagBag) -> None:
     }
     assert "ml_scoring.ml_monitoring" not in up["gate_2_books"]  # never holds up the close
     assert dag.get_task("ml_scoring.ml_monitoring").trigger_rule == "all_done"
+    # P09 step 10: features are materialised online after they are exported
+    assert up["ml_scoring.feast_materialize"] == {"ml_scoring.feast_export"}
+    assert up["ml_scoring.feast_export"] == {"ml_scoring.build_ml_features"}

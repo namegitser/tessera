@@ -201,3 +201,14 @@ def test_label_job_writes_fault_and_timing_labels(day: SparkSession) -> None:
         "b-timing": ("TIMING", "TIMING_RULE"),
     }
     assert counts["break_labels"] == 2
+
+
+def test_feast_materialize_ends_at_the_knowledge_cutoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    from spark_jobs.ml_features.feast_materialize import command
+
+    monkeypatch.setenv("TESSERA_FEAST_BIN", "/opt/feast-venv/bin/feast")
+    cmd = command(DAY)
+    assert cmd[0] == "/opt/feast-venv/bin/feast" and cmd[-2:] == [
+        "materialize-incremental",
+        "2026-03-17T01:30:00",
+    ]
