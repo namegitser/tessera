@@ -17,15 +17,20 @@ import redis.clients.jedis.Transaction;
 public class RedisSink implements Sink<RedisWrite> {
     private final String host;
     private final int port;
+    private final String jobVersion;
 
-    public RedisSink(String host, int port) {
+    public RedisSink(String host, int port, String jobVersion) {
         this.host = host;
         this.port = port;
+        this.jobVersion = jobVersion;
     }
 
     @Override
     public SinkWriter<RedisWrite> createWriter(WriterInitContext context) {
-        return new Writer(host, port);
+        Writer writer = new Writer(host, port, jobVersion);
+        // Freshness SLI (P04 §16): wall clock minus the newest trade event time written to Redis.
+        context.metricGroup().gauge("tessera_ibor_trade_lag_ms", writer::lagMillis);
+        return writer;
     }
 
     static final class Writer implements SinkWriter<RedisWrite> {
@@ -34,14 +39,23 @@ public class RedisSink implements Sink<RedisWrite> {
         private final Jedis jedis;
         private final List<RedisWrite> buffer = new ArrayList<>();
         private long lastFlush = System.currentTimeMillis();
+        private volatile long newestEventMillis;
 
-        Writer(String host, int port) {
+        Writer(String host, int port, String jobVersion) {
             this.jedis = new Jedis(host, port);
+            // Health metadata: which build is serving live positions, since when.
+            jedis.hset("ibor:meta", java.util.Map.of("job_version", jobVersion,
+                    "started_at", java.time.Instant.now().toString()));
+        }
+
+        long lagMillis() {
+            return newestEventMillis == 0 ? 0 : System.currentTimeMillis() - newestEventMillis;
         }
 
         @Override
         public void write(RedisWrite element, Context context) {
             buffer.add(element);
+            newestEventMillis = Math.max(newestEventMillis, element.asOfEventMillis());
             if (buffer.size() >= BATCH || System.currentTimeMillis() - lastFlush >= MAX_DELAY_MILLIS) {
                 send();
             }

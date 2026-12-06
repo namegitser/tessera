@@ -12,6 +12,8 @@ flink = "2.2.1"
 flink-kafka = "5.1.0-2.2"
 shadow = "9.6.1"
 jedis = "8.1.0"
+iceberg-flink = "1.12.0"  # iceberg-flink-runtime-2.2 starts at 1.12 (Spark stays on 1.10.1: same table format)
+hadoop = "3.4.3"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -45,6 +47,12 @@ flink-avro = { module = "org.apache.flink:flink-avro", version.ref = "flink" }
 flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-kafka" }
 flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
 jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
+flink-table-common = { module = "org.apache.flink:flink-table-common", version.ref = "flink" }
+flink-table-runtime = { module = "org.apache.flink:flink-table-runtime", version.ref = "flink" }
+iceberg-flink-runtime = { module = "org.apache.iceberg:iceberg-flink-runtime-2.2", version.ref = "iceberg-flink" }
+iceberg-aws-bundle = { module = "org.apache.iceberg:iceberg-aws-bundle", version.ref = "iceberg-flink" }
+hadoop-client-api = { module = "org.apache.hadoop:hadoop-client-api", version.ref = "hadoop" }
+hadoop-client-runtime = { module = "org.apache.hadoop:hadoop-client-runtime", version.ref = "hadoop" }
 
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

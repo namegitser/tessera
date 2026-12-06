@@ -1,0 +1,27 @@
+# Intraday positions: one row per (book, security) per minute, written by the Flink positions job
+# through the Iceberg sink (two-phase commit on checkpoint: exactly-once). Append-only history
+# (P04 "Tables"). business_date = the SOD business date the position belongs to.
+table: tessera.trading.positions_intraday
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+sort_by: [book_id, security_id, snapshot_ts]
+columns:
+  - {name: business_date, type: date}
+  - {name: snapshot_ts, type: timestamp, nullable: false, doc: "processing-time minute boundary (UTC)"}
+  - {name: as_of_event_ts, type: timestamp, doc: "latest trade event time applied"}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false}
+  - {name: avg_cost, type: "decimal(38,10)"}
+  - {name: last_price, type: "decimal(38,10)"}
+  - {name: last_tick_ts, type: timestamp}
+  - {name: currency, type: string}
+  - {name: market_value_local, type: "decimal(38,10)"}
+  - {name: unrealised_pnl_local, type: "decimal(38,10)"}
+  - {name: day_pnl_local, type: "decimal(38,10)"}
+  - {name: realised_pnl_local, type: "decimal(38,10)"}
+  - {name: fx_rate_used, type: "decimal(38,10)", doc: "previous official fixing, local per USD"}
+  - {name: market_value_base, type: "decimal(38,10)"}
+  - {name: events_applied, type: bigint}
+  - {name: job_version, type: string}

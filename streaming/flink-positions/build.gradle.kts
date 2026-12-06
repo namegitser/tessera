@@ -16,16 +16,25 @@ dependencies {
     // Provided by the Flink cluster at run time: compile against it, never ship it in the jar.
     compileOnly(libs.flink.streaming.java)
     compileOnly(libs.flink.clients)
+    compileOnly(libs.flink.table.common) // RowData for the Iceberg sink (in the Flink distribution)
+    compileOnly(libs.flink.table.runtime)
     // Shipped in the job jar (connectors and formats are not part of the Flink distribution).
     implementation(libs.flink.connector.kafka)
     implementation(libs.flink.avro)
     implementation(libs.jedis) // Redis sink: no maintained official Flink Redis connector
+    implementation(libs.iceberg.flink.runtime) // Iceberg sink: two-phase commit on checkpoint
+    implementation(libs.iceberg.aws.bundle) // S3FileIO (SeaweedFS locally, Amazon S3 in AWS)
+    // Iceberg's Flink catalog loader still takes a Hadoop Configuration (no HDFS is used).
+    implementation(libs.hadoop.client.api)
+    implementation(libs.hadoop.client.runtime)
     // Confluent's registry client pulls its kafka-clients fork ("-ccs"), which wins version
     // resolution (7.5.3 > 4.x) and is not on Maven Central: use the connector's Apache client.
     implementation(libs.flink.avro.confluent) { exclude(group = "org.apache.kafka", module = "kafka-clients") }
 
     testImplementation(libs.flink.streaming.java)
     testImplementation(libs.flink.clients)
+    testImplementation(libs.flink.table.common)
+    testImplementation(libs.flink.table.runtime)
     testImplementation(libs.flink.test.utils)
     // The operator test harnesses (KeyedOneInputStreamOperatorTestHarness, ...) live in test jars.
     testImplementation(variantOf(libs.flink.streaming.java) { classifier("tests") })
@@ -44,6 +53,7 @@ tasks.test {
 
 tasks.shadowJar {
     archiveClassifier.set("") // build/libs/flink-positions.jar is what `flink run` submits
+    isZip64 = true // Iceberg + Hadoop client push the jar past 65,535 entries
     mergeServiceFiles()
     manifest { attributes["Main-Class"] = "io.tessera.positions.PositionsJob" } // what `flink run` starts
 }

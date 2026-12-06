@@ -25,7 +25,7 @@ public final class RedisWrites {
                 + field("mv_base", Mtm.display(r.mvBase())) + ","
                 + field("as_of_event_ts", Long.toString(r.asOfEventMillis()))
                 + "}";
-        return new RedisWrite("pos:{" + r.bookId() + "}", Map.of(r.securityId(), json));
+        return new RedisWrite("pos:{" + r.bookId() + "}", Map.of(r.securityId(), json), r.asOfEventMillis());
     }
 
     public static RedisWrite book(Mtm.BookTotals t) {

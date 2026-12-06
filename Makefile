@@ -4,11 +4,12 @@ PROFILES ?= core
 comma := ,
 ALL_PROFILES := --profile core --profile batch --profile stream --profile ai --profile obs --profile edge
 COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
+GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in Redis ibor:meta
 
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden flink-job ticks sod kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -61,7 +62,20 @@ golden: ## golden-day test (P03 §12): runs the engines on tests/golden/2026-03-
 
 flink-job: env-check ## build the positions job jar and submit it to the stream-profile Flink cluster (P04)
 	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
-	$(COMPOSE) exec -T flink-jobmanager flink run -d /opt/flink/usrlib/flink-positions.jar
+	$(COMPOSE) exec -T flink-jobmanager flink run -d /opt/flink/usrlib/flink-positions.jar --job-version $(GIT_SHA)
+
+flink-savepoint: env-check ## stop the running positions job with a savepoint (P04 step 15); prints its path
+	$(COMPOSE) exec -T flink-jobmanager bash -c 'flink stop --savepointPath s3://flink/savepoints $$(flink list -r 2>/dev/null | grep tessera-positions | head -1 | cut -d" " -f4)'
+
+flink-resume: env-check ## rebuild and resume the job from a savepoint: make flink-resume SAVEPOINT=s3://flink/savepoints/savepoint-…
+	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
+	$(COMPOSE) exec -T flink-jobmanager flink run -d -s $(SAVEPOINT) /opt/flink/usrlib/flink-positions.jar --job-version $(GIT_SHA)
+
+flink-drill: env-check ## exactly-once failure drill (P04 step 14): kills the TaskManager twice during a replay
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python tests/acceptance/phase04/failure_drill.py $(if $(DATE),$(DATE),2026-03-16)
+
+ibor-abor-check: env-check ## nightly IBOR-ABOR consistency check (P04 step 16): make ibor-abor-check DATE=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.ibor_abor_check --date $(DATE)
 
 sod: env-check ## start-of-day positions for the IBOR (P04): make sod DATE=2026-03-16 [FROM_SEED=1]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.build_sod_positions --date $(DATE) $(if $(FROM_SEED),--from-seed,)

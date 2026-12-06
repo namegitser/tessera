@@ -108,7 +108,13 @@ def main() -> None:
         if args.speed > 0 and previous is not None and tick["ts"] > previous:
             time.sleep((tick["ts"] - previous).total_seconds() / args.speed)
         previous = tick["ts"]
-        producer.produce(TOPIC, key=tick["security_id"].encode(), value=encode(tick, latest["id"]))
+        value = encode(tick, latest["id"])
+        while True:
+            try:
+                producer.produce(TOPIC, key=tick["security_id"].encode(), value=value)
+                break
+            except BufferError:  # local queue full (flat-out replay): wait for deliveries, retry
+                producer.poll(1)
         producer.poll(0)
     producer.flush()
     closes = sum(1 for t in ticks if t["is_close"])

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 /** A marked position (P04 step 11). Local amounts in the security's currency; base = USD. */
 public record MtmRow(
+        java.time.LocalDate businessDate,
         String bookId,
         String securityId,
         String currency,
@@ -19,4 +20,5 @@ public record MtmRow(
         BigDecimal mvBase,
         BigDecimal unrealisedBase,
         BigDecimal dayPnlBase,
-        long asOfEventMillis) {}
+        long asOfEventMillis,
+        long eventsApplied) {}
