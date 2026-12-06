@@ -18,7 +18,7 @@ from fastapi import APIRouter, Body, HTTPException, Path
 from app import registry, runtime, shadow
 from app.features import enrich, vector
 from app.inference_log import POD
-from app.metrics import LATENCY, REQUESTS
+from app.metrics import LATENCY, REQUESTS, stage
 from app.resilience import CircuitBreaker, LoadShedder
 from app.routing import route
 from app.schemas import (
@@ -34,7 +34,7 @@ from app.schemas import (
     PredictResponse,
     Problem,
 )
-from app.settings import Settings
+from app.settings import settings
 from app.state import STATE
 
 router = APIRouter(prefix="/v1")
@@ -51,7 +51,7 @@ ERRORS: dict[int | str, dict[str, object]] = {
     422: PROBLEM,
     503: PROBLEM,  # shed (Retry-After) or no model left to answer
 }
-SHEDDER = LoadShedder(Settings().max_in_flight)
+SHEDDER = LoadShedder(settings().max_in_flight)
 BREAKER = CircuitBreaker()
 ModelName = Annotated[str, Path(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 
@@ -81,7 +81,7 @@ def _model(name: str, pinned: int | None) -> registry.LoadedModel:
     if key not in STATE.pinned:  # audits and replays: load that exact version once, verified
         try:
             STATE.pinned[key] = registry.load(
-                name, registry.resolve(name, "", pinned), Settings().cache_dir
+                name, registry.resolve(name, "", pinned), settings().cache_dir
             )
         except Exception as exc:  # noqa: BLE001 (unknown or invalid version: a client error)
             raise HTTPException(404, f"{name} version {pinned} cannot be served: {exc}") from exc
@@ -224,7 +224,7 @@ def _choose(
     challenger = STATE.roles.get(name, {}).get("challenger")
     if pinned is not None or challenger is None:
         return champion
-    s = Settings()
+    s = settings()
     return (
         challenger
         if route(_entity_id(entity), s.challenger_salt, s.challenger_pct) == "challenger"
@@ -259,17 +259,21 @@ async def predict(name: ModelName, req: Annotated[PredictRequest, Body()]) -> Pr
     try:
         champion = _model(name, req.model_version)
         _check(champion, req.entity)
-        (entity,), stale = await enrich([req.entity], Settings())
-        x, missing = vector(entity, champion.feature_set_version)
+        with stage(name, "feature_fetch"):
+            (entity,), stale = await enrich([req.entity], settings())
+        with stage(name, "transform"):
+            x, missing = vector(entity, champion.feature_set_version)
         degraded = bool(missing) or bool(stale)
         m = _choose(name, champion, entity, req.model_version)
-        out, served_by = _score(m, champion, x.reshape(1, -1))
+        with stage(name, "inference"):
+            out, served_by = _score(m, champion, x.reshape(1, -1))
         latency = time.perf_counter() - started
         LATENCY.labels(name, "predict").observe(latency)
         role = "FALLBACK" if served_by == "fallback" else served_by.upper()
         _log(m, role, req.request_id, entity, x, missing, out[0], degraded, latency * 1000)
         _after_response(name, m, req.request_id, entity, x, missing, degraded)
-        return _response(m, req.request_id, out[0], degraded, started, served_by)
+        with stage(name, "serialisation"):
+            return _response(m, req.request_id, out[0], degraded, started, served_by)
     finally:
         SHEDDER.leave()
 
@@ -288,7 +292,7 @@ async def predict_batch(name: ModelName, req: Annotated[BatchRequest, Body()]) -
         m = _model(name, req.model_version)
         for e in req.items:
             _check(m, e)
-        items, stale = await enrich(list(req.items), Settings())
+        items, stale = await enrich(list(req.items), settings())
         vectors = [vector(e, m.feature_set_version) for e in items]
         out, served_by = _score(m, m, np.stack([v for v, _ in vectors]))
         latency = time.perf_counter() - started

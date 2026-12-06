@@ -22,13 +22,13 @@ def score_from_path(mean_path: float, n: int) -> float:
     return float(2 ** (-mean_path / avg_path_length(n)))
 
 
-def fit_reference(x: np.ndarray, seed: int, n_trees: int = 200) -> IsolationForest:
+def fit_reference(x: np.ndarray, seed: int, n_trees: int = 100) -> IsolationForest:
     """A forest fit on a history window: the registered `price-anomaly` model, so the reference
     distribution a day is judged against is pinned and auditable."""
     return IsolationForest(n_estimators=n_trees, random_state=seed).fit(np.nan_to_num(x))
 
 
-def fit_score(x: np.ndarray, seed: int, n_trees: int = 200) -> np.ndarray:
+def fit_score(x: np.ndarray, seed: int, n_trees: int = 100) -> np.ndarray:
     """Anomaly score s per row (higher = more anomalous). Unsupervised: fit and score one day's
     universe together; the review queue takes the top 20, so no contamination threshold."""
     x = np.nan_to_num(x)  # a missing feature counts as "no deviation"; IF takes no NaN

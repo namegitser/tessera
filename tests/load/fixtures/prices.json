@@ -1,0 +1,1146 @@
+[
+{
+"kind": "price",
+"security_id": "014e32b1-7b95-5b1d-b2e5-bb1d93ee2a24",
+"ret_1d": 0.012412601146987194,
+"ret_vs_sector": 0.006239037503428226,
+"days_unchanged": 0,
+"pct_outside_52w": 0.012412601146987194
+},
+{
+"kind": "price",
+"security_id": "02b49c65-9922-53ba-86c3-1555a10db143",
+"ret_1d": -0.007634074428241294,
+"ret_vs_sector": -0.014393402933791159,
+"days_unchanged": 0,
+"pct_outside_52w": 0.007634074428241294
+},
+{
+"kind": "price",
+"security_id": "03158b6a-66e8-56a3-a24b-73cc3292a071",
+"ret_1d": -0.025225936649995614,
+"ret_vs_sector": -0.03198526515554548,
+"days_unchanged": 0,
+"pct_outside_52w": 0.025225936649995614
+},
+{
+"kind": "price",
+"security_id": "03b150cc-6a98-55be-99d8-49fdc3f53891",
+"ret_1d": 0.03333333333333333,
+"ret_vs_sector": 0.027159769689774366,
+"days_unchanged": 0,
+"pct_outside_52w": 0.03333333333333333
+},
+{
+"kind": "price",
+"security_id": "05fd8cc5-ebb6-5275-99b2-d0b49485e594",
+"ret_1d": 0.015189203492987562,
+"ret_vs_sector": 0.009015639849428596,
+"days_unchanged": 0,
+"pct_outside_52w": 0.015189203492987562
+},
+{
+"kind": "price",
+"security_id": "074ccb34-9ab6-50dc-9107-c566db33e6f1",
+"ret_1d": -0.01103000811030008,
+"ret_vs_sector": -0.017789336615849947,
+"days_unchanged": 0,
+"pct_outside_52w": 0.01103000811030008
+},
+{
+"kind": "price",
+"security_id": "09b9e578-a664-557e-953e-dc8a83731803",
+"ret_1d": -0.006155767686680346,
+"ret_vs_sector": -0.012915096192230212,
+"days_unchanged": 0,
+"pct_outside_52w": 0.006155767686680346
+},
+{
+"kind": "price",
+"security_id": "0fb91355-dac2-525d-be74-2b6c46ecd1fb",
+"ret_1d": 0.01331615120274914,
+"ret_vs_sector": 0.007142587559190173,
+"days_unchanged": 0,
+"pct_outside_52w": 0.01331615120274914
+},
+{
+"kind": "price",
+"security_id": "1173c5b0-ca4d-56da-a9e5-76a8cf36831b",
+"ret_1d": 0.011994552692227111,
+"ret_vs_sector": 0.005820989048668144,
+"days_unchanged": 0,
+"pct_outside_52w": 0.011994552692227111
+},
+{
+"kind": "price",
+"security_id": "12308a86-c6a7-527e-bb20-4d80a94a26b9",
+"ret_1d": -0.010362878814857021,
+"ret_vs_sector": -0.017122207320406885,
+"days_unchanged": 0,
+"pct_outside_52w": 0.010362878814857021
+},
+{
+"kind": "price",
+"security_id": "12cebc7b-3429-54aa-aea1-1b383cc33344",
+"ret_1d": 0.016622744780052705,
+"ret_vs_sector": 0.010449181136493738,
+"days_unchanged": 0,
+"pct_outside_52w": 0.016622744780052705
+},
+{
+"kind": "price",
+"security_id": "1418ea31-d626-5b60-a0bc-702ccad5fd69",
+"ret_1d": 0.0037297527706734866,
+"ret_vs_sector": -0.0030295757348763786,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0037297527706734866
+},
+{
+"kind": "price",
+"security_id": "165f3b4e-cd5c-55b8-b701-cdef7a5c8513",
+"ret_1d": 0.0013065064018813691,
+"ret_vs_sector": -0.005452822103668496,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0013065064018813691
+},
+{
+"kind": "price",
+"security_id": "19bc8b48-f942-5662-ac02-4026658cacac",
+"ret_1d": 0.016340795315008972,
+"ret_vs_sector": 0.010167231671450006,
+"days_unchanged": 0,
+"pct_outside_52w": 0.016340795315008972
+},
+{
+"kind": "price",
+"security_id": "1da4718d-64c9-58d8-9e23-2df028e7fe35",
+"ret_1d": 0.021372328458942633,
+"ret_vs_sector": 0.015198764815383667,
+"days_unchanged": 0,
+"pct_outside_52w": 0.021372328458942633
+},
+{
+"kind": "price",
+"security_id": "1e49e05c-f5d2-51ed-9877-2c988b4ffbc9",
+"ret_1d": 0.005740703109124162,
+"ret_vs_sector": -0.0010186253964257035,
+"days_unchanged": 0,
+"pct_outside_52w": 0.005740703109124162
+},
+{
+"kind": "price",
+"security_id": "2165a442-e562-57e1-bc31-05094a6b25f5",
+"ret_1d": 0.009387430389817025,
+"ret_vs_sector": 0.003213866746258057,
+"days_unchanged": 0,
+"pct_outside_52w": 0.009387430389817025
+},
+{
+"kind": "price",
+"security_id": "21ea3711-dcb6-5749-ac12-4923c107a634",
+"ret_1d": 0.010678234754317176,
+"ret_vs_sector": 0.004504671110758209,
+"days_unchanged": 0,
+"pct_outside_52w": 0.010678234754317176
+},
+{
+"kind": "price",
+"security_id": "22ce497a-6eb7-537d-8e90-151c96bb1fd1",
+"ret_1d": -0.005320692657444133,
+"ret_vs_sector": -0.012080021162993998,
+"days_unchanged": 0,
+"pct_outside_52w": 0.005320692657444133
+},
+{
+"kind": "price",
+"security_id": "24d45f6a-95d4-5aa2-ac17-bfbaf467bb0e",
+"ret_1d": 0.013995801259622114,
+"ret_vs_sector": 0.007822237616063148,
+"days_unchanged": 0,
+"pct_outside_52w": 0.013995801259622114
+},
+{
+"kind": "price",
+"security_id": "27091a84-e3fb-5147-9b84-27abfaf4759d",
+"ret_1d": 0.025308927509416507,
+"ret_vs_sector": 0.01913536386585754,
+"days_unchanged": 0,
+"pct_outside_52w": 0.025308927509416507
+},
+{
+"kind": "price",
+"security_id": "27a94050-589f-54f6-9f1a-3a94ef61bd2b",
+"ret_1d": 0.011761524942544274,
+"ret_vs_sector": 0.005587961298985307,
+"days_unchanged": 0,
+"pct_outside_52w": 0.011761524942544274
+},
+{
+"kind": "price",
+"security_id": "280f1dc9-47d0-587f-a5de-60886ff39098",
+"ret_1d": 0.02607184241019699,
+"ret_vs_sector": 0.019898278766638022,
+"days_unchanged": 0,
+"pct_outside_52w": 0.02607184241019699
+},
+{
+"kind": "price",
+"security_id": "2b9e6185-928c-513b-9d5e-c0ee9d0a8b39",
+"ret_1d": 0.04038186644884623,
+"ret_vs_sector": 0.03420830280528726,
+"days_unchanged": 0,
+"pct_outside_52w": 0.04038186644884623
+},
+{
+"kind": "price",
+"security_id": "2cdcb6ec-ba4e-568e-b027-eae721c626e1",
+"ret_1d": -0.010875135227466833,
+"ret_vs_sector": -0.0176344637330167,
+"days_unchanged": 0,
+"pct_outside_52w": 0.010875135227466833
+},
+{
+"kind": "price",
+"security_id": "2e2a02f9-026c-518a-961b-69c358a73329",
+"ret_1d": -0.015276797418574165,
+"ret_vs_sector": -0.02203612592412403,
+"days_unchanged": 0,
+"pct_outside_52w": 0.015276797418574165
+},
+{
+"kind": "price",
+"security_id": "2e952c04-51af-54c6-8ae9-debe76bcb736",
+"ret_1d": -0.001350168771096387,
+"ret_vs_sector": -0.008109497276646251,
+"days_unchanged": 0,
+"pct_outside_52w": 0.001350168771096387
+},
+{
+"kind": "price",
+"security_id": "2ee7bbef-e424-5767-9e8b-5c09ae1a555c",
+"ret_1d": 0.001648379951578839,
+"ret_vs_sector": -0.005110948553971026,
+"days_unchanged": 0,
+"pct_outside_52w": 0.001648379951578839
+},
+{
+"kind": "price",
+"security_id": "2fc0fcef-9dd0-5d34-9ac7-4a9800b41ade",
+"ret_1d": 0.025196850393700787,
+"ret_vs_sector": 0.01902328675014182,
+"days_unchanged": 0,
+"pct_outside_52w": 0.025196850393700787
+},
+{
+"kind": "price",
+"security_id": "325bd58f-2a8e-5811-81e7-40e1f3d48368",
+"ret_1d": 0.004237849291484572,
+"ret_vs_sector": -0.0025214792140652934,
+"days_unchanged": 0,
+"pct_outside_52w": 0.004237849291484572
+},
+{
+"kind": "price",
+"security_id": "326497ed-0ad6-551a-831b-8d19e5d89a9f",
+"ret_1d": 0.016826792596211258,
+"ret_vs_sector": 0.010653228952652291,
+"days_unchanged": 0,
+"pct_outside_52w": 0.016826792596211258
+},
+{
+"kind": "price",
+"security_id": "343b9e90-6b8d-5ea0-92e9-8bb3a5ec70ef",
+"ret_1d": 0.003328630632219381,
+"ret_vs_sector": -0.0034306978733304842,
+"days_unchanged": 0,
+"pct_outside_52w": 0.003328630632219381
+},
+{
+"kind": "price",
+"security_id": "35868726-57dc-5f62-9083-528adfb5db5d",
+"ret_1d": 0.021355098389982112,
+"ret_vs_sector": 0.015181534746423146,
+"days_unchanged": 0,
+"pct_outside_52w": 0.021355098389982112
+},
+{
+"kind": "price",
+"security_id": "36f7c4a7-6b86-5cb4-ab9c-4ea638f5b68d",
+"ret_1d": 0.017541563031810446,
+"ret_vs_sector": 0.01136799938825148,
+"days_unchanged": 0,
+"pct_outside_52w": 0.017541563031810446
+},
+{
+"kind": "price",
+"security_id": "3b7ed661-c958-51a4-9c9e-4b5e6f227669",
+"ret_1d": -0.008172043010752689,
+"ret_vs_sector": -0.014931371516302555,
+"days_unchanged": 0,
+"pct_outside_52w": 0.008172043010752689
+},
+{
+"kind": "price",
+"security_id": "3d5333ac-d44f-5dda-9a31-68a034ad733b",
+"ret_1d": -0.001486631494232317,
+"ret_vs_sector": -0.008245959999782181,
+"days_unchanged": 0,
+"pct_outside_52w": 0.001486631494232317
+},
+{
+"kind": "price",
+"security_id": "3e375e57-7ba8-5d21-ba69-661779c546b6",
+"ret_1d": 0.012531980399809201,
+"ret_vs_sector": 0.006358416756250234,
+"days_unchanged": 0,
+"pct_outside_52w": 0.012531980399809201
+},
+{
+"kind": "price",
+"security_id": "3edd8350-efa6-5bf7-b82b-0d5f49449467",
+"ret_1d": 0.0008254230293025176,
+"ret_vs_sector": -0.005933905476247348,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0008254230293025176
+},
+{
+"kind": "price",
+"security_id": "3f5176ef-5df5-5832-a3a2-d9e1f300f8e4",
+"ret_1d": 0.008836524300441826,
+"ret_vs_sector": 0.0026629606568828587,
+"days_unchanged": 0,
+"pct_outside_52w": 0.008836524300441826
+},
+{
+"kind": "price",
+"security_id": "4057ca31-59d3-59b1-ae8f-8e4c8e0bf6f2",
+"ret_1d": 0.014387484285514736,
+"ret_vs_sector": 0.00821392064195577,
+"days_unchanged": 0,
+"pct_outside_52w": 0.014387484285514736
+},
+{
+"kind": "price",
+"security_id": "41ea862b-887b-5e99-9ebe-43137430c081",
+"ret_1d": 0.011884865366759517,
+"ret_vs_sector": 0.005711301723200549,
+"days_unchanged": 0,
+"pct_outside_52w": 0.011884865366759517
+},
+{
+"kind": "price",
+"security_id": "42f9844a-238f-54aa-a357-a96f321e95c2",
+"ret_1d": -0.012248123271434215,
+"ret_vs_sector": -0.01900745177698408,
+"days_unchanged": 0,
+"pct_outside_52w": 0.012248123271434215
+},
+{
+"kind": "price",
+"security_id": "43b36666-4ae0-5148-89d3-7f7aae5c9afc",
+"ret_1d": 0.014216512215669755,
+"ret_vs_sector": 0.008042948572110787,
+"days_unchanged": 0,
+"pct_outside_52w": 0.014216512215669755
+},
+{
+"kind": "price",
+"security_id": "449a8fa5-4c0e-596e-afbd-9c76d5a14f7d",
+"ret_1d": -0.008043388334788803,
+"ret_vs_sector": -0.014802716840338667,
+"days_unchanged": 0,
+"pct_outside_52w": 0.008043388334788803
+},
+{
+"kind": "price",
+"security_id": "451c0d41-d55e-539c-80f2-5a20efd60def",
+"ret_1d": 0.0007517116677840759,
+"ret_vs_sector": -0.006007616837765789,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0007517116677840759
+},
+{
+"kind": "price",
+"security_id": "46458092-1cdc-5c87-a782-dc5dd2771a6a",
+"ret_1d": -0.00410203820023074,
+"ret_vs_sector": -0.010861366705780605,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00410203820023074
+},
+{
+"kind": "price",
+"security_id": "4b2fcfab-a391-547f-8534-7eabf8ebe902",
+"ret_1d": 0.002532561505065123,
+"ret_vs_sector": -0.004226767000484742,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002532561505065123
+},
+{
+"kind": "price",
+"security_id": "4c6d7ceb-d934-5246-9087-c1adbc16ff10",
+"ret_1d": 0.030855269501494552,
+"ret_vs_sector": 0.024681705857935585,
+"days_unchanged": 0,
+"pct_outside_52w": 0.030855269501494552
+},
+{
+"kind": "price",
+"security_id": "4d91a5db-9a50-5fd1-afb9-a52b36214f8f",
+"ret_1d": 0.015522266657628956,
+"ret_vs_sector": 0.009348703014069988,
+"days_unchanged": 0,
+"pct_outside_52w": 0.015522266657628956
+},
+{
+"kind": "price",
+"security_id": "4fba2423-4dfa-5e2c-a2d9-8ba5fd5157e6",
+"ret_1d": 0.01749821114941781,
+"ret_vs_sector": 0.011324647505858845,
+"days_unchanged": 0,
+"pct_outside_52w": 0.01749821114941781
+},
+{
+"kind": "price",
+"security_id": "52c8249c-3ad1-5b32-a802-fe4648436057",
+"ret_1d": 0.001244188330823129,
+"ret_vs_sector": -0.0055151401747267365,
+"days_unchanged": 0,
+"pct_outside_52w": 0.001244188330823129
+},
+{
+"kind": "price",
+"security_id": "593d6461-9884-595e-9902-46677087e3d1",
+"ret_1d": -0.013522163546167388,
+"ret_vs_sector": -0.020281492051717254,
+"days_unchanged": 0,
+"pct_outside_52w": 0.013522163546167388
+},
+{
+"kind": "price",
+"security_id": "5c1dca9d-37e5-598c-a665-45bf92330552",
+"ret_1d": 0.012104567185433832,
+"ret_vs_sector": 0.005931003541874864,
+"days_unchanged": 0,
+"pct_outside_52w": 0.012104567185433832
+},
+{
+"kind": "price",
+"security_id": "5c407533-2a6f-5f56-b8b9-e74e5219baac",
+"ret_1d": -0.011309334182860785,
+"ret_vs_sector": -0.01806866268841065,
+"days_unchanged": 0,
+"pct_outside_52w": 0.011309334182860785
+},
+{
+"kind": "price",
+"security_id": "5e119ba7-5fe1-5ac6-9ad9-717bf0849c75",
+"ret_1d": -0.0005521811154058532,
+"ret_vs_sector": -0.007311509620955718,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0005521811154058532
+},
+{
+"kind": "price",
+"security_id": "5f6f4efd-b2ad-5bf9-94b8-a5f5b831933e",
+"ret_1d": 0.04205929671339922,
+"ret_vs_sector": 0.03588573306984025,
+"days_unchanged": 0,
+"pct_outside_52w": 0.04205929671339922
+},
+{
+"kind": "price",
+"security_id": "604b0e68-3de2-5045-b0a7-f4446e6d755a",
+"ret_1d": 0.0036889662604658873,
+"ret_vs_sector": -0.003070362245083978,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0036889662604658873
+},
+{
+"kind": "price",
+"security_id": "606a78a0-6277-5ad6-98b7-4d3092df8c35",
+"ret_1d": 0.007236285191556757,
+"ret_vs_sector": 0.0010627215479977895,
+"days_unchanged": 0,
+"pct_outside_52w": 0.007236285191556757
+},
+{
+"kind": "price",
+"security_id": "61070ee1-b595-546f-b2c3-3f19fad132ea",
+"ret_1d": -7.333528894103843e-05,
+"ret_vs_sector": -0.006832663794490904,
+"days_unchanged": 0,
+"pct_outside_52w": 7.333528894103843e-05
+},
+{
+"kind": "price",
+"security_id": "6491653b-93d9-5449-87fc-0f7c1d88cc40",
+"ret_1d": 0.013013420089467263,
+"ret_vs_sector": 0.006839856445908296,
+"days_unchanged": 0,
+"pct_outside_52w": 0.013013420089467263
+},
+{
+"kind": "price",
+"security_id": "64d5fbb3-b62f-5e44-893d-6a324f1bad53",
+"ret_1d": 0.00043355733795794494,
+"ret_vs_sector": -0.00632577116759192,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00043355733795794494
+},
+{
+"kind": "price",
+"security_id": "6ab7514e-82a6-5748-bbfe-100901b9a775",
+"ret_1d": 0.004810261892036344,
+"ret_vs_sector": -0.0019490666135135214,
+"days_unchanged": 0,
+"pct_outside_52w": 0.004810261892036344
+},
+{
+"kind": "price",
+"security_id": "6ae0ca7c-6d09-5cab-b8a2-46135993378f",
+"ret_1d": -0.002305032654629274,
+"ret_vs_sector": -0.009064361160179139,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002305032654629274
+},
+{
+"kind": "price",
+"security_id": "6ccf06ad-c0ea-520f-ac89-4ee0acfa9dcd",
+"ret_1d": 0.0092908758834273,
+"ret_vs_sector": 0.003117312239868333,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0092908758834273
+},
+{
+"kind": "price",
+"security_id": "6edb300b-cbe6-5ad6-a165-5f2d88ba766e",
+"ret_1d": 0.03156708004509583,
+"ret_vs_sector": 0.02539351640153686,
+"days_unchanged": 0,
+"pct_outside_52w": 0.03156708004509583
+},
+{
+"kind": "price",
+"security_id": "6fe943a8-3e73-5701-8c73-8e5f35c86031",
+"ret_1d": -0.002725938351855735,
+"ret_vs_sector": -0.0094852668574056,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002725938351855735
+},
+{
+"kind": "price",
+"security_id": "71bb7dd1-bdf3-5366-b443-19379f2e585f",
+"ret_1d": -0.017046671767406273,
+"ret_vs_sector": -0.023806000272956138,
+"days_unchanged": 0,
+"pct_outside_52w": 0.017046671767406273
+},
+{
+"kind": "price",
+"security_id": "771c14f5-706c-525e-a2d1-c70529616289",
+"ret_1d": 0.003353516534699581,
+"ret_vs_sector": -0.003405811970850284,
+"days_unchanged": 0,
+"pct_outside_52w": 0.003353516534699581
+},
+{
+"kind": "price",
+"security_id": "77a746b7-6e70-5064-8e17-1193462d3a0c",
+"ret_1d": 0.059670781893004114,
+"ret_vs_sector": 0.053497218249445144,
+"days_unchanged": 0,
+"pct_outside_52w": 0.059670781893004114
+},
+{
+"kind": "price",
+"security_id": "783a1afd-32c4-523d-a37c-8bdcd4649ce0",
+"ret_1d": 0.016383734701934466,
+"ret_vs_sector": 0.0102101710583755,
+"days_unchanged": 0,
+"pct_outside_52w": 0.016383734701934466
+},
+{
+"kind": "price",
+"security_id": "785556c6-c155-55e2-ae04-c0eae3cadff6",
+"ret_1d": -0.00726382201560684,
+"ret_vs_sector": -0.014023150521156706,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00726382201560684
+},
+{
+"kind": "price",
+"security_id": "78c893fb-8da7-528f-8aa7-bd56542a5957",
+"ret_1d": -0.0004437787762800244,
+"ret_vs_sector": -0.0072031072818298895,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0004437787762800244
+},
+{
+"kind": "price",
+"security_id": "7a8cad58-69f4-5431-b0ab-da73005107db",
+"ret_1d": -0.0021082220660576245,
+"ret_vs_sector": -0.008867550571607489,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0021082220660576245
+},
+{
+"kind": "price",
+"security_id": "7f97dcb5-99b4-5ec0-b365-404b927ab27f",
+"ret_1d": 0.028022933711267153,
+"ret_vs_sector": 0.021849370067708186,
+"days_unchanged": 0,
+"pct_outside_52w": 0.028022933711267153
+},
+{
+"kind": "price",
+"security_id": "7fb0c588-0279-5f43-93cc-747ea7fc042e",
+"ret_1d": 0.013680154142581889,
+"ret_vs_sector": 0.0075065904990229216,
+"days_unchanged": 0,
+"pct_outside_52w": 0.013680154142581889
+},
+{
+"kind": "price",
+"security_id": "823a9aef-6941-57e0-95c5-ed5e7123d70a",
+"ret_1d": 0.029877274650867543,
+"ret_vs_sector": 0.023703711007308576,
+"days_unchanged": 0,
+"pct_outside_52w": 0.029877274650867543
+},
+{
+"kind": "price",
+"security_id": "82f51b63-0ff6-59d1-950e-03c9db11760d",
+"ret_1d": -0.024954667127191087,
+"ret_vs_sector": -0.03171399563274095,
+"days_unchanged": 0,
+"pct_outside_52w": 0.024954667127191087
+},
+{
+"kind": "price",
+"security_id": "834436c7-edd4-5ba2-88e6-da6b311f1078",
+"ret_1d": 0.0015316695197765565,
+"ret_vs_sector": -0.005227658985773309,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0015316695197765565
+},
+{
+"kind": "price",
+"security_id": "83b9195c-e5b1-5b99-bba0-d5569e6ac094",
+"ret_1d": 0.030005382131324004,
+"ret_vs_sector": 0.023831818487765038,
+"days_unchanged": 0,
+"pct_outside_52w": 0.030005382131324004
+},
+{
+"kind": "price",
+"security_id": "8491207f-1aab-5e5d-a19a-6b23c275c66c",
+"ret_1d": -0.002711157455683003,
+"ret_vs_sector": -0.009470485961232868,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002711157455683003
+},
+{
+"kind": "price",
+"security_id": "86231168-f67a-594c-90ba-65ebb1834282",
+"ret_1d": -0.027685218682762427,
+"ret_vs_sector": -0.034444547188312295,
+"days_unchanged": 0,
+"pct_outside_52w": 0.029170395475923
+},
+{
+"kind": "price",
+"security_id": "882b2392-88bd-5f8b-acc9-1672d4ec638e",
+"ret_1d": 0.007588265176530353,
+"ret_vs_sector": 0.0014147015329713858,
+"days_unchanged": 0,
+"pct_outside_52w": 0.007588265176530353
+},
+{
+"kind": "price",
+"security_id": "8881cc08-0ea9-5dbc-b6eb-457cfa47577b",
+"ret_1d": 0.01795142555438226,
+"ret_vs_sector": 0.011777861910823292,
+"days_unchanged": 0,
+"pct_outside_52w": 0.01795142555438226
+},
+{
+"kind": "price",
+"security_id": "88a3658b-09f1-545c-ba5f-f8381d47b06c",
+"ret_1d": 0.0025118203309692673,
+"ret_vs_sector": -0.004247508174580598,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0025118203309692673
+},
+{
+"kind": "price",
+"security_id": "88d1c191-9889-581a-aee7-5df3bddd8519",
+"ret_1d": 0.014659512087182608,
+"ret_vs_sector": 0.008485948443623641,
+"days_unchanged": 0,
+"pct_outside_52w": 0.014659512087182608
+},
+{
+"kind": "price",
+"security_id": "8b1c52db-75c2-5464-9a9e-82ed26eb63d3",
+"ret_1d": 0.02010433151632378,
+"ret_vs_sector": 0.013930767872764812,
+"days_unchanged": 0,
+"pct_outside_52w": 0.02010433151632378
+},
+{
+"kind": "price",
+"security_id": "92058554-3d21-5686-9159-3ced92a54e57",
+"ret_1d": 0.020214521452145213,
+"ret_vs_sector": 0.014040957808586246,
+"days_unchanged": 0,
+"pct_outside_52w": 0.020214521452145213
+},
+{
+"kind": "price",
+"security_id": "940c2685-3082-53b8-a73c-29ad544a8cd8",
+"ret_1d": 0.02752256770310933,
+"ret_vs_sector": 0.021349004059550362,
+"days_unchanged": 0,
+"pct_outside_52w": 0.02752256770310933
+},
+{
+"kind": "price",
+"security_id": "9a148d5f-0fae-5e8f-b316-e1270ee6ba4f",
+"ret_1d": 0.03398583513673028,
+"ret_vs_sector": 0.027812271493171312,
+"days_unchanged": 0,
+"pct_outside_52w": 0.03398583513673028
+},
+{
+"kind": "price",
+"security_id": "9b9aa73d-1a62-5d72-a88f-12c0673c9a0b",
+"ret_1d": 0.03500153515505066,
+"ret_vs_sector": 0.028827971511491694,
+"days_unchanged": 0,
+"pct_outside_52w": 0.03500153515505066
+},
+{
+"kind": "price",
+"security_id": "9ce0a451-883f-5e74-aca9-7ce43dd9fcdc",
+"ret_1d": 0.02115639591860264,
+"ret_vs_sector": 0.014982832275043673,
+"days_unchanged": 0,
+"pct_outside_52w": 0.02115639591860264
+},
+{
+"kind": "price",
+"security_id": "9eb4f87c-b5c1-587c-9954-1ae70e2c9fe8",
+"ret_1d": 0.033873343151693665,
+"ret_vs_sector": 0.0276997795081347,
+"days_unchanged": 0,
+"pct_outside_52w": 0.033873343151693665
+},
+{
+"kind": "price",
+"security_id": "a0fc622f-c248-58d5-a402-99c8ea0d0d49",
+"ret_1d": 0.007933194154488519,
+"ret_vs_sector": 0.0017596305109295511,
+"days_unchanged": 0,
+"pct_outside_52w": 0.007933194154488519
+},
+{
+"kind": "price",
+"security_id": "a220a432-0ccf-5dd2-ab15-8fc3cbe6f6eb",
+"ret_1d": 0.008106298241285729,
+"ret_vs_sector": 0.0019327345977267615,
+"days_unchanged": 0,
+"pct_outside_52w": 0.008106298241285729
+},
+{
+"kind": "price",
+"security_id": "a26c4938-d905-59c3-91f5-2f2fd8304b27",
+"ret_1d": -0.00441044104410441,
+"ret_vs_sector": -0.011169769549654276,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00441044104410441
+},
+{
+"kind": "price",
+"security_id": "a2afdaba-ec9e-5f40-99cd-a8171f597be7",
+"ret_1d": -0.002721249408424042,
+"ret_vs_sector": -0.009480577913973907,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002721249408424042
+},
+{
+"kind": "price",
+"security_id": "a320879e-a540-571f-aa0e-e9f33085d1de",
+"ret_1d": 0.014217342342342343,
+"ret_vs_sector": 0.008043778698783376,
+"days_unchanged": 0,
+"pct_outside_52w": 0.014217342342342343
+},
+{
+"kind": "price",
+"security_id": "a5a34b66-c6c1-553c-827e-17f1d38baffa",
+"ret_1d": 0.0006923289947382996,
+"ret_vs_sector": -0.006066999510811566,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0006923289947382996
+},
+{
+"kind": "price",
+"security_id": "a727fe3f-9ce0-5395-b10b-8885da0997ce",
+"ret_1d": 0.01695613938661097,
+"ret_vs_sector": 0.010782575743052004,
+"days_unchanged": 0,
+"pct_outside_52w": 0.01695613938661097
+},
+{
+"kind": "price",
+"security_id": "a983a229-448b-5074-a475-34b596377b3c",
+"ret_1d": -0.004163362410785091,
+"ret_vs_sector": -0.010922690916334956,
+"days_unchanged": 0,
+"pct_outside_52w": 0.004163362410785091
+},
+{
+"kind": "price",
+"security_id": "aa18f0d0-4242-5941-b1c4-cfe02bf3cd12",
+"ret_1d": 0.014127787146336893,
+"ret_vs_sector": 0.007954223502777927,
+"days_unchanged": 0,
+"pct_outside_52w": 0.014127787146336893
+},
+{
+"kind": "price",
+"security_id": "ad0d0a4e-ff32-5202-8b3f-33308a87da55",
+"ret_1d": -0.019084614085458536,
+"ret_vs_sector": -0.0258439425910084,
+"days_unchanged": 0,
+"pct_outside_52w": 0.019084614085458536
+},
+{
+"kind": "price",
+"security_id": "aeab26e5-58c8-567e-b743-cffd7e4f1d0b",
+"ret_1d": 0.006606424177993773,
+"ret_vs_sector": 0.0002799562068787134,
+"days_unchanged": 0,
+"pct_outside_52w": 0.006606424177993773
+},
+{
+"kind": "price",
+"security_id": "b2ea257e-fed2-556f-80f0-acfe5eccddb3",
+"ret_1d": 0.027392510402219142,
+"ret_vs_sector": 0.021218946758660175,
+"days_unchanged": 0,
+"pct_outside_52w": 0.027392510402219142
+},
+{
+"kind": "price",
+"security_id": "b4499024-d9b7-5c3c-ae8e-2f3f90d73dad",
+"ret_1d": 0.017905588714053174,
+"ret_vs_sector": 0.011732025070494208,
+"days_unchanged": 0,
+"pct_outside_52w": 0.017905588714053174
+},
+{
+"kind": "price",
+"security_id": "b58286ef-d2c2-5884-9ac0-dd4a98e3cabc",
+"ret_1d": -0.015407056249430213,
+"ret_vs_sector": -0.02216638475498008,
+"days_unchanged": 0,
+"pct_outside_52w": 0.015407056249430213
+},
+{
+"kind": "price",
+"security_id": "b92ce883-d9a0-58c7-b446-c952ee111b11",
+"ret_1d": -0.0054255679891488644,
+"ret_vs_sector": -0.01218489649469873,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0054255679891488644
+},
+{
+"kind": "price",
+"security_id": "b9e33d3c-c7f5-51a4-b570-8603951ad024",
+"ret_1d": -0.0010418951524457118,
+"ret_vs_sector": -0.007801223657995577,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0010418951524457118
+},
+{
+"kind": "price",
+"security_id": "bb3818f6-ef8b-500e-9072-1acaac4c2cbc",
+"ret_1d": -0.009092171016102166,
+"ret_vs_sector": -0.015851499521652032,
+"days_unchanged": 0,
+"pct_outside_52w": 0.009092171016102166
+},
+{
+"kind": "price",
+"security_id": "bf8ed775-3a4b-5c55-a5f8-93fabde40e8d",
+"ret_1d": 0.00854807512322955,
+"ret_vs_sector": 0.002374511479670583,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00854807512322955
+},
+{
+"kind": "price",
+"security_id": "c2c78d97-4bd5-58d7-9b3e-1d90a30f1639",
+"ret_1d": -0.0010107816711590297,
+"ret_vs_sector": -0.007770110176708895,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0010107816711590297
+},
+{
+"kind": "price",
+"security_id": "c31941ab-968a-5866-8d0e-d4dab1969145",
+"ret_1d": 0.006912232833105957,
+"ret_vs_sector": 0.00073866918954699,
+"days_unchanged": 0,
+"pct_outside_52w": 0.006912232833105957
+},
+{
+"kind": "price",
+"security_id": "c3fce0f2-de67-5956-bed6-831e288e95a9",
+"ret_1d": 0.004304267161410019,
+"ret_vs_sector": -0.0024550613441398465,
+"days_unchanged": 0,
+"pct_outside_52w": 0.004304267161410019
+},
+{
+"kind": "price",
+"security_id": "cc053a78-8ba7-59db-a532-a4869d51b449",
+"ret_1d": -0.003747117601844735,
+"ret_vs_sector": -0.0105064461073946,
+"days_unchanged": 0,
+"pct_outside_52w": 0.003747117601844735
+},
+{
+"kind": "price",
+"security_id": "cc36176d-1fdc-5e3d-bc15-5ef3bcdd8295",
+"ret_1d": -0.013452914798206279,
+"ret_vs_sector": -0.020212243303756143,
+"days_unchanged": 0,
+"pct_outside_52w": 0.013452914798206279
+},
+{
+"kind": "price",
+"security_id": "cd07c8b9-55eb-5b34-822d-d6f2f595eed1",
+"ret_1d": 0.030565528144659265,
+"ret_vs_sector": 0.0243919645011003,
+"days_unchanged": 0,
+"pct_outside_52w": 0.030565528144659265
+},
+{
+"kind": "price",
+"security_id": "ced83ee8-2dcc-524b-8dbc-736639326fab",
+"ret_1d": 0.019710196043852688,
+"ret_vs_sector": 0.013536632400293722,
+"days_unchanged": 0,
+"pct_outside_52w": 0.016900332128266173
+},
+{
+"kind": "price",
+"security_id": "cf94d532-f46a-5f8d-b699-25ab3169532b",
+"ret_1d": -0.00997920997920998,
+"ret_vs_sector": -0.016738538484759844,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00997920997920998
+},
+{
+"kind": "price",
+"security_id": "d01a7c98-b2d2-5238-b771-279a5c96e4ba",
+"ret_1d": 0.022788203753351208,
+"ret_vs_sector": 0.01661464010979224,
+"days_unchanged": 0,
+"pct_outside_52w": 0.022788203753351208
+},
+{
+"kind": "price",
+"security_id": "d16c00ae-5c95-5db4-8c16-42954b35b62f",
+"ret_1d": 0.0022665457842248413,
+"ret_vs_sector": -0.004492782721325024,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0022665457842248413
+},
+{
+"kind": "price",
+"security_id": "d436f3a1-e29a-56d8-a5ec-92334616e4ce",
+"ret_1d": 0.0212656048213517,
+"ret_vs_sector": 0.015092041177792732,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0212656048213517
+},
+{
+"kind": "price",
+"security_id": "d61072a2-b886-590c-8612-ccf6b6310b1e",
+"ret_1d": 0.002761954082513378,
+"ret_vs_sector": -0.0039973744230364875,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002761954082513378
+},
+{
+"kind": "price",
+"security_id": "d71ce2bc-f840-59d1-a8b7-c968a87d0a8d",
+"ret_1d": 0.04560810810810811,
+"ret_vs_sector": 0.03943454446454914,
+"days_unchanged": 0,
+"pct_outside_52w": 0.04560810810810811
+},
+{
+"kind": "price",
+"security_id": "da261bae-2be5-5581-9f07-ee7777412875",
+"ret_1d": -0.008075370121130552,
+"ret_vs_sector": -0.014834698626680416,
+"days_unchanged": 0,
+"pct_outside_52w": 0.008075370121130552
+},
+{
+"kind": "price",
+"security_id": "db1b0c63-0107-5a73-8daf-4aa049036d90",
+"ret_1d": 0.0015723270440251573,
+"ret_vs_sector": -0.0051870014615247075,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0015723270440251573
+},
+{
+"kind": "price",
+"security_id": "dbefd8af-69fc-5886-b5fb-6ddbcf486b8c",
+"ret_1d": 0.010182079540009582,
+"ret_vs_sector": 0.004008515896450615,
+"days_unchanged": 0,
+"pct_outside_52w": 0.010182079540009582
+},
+{
+"kind": "price",
+"security_id": "dd16aa97-163b-5d8f-83e1-ae009ebc424d",
+"ret_1d": 0.014184397163120567,
+"ret_vs_sector": 0.0080108335195616,
+"days_unchanged": 0,
+"pct_outside_52w": 0.014184397163120567
+},
+{
+"kind": "price",
+"security_id": "de42ee3e-99c1-5edd-ac0c-abdd0ff1eb6c",
+"ret_1d": 0.00849731663685152,
+"ret_vs_sector": 0.0023237529932925534,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00849731663685152
+},
+{
+"kind": "price",
+"security_id": "de8eba1e-cc9b-5778-86bf-6050a9c5dd6d",
+"ret_1d": 0.002618535490507809,
+"ret_vs_sector": -0.004140793015042056,
+"days_unchanged": 0,
+"pct_outside_52w": 0.002618535490507809
+},
+{
+"kind": "price",
+"security_id": "e9272aee-4818-56df-a8e4-945bfcf62e57",
+"ret_1d": 0.027439975054568133,
+"ret_vs_sector": 0.021266411411009167,
+"days_unchanged": 0,
+"pct_outside_52w": 0.027439975054568133
+},
+{
+"kind": "price",
+"security_id": "ea99fcd2-ab17-5ddc-8f00-56b0a08b1d6c",
+"ret_1d": 0.005324053418994081,
+"ret_vs_sector": -0.001435275086555784,
+"days_unchanged": 0,
+"pct_outside_52w": 0.005324053418994081
+},
+{
+"kind": "price",
+"security_id": "eb9935c5-dc63-5c02-b669-e7efb0d69081",
+"ret_1d": 0.005650725672138948,
+"ret_vs_sector": -0.0011086028334109169,
+"days_unchanged": 0,
+"pct_outside_52w": 0.005650725672138948
+},
+{
+"kind": "price",
+"security_id": "ec47b640-eaf5-5d1e-8e22-e80ba1ba1c6b",
+"ret_1d": 0.00114976791721671,
+"ret_vs_sector": -0.005609560588333155,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00114976791721671
+},
+{
+"kind": "price",
+"security_id": "f1220f7b-3f01-534e-8433-2c5882a57649",
+"ret_1d": 0.012249874211402252,
+"ret_vs_sector": 0.006076310567843285,
+"days_unchanged": 0,
+"pct_outside_52w": 0.012249874211402252
+},
+{
+"kind": "price",
+"security_id": "f2789c97-f341-557b-893a-9a7392b790f3",
+"ret_1d": -0.006743910750798149,
+"ret_vs_sector": -0.013503239256348014,
+"days_unchanged": 0,
+"pct_outside_52w": 0.006743910750798149
+},
+{
+"kind": "price",
+"security_id": "f4fb796c-1f59-5f90-80c8-1ac26e469b5c",
+"ret_1d": 0.024067388688327317,
+"ret_vs_sector": 0.01789382504476835,
+"days_unchanged": 0,
+"pct_outside_52w": 0.024067388688327317
+},
+{
+"kind": "price",
+"security_id": "f53c5dd1-3f1d-5010-9833-8954df5052d0",
+"ret_1d": 0.026819503098776943,
+"ret_vs_sector": 0.020645939455217976,
+"days_unchanged": 0,
+"pct_outside_52w": 0.026819503098776943
+},
+{
+"kind": "price",
+"security_id": "fc046b04-1f38-5c59-8612-2208e81c3803",
+"ret_1d": -0.006149479659413435,
+"ret_vs_sector": -0.0129088081649633,
+"days_unchanged": 0,
+"pct_outside_52w": 0.006149479659413435
+},
+{
+"kind": "price",
+"security_id": "fd43c64d-0fa1-5806-ba23-d5ef41591a1d",
+"ret_1d": 0.004674883127921802,
+"ret_vs_sector": -0.0020844453776280632,
+"days_unchanged": 0,
+"pct_outside_52w": 0.004674883127921802
+},
+{
+"kind": "price",
+"security_id": "fdb62748-4e5c-5c1b-98f8-0515b1b69d1f",
+"ret_1d": 0.020218408736349454,
+"ret_vs_sector": 0.014044845092790487,
+"days_unchanged": 0,
+"pct_outside_52w": 0.020218408736349454
+},
+{
+"kind": "price",
+"security_id": "febd35d1-3a9b-5721-bf04-cb7de016b6d9",
+"ret_1d": 0.00010588733587462939,
+"ret_vs_sector": -0.006653441169675236,
+"days_unchanged": 0,
+"pct_outside_52w": 0.00010588733587462939
+},
+{
+"kind": "price",
+"security_id": "fec92e06-70a5-5d3c-a341-10ef246f30e3",
+"ret_1d": -0.006200259115306311,
+"ret_vs_sector": -0.012959587620856177,
+"days_unchanged": 0,
+"pct_outside_52w": 0.006200259115306311
+},
+{
+"kind": "price",
+"security_id": "ff5f07e0-e044-59bb-9106-4a16f50f84c1",
+"ret_1d": 0.0024843096234309623,
+"ret_vs_sector": -0.0042750188821189024,
+"days_unchanged": 0,
+"pct_outside_52w": 0.0024843096234309623
+}
+]

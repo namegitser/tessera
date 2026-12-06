@@ -753,6 +753,7 @@
     },
     "/metrics": {
       "get": {
+        "description": "All workers merged when PROMETHEUS_MULTIPROC_DIR is set (multiprocess mode).",
         "operationId": "metrics_metrics_get",
         "responses": {
           "200": {

@@ -10,6 +10,7 @@ from test_api import STOCK_B
 
 from app import online
 from app.main import app
+from app.settings import settings
 
 LEAN = {
     k: v
@@ -42,8 +43,10 @@ def _feast(request: httpx.Request) -> httpx.Response:
 def feast(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setenv("TESSERA_MS_FEATURE_SERVER_URL", "http://feast.test")
     monkeypatch.setattr(online, "_client", httpx.AsyncClient(transport=httpx.MockTransport(_feast)))
+    settings.cache_clear()  # settings are parsed once per worker: re-read the patched environment
     yield
     monkeypatch.setattr(online, "_client", None)
+    settings.cache_clear()
 
 
 def test_missing_context_is_filled_from_feast(loaded: None, feast: None) -> None:
@@ -60,6 +63,9 @@ def test_a_slow_feature_store_degrades_instead_of_failing(
 
     monkeypatch.setenv("TESSERA_MS_FEATURE_SERVER_URL", "http://feast.test")
     monkeypatch.setattr(online, "_client", httpx.AsyncClient(transport=httpx.MockTransport(slow)))
+    settings.cache_clear()
     r = TestClient(app).post("/v1/models/break-classifier/predict", json={"entity": LEAN})
     assert r.status_code == 200 and r.json()["degraded"] is True
     monkeypatch.setattr(online, "_client", None)
+    monkeypatch.delenv("TESSERA_MS_FEATURE_SERVER_URL")
+    settings.cache_clear()
