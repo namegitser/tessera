@@ -26,5 +26,6 @@ blueprint's planned ADRs stay reserved.
 | [0014](0014-ibor-start-of-day-rebase.md) | IBOR start-of-day rebase from the ABOR | Accepted | P04 |
 | [0015](0015-redis-live-position-keys.md) | Redis key layout for live positions | Accepted | P04 |
 | [0016](0016-reconciliation-rules-and-tolerances.md) | Reconciliation rules and tolerance semantics | Accepted | P05 |
+| [0017](0017-fault-log-isolation.md) | Fault-log isolation: the answer key stays out of the platform | Accepted | P05 |
 
-Next free number: **0017**.
+Next free number: **0018**.

@@ -6,11 +6,11 @@ Tier 2  fuzzy 1:1 inside blocks (account, security, side, trade_date): equal qua
         tolerance, scored by (|dprice|, |dcommission|), assigned greedily with sorted-id tie-breaks.
         Two best candidates with the same score but DIFFERENT economics -> AMBIGUOUS, never a guess.
         Identical fills are interchangeable, so any deterministic pairing of them is correct.
-Tier 3  many-to-one: a broker row reported at the VWAP of several fund executions. Subsets of the
-        block's unmatched executions whose quantities sum to the broker quantity are searched (at
-        most `subset_cap` candidates, 2^12 = 4,096 subsets); the smallest VWAP gap within tolerance
-        wins. Over the cap -> AMBIGUOUS. (An optional order_id on the trade contract would make
-        this exact; recommended in ADR 0016, not done silently.)
+Tier 3  many-to-one: a broker row reported at the VWAP of several fund executions. First the
+        exact grouping: executions sharing an order_id (trade_event.v1 carries it, optional) whose
+        quantities sum to the broker's and whose VWAP is within tolerance. Without one, subsets of
+        the block's unmatched executions are searched (at most `subset_cap` candidates, 2^12 =
+        4,096 subsets); the smallest VWAP gap within tolerance wins. Over the cap -> AMBIGUOUS.
 Leftovers are one-sided: INTERNAL_ONLY (fund trade unknown to the broker) or EXTERNAL_ONLY.
 """
 
@@ -35,6 +35,7 @@ class FundTrade:
     commission: Decimal
     trade_date: date
     currency: str
+    order_id: str | None = None  # executions of one order share it (optional on the contract)
 
     @property
     def net(self) -> Decimal:
@@ -62,11 +63,17 @@ class BrokerTxn:
 class TxnMatch:
     trade_ids: tuple[str, ...]  # one, or several for an n:1 match
     broker_ref: str
-    tier: str  # ID, FUZZY, MANY_TO_ONE
+    tier: str  # ID, FUZZY, ORDER, MANY_TO_ONE
 
 
 def _price_ok(fund_price: Decimal, broker_price: Decimal, tol: PositionTolerance) -> bool:
     return abs(fund_price - broker_price) <= max(tol.px_pct * abs(fund_price), tol.px_abs)
+
+
+def _vwap(fills: tuple[FundTrade, ...] | list[FundTrade]) -> Decimal:
+    return sum((t.quantity * t.price for t in fills), Decimal(0)) / sum(
+        (t.quantity for t in fills), Decimal(0)
+    )
 
 
 def _block(x: FundTrade | BrokerTxn) -> tuple[str, str | None, str, date]:
@@ -160,10 +167,30 @@ def match_transactions(
         del open_broker[ref], open_fund[best.trade_id]
         matches.append(TxnMatch((best.trade_id,), ref, "FUZZY"))
 
-    # Tier 3: many-to-one at VWAP.
+    # Tier 3: many-to-one at VWAP; an order's executions first (exact grouping), then subsets.
     for ref, b in list(open_broker.items()):
         candidates = [t for t in open_fund.values() if _block(t) == _block(b)]
         if len(candidates) < 2:
+            continue
+        orders: dict[str, list[FundTrade]] = {}
+        for t in candidates:
+            if t.order_id:
+                orders.setdefault(t.order_id, []).append(t)
+        order_fit = next(
+            (
+                fills
+                for _, fills in sorted(orders.items())
+                if len(fills) >= 2
+                and sum((t.quantity for t in fills), Decimal(0)) == b.quantity
+                and _price_ok(_vwap(fills), b.price, tol)
+            ),
+            None,
+        )
+        if order_fit is not None:
+            del open_broker[ref]
+            for t in order_fit:
+                del open_fund[t.trade_id]
+            matches.append(TxnMatch(tuple(t.trade_id for t in order_fit), ref, "ORDER"))
             continue
         if len(candidates) > subset_cap:
             del open_broker[ref]
@@ -178,7 +205,7 @@ def match_transactions(
                 qty = sum((t.quantity for t in subset), Decimal(0))
                 if qty != b.quantity:
                     continue
-                vwap = sum((t.quantity * t.price for t in subset), Decimal(0)) / qty
+                vwap = _vwap(subset)
                 if not _price_ok(vwap, b.price, tol):
                     continue
                 gap = abs(vwap - b.price)

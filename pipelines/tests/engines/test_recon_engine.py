@@ -4,6 +4,7 @@ Expected values are the doc's own (worked examples 1-3, deep dive §8 and §10 t
 by the code under test. No Spark: the engine is plain Decimal.
 """
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -294,3 +295,60 @@ def test_golden_day_three_breaks() -> None:
     assert positions[0].internal_qty - positions[0].external_qty == Dec(200)  # type: ignore[operator]
     assert positions[1].rule_evidence["ratio"] == "2.000"
     assert len(trades) == 1  # the trade matches by ID
+
+
+def test_an_orders_executions_group_exactly_before_any_subset_search() -> None:
+    # Two orders in one block, each 100 shares: the order_id decides, not a VWAP guess.
+    def f(tid: str, q: str, p: str, order: str) -> FundTrade:
+        return replace(fund(tid, q, p), order_id=order)
+
+    fills = [
+        f("E1", "60", "112.00", "O1"),
+        f("E2", "40", "112.00", "O1"),
+        f("E3", "60", "112.00", "O2"),
+        f("E4", "40", "112.00", "O2"),
+    ]
+    matches, breaks = match_transactions(fills, [broker("PBA-9", "100", "112.00")], EQ, 12, USD)
+    assert [(m.trade_ids, m.tier) for m in matches] == [(("E1", "E2"), "ORDER")]
+    assert sorted(b.rule_evidence["trade_ids"][0] for b in breaks) == [
+        "E3",
+        "E4",
+    ]  # unmatched fills
+
+
+def test_a_custodian_is_not_reconciled_on_trades_or_movements() -> None:
+    # Found in the live run: 59 one-sided TRANSACTION breaks against CUST-BHARAT, which sends a
+    # statement (holdings + balances), never trades.
+    from spark_jobs.engines.recon.run_recon import (
+        MOVEMENT_COUNTERPARTIES,
+        TXN_COUNTERPARTIES,
+        Inputs,
+        reconcile,
+    )
+
+    assert TXN_COUNTERPARTIES == MOVEMENT_COUNTERPARTIES == frozenset({"PB-ALPHA"})
+    holding = Holding(
+        "CUST-BHARAT", "TSRINEQ00001", "TSR-INEQ", "C", "ISIN:C", Dec(10), Dec(1), "INR"
+    )
+    trade = FundTrade(
+        "T9",
+        "CUST-BHARAT",
+        "TSRINEQ00001",
+        "TSR-INEQ",
+        "C",
+        "BUY",
+        Dec(10),
+        Dec(1),
+        Dec(0),
+        D,
+        "INR",
+    )
+    dividend = Movement("DIV", "CUST-BHARAT", "TSRINEQ00001", "TSR-INEQ", "INR", Dec(5), D, "")
+    inputs = Inputs(
+        fx=USD,
+        internal_positions=[holding],
+        external_positions=[holding],
+        fund_trades=[trade],
+        internal_movements=[dividend],
+    )
+    assert reconcile(inputs, TOL, D) == []

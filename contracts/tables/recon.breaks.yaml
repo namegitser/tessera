@@ -1,0 +1,42 @@
+# Daily break snapshot (P05 "Tables"): one row per break open on, or closed on, business_date.
+# Derived: run_recon overwrites only its own business_date partition, so a re-run is idempotent.
+table: tessera.recon.breaks
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+sort_by: [status, counterparty_id]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: break_id, type: string, nullable: false, doc: "uuid5(natural_key | first_seen_date); kept while non-terminal"}
+  - {name: natural_key, type: string, nullable: false, doc: "recon_type|counterparty|account|instrument"}
+  - {name: recon_type, type: string, nullable: false, doc: "POSITION, CASH_BALANCE, CASH_MOVEMENT, TRANSACTION"}
+  - {name: break_type, type: string, nullable: false, doc: "QUANTITY, PRICE, MARKET_VALUE, AMOUNT, INTERNAL_ONLY, EXTERNAL_ONLY, UNMAPPED, AMBIGUOUS"}
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: account_id, type: string, nullable: false}
+  - {name: book_id, type: string}
+  - {name: security_id, type: string}
+  - {name: currency, type: string, nullable: false}
+  - {name: internal_qty, type: "decimal(38,10)"}
+  - {name: external_qty, type: "decimal(38,10)"}
+  - {name: internal_price, type: "decimal(38,10)"}
+  - {name: external_price, type: "decimal(38,10)"}
+  - {name: internal_amount_local, type: "decimal(38,10)"}
+  - {name: external_amount_local, type: "decimal(38,10)"}
+  - {name: diff_local, type: "decimal(38,10)", nullable: false, doc: "signed, fund - counterparty"}
+  - {name: qty_effect_local, type: "decimal(38,10)"}
+  - {name: price_effect_local, type: "decimal(38,10)"}
+  - {name: fx_rate, type: "decimal(38,10)", nullable: false, doc: "local units per USD (fund fixing for D)"}
+  - {name: diff_base, type: "decimal(38,10)", nullable: false, doc: "USD, half-even to cents once"}
+  - {name: abs_diff_base, type: "decimal(38,10)", nullable: false}
+  - {name: materiality_bp, type: "decimal(38,10)", doc: "abs_diff_base / fund NAV x 10,000; null without a NAV"}
+  - {name: status, type: string, nullable: false, doc: "OPEN, INVESTIGATING, PROPOSED_FIX, RESOLVED, AUTO_CLEARED"}
+  - {name: first_seen_date, type: date, nullable: false}
+  - {name: age_bd, type: int, nullable: false, doc: "business days since first seen (0 on the first day)"}
+  - {name: reopened_from, type: string, doc: "break_id of an earlier terminal break with the same natural key"}
+  - {name: rule_cause_hint, type: string, doc: "TIMING, MISSED_CORP_ACTION or null"}
+  - {name: rule_evidence, type: string, doc: "JSON"}
+  - {name: predicted_cause, type: string, doc: "null until Phase 08"}
+  - {name: predicted_cause_proba, type: "decimal(38,10)"}
+  - {name: run_id, type: string, nullable: false}
+  - {name: engine_version, type: string, nullable: false}
+  - {name: tolerance_config_version, type: string, nullable: false}
