@@ -1597,15 +1597,21 @@ name = "tessera-tick-replayer"
 version = "0.1.0"
 source = { editable = "simulators/tick-replayer" }
 dependencies = [
+    { name = "confluent-kafka" },
+    { name = "fastavro" },
     { name = "httpx" },
     { name = "numpy" },
+    { name = "pyyaml" },
     { name = "yfinance" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "confluent-kafka", specifier = ">=2.16.2" },
+    { name = "fastavro", specifier = ">=1.14.0" },
     { name = "httpx" },
     { name = "numpy" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "yfinance" },
 ]
 

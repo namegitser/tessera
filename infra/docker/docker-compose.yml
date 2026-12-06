@@ -153,6 +153,46 @@ services:
       retries: 24
     deploy: { resources: { limits: { memory: 512m } } }
 
+  # --- Stream profile (P04): Flink session cluster for streaming/flink-positions. Sizes from the
+  # P04 "8 GB laptop" table. The web UI is on host port 8082 (8081 is the Schema Registry).
+  flink-jobmanager:
+    image: flink:2.2.1-java17
+    profiles: ["stream"]
+    command: jobmanager
+    ports: ["8082:8081"]
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 1024m
+        parallelism.default: 1
+        rest.flamegraph.enabled: false
+    volumes: ["../../streaming/flink-positions/build/libs:/opt/flink/usrlib:ro"]
+    mem_limit: 1100m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/overview > /dev/null"]
+      interval: 5s
+      retries: 30
+
+  flink-taskmanager:
+    image: flink:2.2.1-java17
+    profiles: ["stream"]
+    command: taskmanager
+    depends_on:
+      flink-jobmanager: { condition: service_healthy }
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.memory.process.size: 1600m
+        taskmanager.numberOfTaskSlots: 2
+        taskmanager.memory.managed.fraction: 0.2
+      TESSERA_KAFKA_BOOTSTRAP: kafka:29092
+      TESSERA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    mem_limit: 1700m
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f TaskManagerRunner > /dev/null"]
+      interval: 5s
+      retries: 30
+
 volumes:
   s3-data:
   pg-data:
