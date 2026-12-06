@@ -25,5 +25,6 @@ blueprint's planned ADRs stay reserved.
 | [0013](0013-nav-valuation-point-two-closes.md) | NAV valuation point: each market at its own close, NAV next morning (k = D+1 07:00 IST) | Accepted | P02 |
 | [0014](0014-ibor-start-of-day-rebase.md) | IBOR start-of-day rebase from the ABOR | Accepted | P04 |
 | [0015](0015-redis-live-position-keys.md) | Redis key layout for live positions | Accepted | P04 |
+| [0016](0016-reconciliation-rules-and-tolerances.md) | Reconciliation rules and tolerance semantics | Accepted | P05 |
 
-Next free number: **0016**.
+Next free number: **0017**.
