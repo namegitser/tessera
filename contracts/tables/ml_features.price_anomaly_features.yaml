@@ -1,0 +1,24 @@
+# Point-in-time price-quality features per security and date (P08 "Tables"; deep dive §6).
+table: tessera.ml_features.price_anomaly_features
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [as_of_date]
+sort_by: [security_id]
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: as_of_date, type: date, nullable: false}
+  - {name: as_of_ts, type: timestamp, nullable: false}
+  - {name: price, type: "decimal(38,10)", doc: "official close as known at the cutoff"}
+  - {name: prev_price, type: "decimal(38,10)", doc: "previous close as known at the cutoff"}
+  - {name: ret_1d, type: double, doc: "split/dividend-adjusted (risk_mart.returns_daily.return_local)"}
+  - {name: ret_z_own, type: double, doc: "ret_1d / EWMA daily volatility (lambda 0.94)"}
+  - {name: ret_vs_sector, type: double, doc: "ret_1d - median return of sector peers"}
+  - {name: ret_vs_beta_index, type: double, doc: "ret_1d - beta x equal-weight index return of its market"}
+  - {name: volume_change, type: double, doc: "null: no daily volume in the lakehouse yet"}
+  - {name: vendor_disagreement_bp, type: double, doc: "|primary - secondary| / primary x 10,000; null with one vendor"}
+  - {name: days_unchanged, type: int, nullable: false}
+  - {name: pct_outside_52w, type: double, doc: "distance outside the 52-week range, 0 if inside"}
+  - {name: ca_flag, type: boolean, nullable: false, doc: "corporate action with ex-date today"}
+  - {name: feature_set_version, type: string, nullable: false}
+  - {name: _computed_at, type: timestamp, nullable: false}

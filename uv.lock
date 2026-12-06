@@ -14,6 +14,7 @@ members = [
     "tessera-broker-files",
     "tessera-core",
     "tessera-faults",
+    "tessera-features",
     "tessera-pipelines",
     "tessera-risk",
     "tessera-seed-builder",
@@ -1868,6 +1869,7 @@ dependencies = [
     { name = "tessera-broker-files" },
     { name = "tessera-core" },
     { name = "tessera-faults" },
+    { name = "tessera-features" },
     { name = "tessera-pipelines" },
     { name = "tessera-risk" },
     { name = "tessera-seed-builder" },
@@ -1895,6 +1897,7 @@ requires-dist = [
     { name = "tessera-broker-files", editable = "simulators/broker-files" },
     { name = "tessera-core", editable = "libs/tessera_core" },
     { name = "tessera-faults", editable = "simulators/faults" },
+    { name = "tessera-features", editable = "ml/features" },
     { name = "tessera-pipelines", virtual = "pipelines" },
     { name = "tessera-risk", editable = "ml/risk" },
     { name = "tessera-seed-builder", editable = "simulators/trade-generator/seed" },
@@ -1987,6 +1990,17 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"] },
     { name = "pyyaml" },
 ]
+
+[[package]]
+name = "tessera-features"
+version = "0.1.0"
+source = { editable = "ml/features" }
+dependencies = [
+    { name = "tessera-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tessera-core", editable = "libs/tessera_core" }]
 
 [[package]]
 name = "tessera-pipelines"

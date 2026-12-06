@@ -1,0 +1,24 @@
+# Point-in-time credit features per loan and date (P08 "Tables"; deep dive §7). Values change when
+# quarterly financials or rate resets become known.
+table: tessera.ml_features.borrower_features
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [as_of_date]
+sort_by: [loan_id]
+columns:
+  - {name: borrower_id, type: string, nullable: false}
+  - {name: loan_id, type: string, nullable: false}
+  - {name: as_of_date, type: date, nullable: false}
+  - {name: as_of_ts, type: timestamp, nullable: false}
+  - {name: period_end, type: date, nullable: false, doc: "latest financials known at the cutoff"}
+  - {name: leverage, type: double, doc: "total debt / EBITDA"}
+  - {name: leverage_trend_qoq, type: double, doc: "change vs the previous quarter"}
+  - {name: interest_coverage, type: double, doc: "EBITDA / interest"}
+  - {name: liquidity_months, type: double, doc: "cash / monthly interest (undrawn revolver not in the lakehouse yet)"}
+  - {name: covenant_headroom_pct, type: double, doc: "(limit - actual) / limit, tightest covenant"}
+  - {name: revenue_growth_yoy, type: double}
+  - {name: sector, type: string}
+  - {name: rate_reset_interest_delta, type: double, doc: "change in annual interest from the latest reset / EBITDA"}
+  - {name: feature_set_version, type: string, nullable: false}
+  - {name: _computed_at, type: timestamp, nullable: false}

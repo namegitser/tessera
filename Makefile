@@ -72,6 +72,15 @@ risk-daily: env-check ## VaR/ES + backtest from risk_mart (P07): make risk-daily
 risk-gate: ## VaR model gate on the fixed panels (exit 1 = blocks a risk-model change)
 	cd ml/risk && OMP_NUM_THREADS=2 uv run python -m gate.var_backtest_gate
 
+ml-features: env-check ## point-in-time ml_features tables for a date (P08): make ml-features DATE=2026-03-17 [AS_OF=…]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_features.build_features --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),)
+
+ml-labels: env-check ## OFFLINE training labels, reads the answer key as sim_eval (ADR 0017 am. 1): make ml-labels FROM=… TO=…
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_features.build_labels --from $(FROM) --to $(TO)
+
+ml-test: ## ML feature and label specs (no containers, no Spark)
+	uv run pytest -q ml/features
+
 risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
 
