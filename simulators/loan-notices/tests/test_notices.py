@@ -17,6 +17,8 @@ from loan_notices.ground_truth import Loan, Notice, load_loans, notices_for, rat
 from tessera_faults import Drawer, load_config
 
 REPO = Path(__file__).resolve().parents[3]
+# a committed fixture: the real loan book is DVC-tracked and absent in CI
+LOAN_BOOK = Path(__file__).with_name("fixtures") / "loans.csv"
 L1 = Loan("L1", Decimal("500000.00"), Decimal("0.0600"), "SOFR")
 
 
@@ -47,7 +49,7 @@ def test_fault_rate_and_faults_touch_stated_values_only() -> None:
     binomial at n = 2,000, about 0.38 points); the rate converges (3.15% at 10k, 2.92% at 40k). At
     10k the sd is 0.17 points, so 3% +- 1 is a real check, not luck."""
     cfg = load_config(REPO / "config" / "sim" / "faults.yaml")
-    loans, faulted, total = load_loans(), 0, 0
+    loans, faulted, total = load_loans(LOAN_BOOK), 0, 0
     d = date(2026, 1, 1)
     while total < 10_000:
         drawer = Drawer(cfg, d, "loan_notices")
@@ -63,8 +65,8 @@ def test_fault_rate_and_faults_touch_stated_values_only() -> None:
 
 
 def test_same_date_same_bytes_and_truth_is_kept_apart(tmp_path: Path) -> None:
-    a = generate(date(2026, 3, 16), tmp_path / "a", tmp_path / "truth_a")
-    b = generate(date(2026, 3, 16), tmp_path / "b", tmp_path / "truth_b")
+    a = generate(date(2026, 3, 16), tmp_path / "a", tmp_path / "truth_a", loan_book=LOAN_BOOK)
+    b = generate(date(2026, 3, 16), tmp_path / "b", tmp_path / "truth_b", loan_book=LOAN_BOOK)
     assert a and [d.document_id for d in a] == [d.document_id for d in b]  # deterministic documents
     truth = json.loads(
         (tmp_path / "truth_a" / "2026-03-16" / f"{a[0].document_id}.json").read_text()
