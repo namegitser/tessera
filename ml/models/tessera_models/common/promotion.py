@@ -75,6 +75,10 @@ def decide(
     p99_ms: float,
     slo_ms: float,
 ) -> Decision:
+    if len(y) == 0:  # nothing labelled yet: no evidence, keep the champion
+        return Decision(
+            False, [f"0 labelled pairs: needs at least {MIN_CASES}"], mcnemar(0, 0), 0.0, 0.0
+        )
     b = int(np.sum((champ == y) & (chall != y)))
     c = int(np.sum((champ != y) & (chall == y)))
     test = mcnemar(b, c)

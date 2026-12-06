@@ -36,3 +36,9 @@ def test_decision_needs_500_cases_significance_and_no_class_drop() -> None:
     assert not few.promote and any("500" in r for r in few.reasons)
     slow = decide(y, champ, chall, n_classes=3, p99_ms=80.0, slo_ms=50.0)
     assert not slow.promote and any("p99" in r for r in slow.reasons)
+
+
+def test_no_labelled_pairs_keeps_the_champion() -> None:
+    empty = np.array([], dtype=int)
+    d = decide(empty, empty, empty, n_classes=3, p99_ms=1.0, slo_ms=50.0)
+    assert not d.promote and d.reasons == ["0 labelled pairs: needs at least 500"]

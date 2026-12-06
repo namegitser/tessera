@@ -213,6 +213,12 @@ filings: env-check ## the day's 8-Ks of the US universe -> bronze.filings: make 
 kafka-trades: env-check ## Kafka trading.trade_events.v1 -> bronze.trades_raw (new offsets only; re-run safe)
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.kafka_trades_to_bronze
 
+inference-log-sink: env-check ## Kafka ml.inference_log.v1 -> bronze.inference_log (new offsets only; re-run safe)
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.inference_log_to_bronze
+
+model-eval: env-check ## champion-challenger pairs + promotion report (P09 step 15): make model-eval DATE=… [MODEL=…]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.model_eval --date $(DATE) $(if $(MODEL),--model $(MODEL),)
+
 hello-iceberg: env-check ## write and read one row in tessera.bronze.smoke_test
 	JAVA_HOME=$(SPARK_JAVA_HOME) uv run python pipelines/spark_jobs/hello_iceberg.py
 
