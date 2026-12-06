@@ -1,0 +1,4 @@
+# AGENT-ONE LOAN SERVICES — {{ title }}
+> Facility: {{ s.loan_id }} · Notice date: {{ date(s.get('effective_date') or s.get('period_start'), 1) }}
+{% for key, label in fields %}| {{ label }} | {{ value(key, 1) }}
+{% endfor %}> This notice is issued by the Administrative Agent on behalf of the Lenders.

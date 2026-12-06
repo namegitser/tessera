@@ -56,3 +56,6 @@ data/sim/borrower/
 data/feast/
 # k6 run outputs (P09)
 tests/load/*-summary.json
+# Simulated loan notices and their hidden ground truth (P10, generated)
+data/sim/notices/
+data/sim/notices_truth/

@@ -109,3 +109,25 @@ def test_promotion_pairs_dedupe_and_prefer_deterministic_labels() -> None:
     decision, p99 = evaluate(pairs)
     assert not decision.promote and any("500" in r for r in decision.reasons)
     assert "KEEP THE CHAMPION" in render("break-classifier", p["eval_date"], pairs, decision, p99)
+
+
+def test_documents_land_once(spark: SparkSession, tables: list[str]) -> None:
+    from spark_jobs.ingest.documents_to_bronze import TABLE, land
+
+    row = {
+        "document_id": "a" * 64,
+        "s3_uri": None,
+        "file_name": "n.pdf",
+        "content_type": "application/pdf",
+        "channel": "OBJECT_DROP",
+        "sender": None,
+        "subject": None,
+        "message_id": None,
+        "size_bytes": 1234,
+        "received_at": datetime(2026, 3, 16, 9, 0, tzinfo=UTC),
+    }
+    assert land(spark, [row]) == 1
+    assert (
+        land(spark, [row, row | {"document_id": "b" * 64}]) == 1
+    )  # only the new one; bronze never updated
+    assert spark.table(TABLE).count() == 2

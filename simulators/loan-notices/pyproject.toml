@@ -1,0 +1,17 @@
+[project]
+name = "tessera-loan-notices"
+version = "0.1.0"
+description = "Agent-bank loan-notice simulator: PDFs and emails with ground truth and logged arithmetic faults (P10)"
+requires-python = "==3.12.*"
+dependencies = ["tessera-core", "tessera-faults", "jinja2", "reportlab", "pyyaml"]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+tessera-faults = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "loan_notices"

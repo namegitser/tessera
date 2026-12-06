@@ -154,6 +154,15 @@ flink-resume: env-check ## rebuild and resume the job from a savepoint: make fli
 broker-files: env-check ## PB-ALPHA + CUST-BHARAT files for a date (P05): make broker-files D=2026-03-16 [DELIVER=1] [LATE=1] [DRIFT=RENAME_COLUMN]
 	set -a && . ./.env && set +a && uv run --package tessera-broker-files python -m broker_files.run --date $(D) $(if $(DELIVER),--deliver,) $(if $(LATE),--deliver-late,) $(if $(DRIFT),--force-drift $(DRIFT),)
 
+sim-notices: env-check ## agent-bank loan notices + ground truth for a date; faults to the hidden answer key (P10): make sim-notices DATE=2026-03-16
+	set -a && . ./.env && set +a && TESSERA_SIM_DSN=postgresql://sim:$${TESSERA_PG_SIM_PASSWORD}@localhost:5432/sim uv run python -m loan_notices.cli --date $(DATE)
+
+notices-intake: env-check ## drop a day's notices into intake (idempotent by SHA-256): make notices-intake DATE=2026-03-16
+	set -a && . ./.env && set +a && uv run python -m tessera_agents.intake --dir data/sim/notices/$(DATE)
+
+documents-bronze: env-check ## docs.documents -> bronze.documents (append-only, new documents only)
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.documents_to_bronze
+
 borrower-files: ## borrower financials workbooks for a quarter (P05): make borrower-files Q=2026Q1
 	uv run --package tessera-broker-files python -m broker_files.borrower --quarter $(Q)
 
