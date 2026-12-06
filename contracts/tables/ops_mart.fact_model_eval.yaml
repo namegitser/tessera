@@ -1,0 +1,20 @@
+# Paired champion/challenger predictions with their eventual labels (P09 deep dive §9, design
+# addition). One row per scored break that has both predictions; rebuilt per evaluation date.
+table: tessera.ops_mart.fact_model_eval
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [eval_date]
+sort_by: [request_id]
+columns:
+  - {name: eval_date, type: date, nullable: false}
+  - {name: model_name, type: string, nullable: false}
+  - {name: request_id, type: string, nullable: false}
+  - {name: entity_id, type: string, nullable: false}
+  - {name: champion_version, type: int, nullable: false}
+  - {name: challenger_version, type: int, nullable: false}
+  - {name: champion_prediction, type: string, nullable: false}
+  - {name: challenger_prediction, type: string, nullable: false}
+  - {name: label, type: string, doc: "null until known"}
+  - {name: label_source, type: string, doc: "SIM_FAULT, TIMING_RULE, ANALYST"}
+  - {name: challenger_latency_ms, type: double}
