@@ -9,7 +9,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break risk-mart risk-test catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break risk-mart risk-daily risk-gate risk-test catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -65,6 +65,12 @@ recon: env-check ## daily reconciliation -> recon.breaks + break_history (P05): 
 
 risk-mart: env-check ## risk_mart returns + exposures (P07): make risk-mart DATE=2026-03-16 [AS_OF=…] [REBUILD=1]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.build_risk_mart --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),) $(if $(REBUILD),--rebuild,)
+
+risk-daily: env-check ## VaR/ES + backtest from risk_mart (P07): make risk-daily DATE=2026-03-17
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.risk_daily --date $(DATE)
+
+risk-gate: ## VaR model gate on the fixed panels (exit 1 = blocks a risk-model change)
+	cd ml/risk && OMP_NUM_THREADS=2 uv run python -m gate.var_backtest_gate
 
 risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
