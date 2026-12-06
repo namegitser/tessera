@@ -4,6 +4,8 @@ table: tessera.ops_mart.fact_unapplied_corp_actions
 layer: gold
 schema_version: 1
 partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
 columns:
   - {name: business_date, type: date, nullable: false}
   - {name: ca_id, type: string, nullable: false}

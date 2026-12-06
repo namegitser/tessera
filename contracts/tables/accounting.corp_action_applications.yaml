@@ -4,6 +4,8 @@ table: tessera.accounting.corp_action_applications
 layer: silver
 schema_version: 1
 partitioned_by: [effective_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
 columns:
   - {name: ca_id, type: string, nullable: false}
   - {name: book_id, type: string, nullable: false}

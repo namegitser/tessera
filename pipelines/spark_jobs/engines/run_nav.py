@@ -125,15 +125,19 @@ def _prior_state(
     return sum((r.nav for r in latest.values()), Decimal(0)), states, last
 
 
-def run_nav(spark: SparkSession, d: date, k: datetime) -> list[ClassNav]:
+def run_nav(spark: SparkSession, d: date, k: datetime, restating: bool = False) -> list[ClassNav]:
+    """`restating`: inside a restatement branch, write version n+1 even though n is signed off."""
     from spark_jobs.engines.run_accruals import holidays
     from spark_jobs.engines.run_lots_positions import config
 
     cfg = config()
     existing = spark.table(NAV).where(func.col("business_date") == func.lit(d)).collect()
-    if any(r.nav_status in LOCKED for r in existing):
+    if restating:
+        version = max((r.nav_version for r in existing), default=0) + 1
+    elif any(r.nav_status in LOCKED for r in existing):
         raise ValueError(f"NAV for {d} is signed off: correct it with a restatement, not a re-run")
-    version = max((r.nav_version for r in existing), default=1)
+    else:
+        version = max((r.nav_version for r in existing), default=1)
 
     positions = [
         r.asDict()

@@ -1,0 +1,18 @@
+# Gold dimension: every SCD2 version of reference.securities (P03 §11), so a fact joins to the
+# version valid on its business date (valid_from <= d < valid_to). Rebuilt in full.
+table: tessera.ops_mart.dim_security
+layer: gold
+schema_version: 1
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: ticker, type: string}
+  - {name: exchange, type: string}
+  - {name: isin, type: string}
+  - {name: name, type: string}
+  - {name: currency, type: string}
+  - {name: asset_class, type: string}
+  - {name: sector, type: string}
+  - {name: country, type: string}
+  - {name: valid_from, type: date, nullable: false}
+  - {name: valid_to, type: date}
+  - {name: is_current, type: boolean, nullable: false}

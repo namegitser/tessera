@@ -4,6 +4,8 @@ table: tessera.accounting.cash_balances
 layer: silver
 schema_version: 1
 partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
 columns:
   - {name: business_date, type: date, nullable: false}
   - {name: book_id, type: string, nullable: false}

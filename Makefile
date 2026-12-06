@@ -8,7 +8,7 @@ COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -52,6 +52,12 @@ engines: env-check ## fund engines for one date (P03): make engines DATE=2026-03
 
 nav-signoff: env-check ## four-eyes NAV status: make nav-signoff DATE=… ACTION=REVIEW|SIGN_OFF|REJECT MAKER=… [CHECKER=…]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.nav_signoff --date $(DATE) --action $(ACTION) $(if $(MAKER),--maker $(MAKER),) $(if $(CHECKER),--checker $(CHECKER),)
+
+restate: env-check ## restatement check of a signed-off date (P03 §10): make restate DATE=2026-03-16 [APPROVE=1]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.run_restatement --date $(DATE) $(if $(APPROVE),--approve,)
+
+golden: ## golden-day test (P03 §12): runs the engines on tests/golden/2026-03-16 and compares to the hand-computed expected CSVs
+	JAVA_HOME=$(SPARK_JAVA_HOME) uv run pytest pipelines/tests/test_golden_day.py -q -rs
 
 maintenance: env-check ## Iceberg compaction, snapshot expiry (30 d), orphan cleanup, manifest rewrite on every table
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.maintenance.iceberg_maintenance
