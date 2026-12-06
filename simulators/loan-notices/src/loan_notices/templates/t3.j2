@@ -1,0 +1,4 @@
+# {{ title | upper }}
+> REF {{ s.loan_id }}
+{% for key, label in fields %}| {{ label | upper }}: | {{ value(key, 3) }}
+{% endfor %}> END OF NOTICE
