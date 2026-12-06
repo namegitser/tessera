@@ -46,6 +46,12 @@ public final class AvroDecoders {
                 (Long) r.get("seq"), close != null && (Boolean) close);
     }
 
+    public static SodPosition sod(GenericRecord r) {
+        return new SodPosition(LocalDate.ofEpochDay((Integer) r.get("business_date")), text(r, "book_id"),
+                text(r, "security_id"), decimal(r, "sod_quantity"), decimal(r, "sod_avg_cost"),
+                decimal(r, "prev_close_adj"), decimal(r, "fx_rate_prev"), text(r, "currency"));
+    }
+
     public static SecurityRef security(GenericRecord r) {
         return new SecurityRef(text(r, "security_id"), (Integer) r.get("version"), text(r, "status"),
                 text(r, "currency"), text(r, "primary_mic"), text(r, "asset_class"),

@@ -1,0 +1,18 @@
+# Start-of-day positions per business date (P04 deep dive §8; design addition): the ABOR of D-1 with
+# corporate actions ex D applied, so the IBOR can rebase each morning (cold start, splits, drift).
+# Append-only, one batch per business date (a re-run of D replaces D: overwrite per date).
+table: tessera.accounting.sod_positions
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: sod_quantity, type: "decimal(38,10)", nullable: false}
+  - {name: sod_avg_cost, type: "decimal(38,10)", nullable: false, doc: "local per unit; split-adjusted"}
+  - {name: prev_close_adj, type: "decimal(38,10)", nullable: false, doc: "D-1 close, split-adjusted"}
+  - {name: fx_rate_prev, type: "decimal(38,10)", nullable: false, doc: "local per 1 USD, D-1 fixing"}
+  - {name: currency, type: string, nullable: false}
+  - {name: source, type: string, nullable: false, doc: "ABOR:<date> or SEED (bootstrap before any ABOR)"}
+  - {name: corp_actions_applied, type: string, doc: "ca_id, ... applied ex D"}
