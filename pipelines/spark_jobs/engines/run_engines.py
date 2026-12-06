@@ -21,6 +21,7 @@ from spark_jobs.engines.run_lots_positions import run_lots_positions
 from spark_jobs.engines.run_nav import run_nav
 from spark_jobs.engines.run_pricing import run_pricing
 from spark_jobs.marts.ops_mart import build_ops_mart
+from spark_jobs.ops.status import refuse_if_published
 from tessera_core.knowledge import cutoff
 
 STEPS: dict[str, Callable[[SparkSession, date, datetime], object]] = {
@@ -43,10 +44,12 @@ def main() -> None:
     parser.add_argument("--date", type=date.fromisoformat, required=True)
     parser.add_argument("--step", choices=sorted(STEPS), help="run one step only")
     parser.add_argument("--cutoff", type=datetime.fromisoformat, help="k (default: k(date))")
+    parser.add_argument("--run-mode", choices=["NORMAL", "RESTATEMENT"], default="NORMAL")
     args = parser.parse_args()
     k = args.cutoff or cutoff(args.date)
     spark = build_session(Settings(), "engines")
     spark.sparkContext.setLogLevel("WARN")
+    refuse_if_published(spark, args.date, args.run_mode)  # exit 2: signed-off dates are restated
     for name, step in STEPS.items():
         if args.step in (None, name):
             print(f"{name}: {step(spark, args.date, k)}")

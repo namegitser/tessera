@@ -1,0 +1,7 @@
+# Airflow itself and the providers Tessera's DAGs use (P06; decision #27: Airflow 3.3.1, the newest
+# version Amazon MWAA supports). Installed ONLY into the Airflow image and the DAG-test env, always
+# with constraints-3.12.txt (Airflow's official pins); never into the shared uv.lock.
+apache-airflow==3.3.1
+apache-airflow-providers-standard
+apache-airflow-providers-sftp
+apache-airflow-providers-postgres

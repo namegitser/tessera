@@ -160,3 +160,8 @@ generate: env-check ## make generate D=2026-03-16, or ARGS="--from 2026-03-16 --
 
 compaction-demo: env-check ## watch a compacted topic drop old versions (~3 min, needs `make schemas`)
 	bash infra/docker/kafka/compaction-demo.sh
+
+dag-test: ## DAG specs in a throwaway Airflow 3.3.1 env (never in uv.lock, decision #27)
+	UV_CONSTRAINT=infra/docker/airflow/constraints-3.12.txt uv run --no-project --python 3.12 \
+	  --with-requirements infra/docker/airflow/requirements.txt --with pytest \
+	  pytest tests/dags -q -p no:cacheprovider -c /dev/null --rootdir .

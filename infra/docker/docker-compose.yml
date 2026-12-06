@@ -57,6 +57,7 @@ services:
       TESSERA_PG_SIM_PASSWORD: ${TESSERA_PG_SIM_PASSWORD}
       TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
       TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
+      TESSERA_PG_AIRFLOW_PASSWORD: ${TESSERA_PG_AIRFLOW_PASSWORD}
     ports: ["5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -249,9 +250,99 @@ services:
       interval: 5s
       retries: 12
 
+  # --- Batch profile (P06): Airflow 3.3.1 (decision #27), LocalExecutor, metadata in the core
+  # Postgres (database `airflow`). Airflow only orchestrates: each task runs a Tessera job in its
+  # own venv (built by airflow-init from the mounted repo) with Spark in local mode. The repo is
+  # mounted read-only, so DAG and job changes need no rebuild. Local auth: everyone is admin.
+  airflow-init:
+    &airflow
+    build: ./airflow
+    image: tessera-airflow:3.3.1
+    profiles: ["batch"]
+    user: "${AIRFLOW_UID:-1000}:0"
+    env_file: ../../.env
+    environment:
+      &airflow-env
+      HOME: /home/airflow  # Airflow lives in ~/.local; an arbitrary uid has no passwd home
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${TESSERA_PG_AIRFLOW_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/tessera/pipelines/dags
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__API_AUTH__JWT_SECRET: ${TESSERA_AIRFLOW_JWT_SECRET}
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"  # local only; never in AWS
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
+      AIRFLOW_CONN_SFTP_TESSERA_INGEST: '{"conn_type": "sftp", "host": "sftp", "port": 22, "login": "tessera_ingest", "extra": {"key_file": "/opt/tessera/.secrets/sftp/tessera_ingest", "no_host_key_check": true}}'
+      # Tessera jobs: container hostnames override the .env's localhost values.
+      TESSERA_PYTHON: /opt/tessera-venv/bin/python
+      TESSERA_HOME: /opt/tessera
+      TESSERA_S3_ENDPOINT: http://seaweedfs:8333
+      TESSERA_ICEBERG_REST_URI: http://iceberg-rest:8181
+      TESSERA_KAFKA_BOOTSTRAP: kafka:29092
+      TESSERA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      TESSERA_PG_DSN: postgresql://secmaster:${TESSERA_PG_SECMASTER_PASSWORD}@postgres:5432/secmaster
+      TESSERA_SECMASTER_JDBC_URL: jdbc:postgresql://postgres:5432/secmaster
+      TESSERA_OPS_DSN: postgresql://ops:${TESSERA_PG_OPS_PASSWORD}@postgres:5432/ops
+      TESSERA_SFTP_HOST: sftp
+      TESSERA_SFTP_PORT: "22"
+      TESSERA_SFTP_KEY: /opt/tessera/.secrets/sftp/tessera_ingest
+    volumes:
+      &airflow-volumes
+      - ../..:/opt/tessera:ro
+      - tessera-venv:/opt/tessera-venv
+      - uv-cache:/opt/uv-cache
+      - ivy-cache:/home/airflow/.ivy2
+      - airflow-logs:/opt/airflow/logs
+      - ./airflow/bootstrap.sh:/opt/airflow/bootstrap.sh:ro
+    # The image's entrypoint gives an arbitrary uid a passwd entry (Airflow needs a username).
+    entrypoint: ["/usr/bin/dumb-init", "--", "/entrypoint"]
+    command: ["bash", "/opt/airflow/bootstrap.sh"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 1g
+
+  airflow-api-server:
+    <<: *airflow
+    command: api-server
+    ports: ["8080:8080"]
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 15s
+      retries: 20
+    mem_limit: 768m
+
+  airflow-scheduler:
+    <<: *airflow
+    command: scheduler
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --local"]
+      interval: 30s
+      retries: 10
+    mem_limit: 3g  # LocalExecutor: the Spark jobs (2 GB driver) run as its subprocesses
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: dag-processor
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --local"]
+      interval: 30s
+      retries: 10
+    mem_limit: 512m
+
 volumes:
   s3-data:
   pg-data:
   kafka-data:
   sftp-pb-alpha:
   sftp-cust-bharat:
+  tessera-venv:
+  uv-cache:
+  ivy-cache:
+  airflow-logs:

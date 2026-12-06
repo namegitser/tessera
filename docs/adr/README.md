@@ -15,7 +15,7 @@ blueprint's planned ADRs stay reserved.
 | [0003](0003-kafka.md) | Kafka over Kinesis and RabbitMQ | Accepted | P00 |
 | [0004](0004-flink-and-spark.md) | Flink for streaming state, Spark for batch | Accepted | P00 |
 | [0005](0005-bitemporal-data-model.md) | Bitemporal data model (incl. CANCEL terminal, #25) | Accepted | P02 |
-| 0006 | Airflow over Step Functions and Dagster (and its version, decision #27) | Reserved | P06 |
+| [0006](0006-airflow-over-step-functions-and-dagster.md) | Airflow 3.3 orchestrates the close (over Step Functions and Dagster) | Accepted | P06 |
 | [0007](0007-decimal-arithmetic-for-money.md) | Decimal arithmetic for money, rounding policy, engines as pure functions | Accepted | P03 |
 | 0008 | Deterministic tools for agents | Reserved | P10 |
 | 0009 | Postgres + pgvector over a dedicated vector database | Reserved | P11 |
