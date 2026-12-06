@@ -45,11 +45,12 @@ def generate(
     truth: Path,
     sofr: Decimal = Decimal("0.0530"),
     fault_log: FaultLog | None = None,
+    loan_book: Path | None = None,
 ) -> list[Document]:
     cfg = load_config(REPO / "config" / "sim" / "faults.yaml")
     drawer = Drawer(cfg, d, SIMULATOR)
     docs = []
-    for n in notices_for(d, load_loans(), sofr, cfg.seed):
+    for n in notices_for(d, load_loans(loan_book) if loan_book else load_loans(), sofr, cfg.seed):
         key = f"{n.loan_id}|{n.notice_type}"
         faults.inject(n, drawer, key)
         r = rng(cfg.seed, d, key + "|render")
