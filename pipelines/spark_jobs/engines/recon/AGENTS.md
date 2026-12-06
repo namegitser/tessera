@@ -23,7 +23,8 @@ apply too.
 - Only humans resolve. The engine opens and auto-clears; agents may investigate and propose.
 - Re-running D must reproduce D's snapshot exactly (including breaks cleared on D). D depends on
   D-1's snapshot: re-running a past date means re-running every later date in order.
-- Nothing here may read `sim.fault_log` (ADR 0017); only `tests/faults/catch_rate.py` does.
+- Nothing here may read the simulators' hidden fault record (ADR 0017); only
+  `tests/faults/catch_rate.py` does.
 
 ## Commands
 `make recon DATE=…` · `make fact-break DATE=…` · `make catch-rate FROM=… TO=…` ·
