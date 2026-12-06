@@ -55,6 +55,10 @@ services:
       TESSERA_PG_ICEBERG_PASSWORD: ${TESSERA_PG_ICEBERG_PASSWORD}
       TESSERA_PG_SECMASTER_PASSWORD: ${TESSERA_PG_SECMASTER_PASSWORD}
       TESSERA_PG_SIM_PASSWORD: ${TESSERA_PG_SIM_PASSWORD}
+      TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
+      TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
+      TESSERA_PG_AIRFLOW_PASSWORD: ${TESSERA_PG_AIRFLOW_PASSWORD}
+      TESSERA_PG_MARQUEZ_PASSWORD: ${TESSERA_PG_MARQUEZ_PASSWORD}
     ports: ["5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -153,7 +157,237 @@ services:
       retries: 24
     deploy: { resources: { limits: { memory: 512m } } }
 
+  # --- Stream profile (P04): Flink session cluster for streaming/flink-positions. Sizes from the
+  # P04 "8 GB laptop" table. The web UI is on host port 8082 (8081 is the Schema Registry).
+  flink-jobmanager:
+    image: flink:2.2.1-java17
+    profiles: ["stream"]
+    command: jobmanager
+    ports: ["8082:8081"]
+    environment:
+      # Checkpoints and savepoints on S3 (SeaweedFS) need Flink's S3 filesystem plugin (P04 §11).
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-presto-2.2.1.jar
+      # The job's main() runs HERE at `flink run` and builds the Iceberg catalog loader, so the
+      # catalog and S3 settings must be in this environment too (missing keys broke every commit).
+      TESSERA_ICEBERG_REST_URI: http://iceberg-rest:8181
+      TESSERA_S3_ENDPOINT: http://seaweedfs:8333
+      TESSERA_S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
+      TESSERA_S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 1024m
+        parallelism.default: 1
+        rest.flamegraph.enabled: false
+        state.backend.type: rocksdb
+        state.backend.incremental: true
+        execution.checkpointing.dir: s3://flink/checkpoints
+        execution.checkpointing.savepoint-dir: s3://flink/savepoints
+        s3.endpoint: http://seaweedfs:8333
+        s3.path.style.access: true
+        s3.access-key: ${TESSERA_S3_ACCESS_KEY}
+        s3.secret-key: ${TESSERA_S3_SECRET_KEY}
+    volumes: ["../../streaming/flink-positions/build/libs:/opt/flink/usrlib:ro"]
+    mem_limit: 1100m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/overview > /dev/null"]
+      interval: 5s
+      retries: 30
+
+  flink-taskmanager:
+    image: flink:2.2.1-java17
+    profiles: ["stream"]
+    command: taskmanager
+    depends_on:
+      flink-jobmanager: { condition: service_healthy }
+    environment:
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-presto-2.2.1.jar
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.memory.process.size: 1600m
+        taskmanager.numberOfTaskSlots: 2
+        taskmanager.memory.managed.fraction: 0.2
+        state.backend.type: rocksdb
+        state.backend.incremental: true
+        execution.checkpointing.dir: s3://flink/checkpoints
+        execution.checkpointing.savepoint-dir: s3://flink/savepoints
+        s3.endpoint: http://seaweedfs:8333
+        s3.path.style.access: true
+        s3.access-key: ${TESSERA_S3_ACCESS_KEY}
+        s3.secret-key: ${TESSERA_S3_SECRET_KEY}
+      TESSERA_KAFKA_BOOTSTRAP: kafka:29092
+      TESSERA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      TESSERA_REDIS_HOST: redis
+      TESSERA_ICEBERG_REST_URI: http://iceberg-rest:8181
+      TESSERA_S3_ENDPOINT: http://seaweedfs:8333
+      TESSERA_S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
+      TESSERA_S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}
+    mem_limit: 1700m
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f TaskManagerRunner > /dev/null"]
+      interval: 5s
+      retries: 30
+
+  # --- Edge profile (P05): SFTP server standing in for the counterparties' file drops (AWS: Transfer
+  # Family). One chrooted, key-only user per counterparty; tessera_ingest sees their upload folders
+  # read-only. atmoz/sftp has no versioned tags, so the image is pinned by digest. Keys are generated
+  # locally into .secrets/sftp/ (git-ignored).
+  sftp:
+    image: atmoz/sftp:alpine@sha256:c5fb9e4beb8b7054a4c0b65c5e11df47cc20da95ad6002e88aecff62bab06372
+    profiles: ["edge"]
+    ports: ["2222:22"]
+    command: "pb_alpha::1001:100:upload cust_bharat::1002:100:upload tessera_ingest::1003:100"
+    volumes:
+      - ./sftp/init.sh:/etc/sftp.d/10-own-uploads.sh:ro
+      - ../../.secrets/sftp/pb_alpha.pub:/home/pb_alpha/.ssh/keys/id.pub:ro
+      - ../../.secrets/sftp/cust_bharat.pub:/home/cust_bharat/.ssh/keys/id.pub:ro
+      - ../../.secrets/sftp/tessera_ingest.pub:/home/tessera_ingest/.ssh/keys/id.pub:ro
+      - sftp-pb-alpha:/home/pb_alpha/upload
+      - sftp-cust-bharat:/home/cust_bharat/upload
+      - sftp-pb-alpha:/home/tessera_ingest/pb_alpha:ro
+      - sftp-cust-bharat:/home/tessera_ingest/cust_bharat:ro
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep sshd > /dev/null"]
+      interval: 5s
+      retries: 12
+
+  # --- Batch profile (P06): Airflow 3.3.1 (decision #27), LocalExecutor, metadata in the core
+  # Postgres (database `airflow`). Airflow only orchestrates: each task runs a Tessera job in its
+  # own venv (built by airflow-init from the mounted repo) with Spark in local mode. The repo is
+  # mounted read-only, so DAG and job changes need no rebuild. Local auth: everyone is admin.
+  airflow-init:
+    &airflow
+    build: ./airflow
+    image: tessera-airflow:3.3.1
+    profiles: ["batch"]
+    user: "${AIRFLOW_UID:-1000}:0"
+    env_file: ../../.env
+    environment:
+      &airflow-env
+      HOME: /home/airflow  # Airflow lives in ~/.local; an arbitrary uid has no passwd home
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${TESSERA_PG_AIRFLOW_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/tessera/pipelines/dags
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+      AIRFLOW__API_AUTH__JWT_SECRET: ${TESSERA_AIRFLOW_JWT_SECRET}
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"  # local only; never in AWS
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
+      # OpenLineage (P06 step 15): off unless the obs profile runs (TESSERA_OPENLINEAGE_DISABLED=false)
+      AIRFLOW__OPENLINEAGE__DISABLED: ${TESSERA_OPENLINEAGE_DISABLED:-true}
+      AIRFLOW__OPENLINEAGE__NAMESPACE: tessera
+      AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "http", "url": "http://marquez:5000", "endpoint": "api/v1/lineage", "timeout": 5}'
+      AIRFLOW_CONN_SFTP_TESSERA_INGEST: '{"conn_type": "sftp", "host": "sftp", "port": 22, "login": "tessera_ingest", "extra": {"key_file": "/opt/tessera/.secrets/sftp/tessera_ingest", "no_host_key_check": true}}'
+      # Tessera jobs: container hostnames override the .env's localhost values.
+      TESSERA_PYTHON: /opt/tessera-venv/bin/python
+      TESSERA_HOME: /opt/tessera
+      TESSERA_S3_ENDPOINT: http://seaweedfs:8333
+      TESSERA_ICEBERG_REST_URI: http://iceberg-rest:8181
+      TESSERA_KAFKA_BOOTSTRAP: kafka:29092
+      TESSERA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      TESSERA_PG_DSN: postgresql://secmaster:${TESSERA_PG_SECMASTER_PASSWORD}@postgres:5432/secmaster
+      TESSERA_SECMASTER_JDBC_URL: jdbc:postgresql://postgres:5432/secmaster
+      TESSERA_OPS_DSN: postgresql://ops:${TESSERA_PG_OPS_PASSWORD}@postgres:5432/ops
+      TESSERA_SFTP_HOST: sftp
+      TESSERA_SFTP_PORT: "22"
+      TESSERA_SFTP_KEY: /opt/tessera/.secrets/sftp/tessera_ingest
+    volumes:
+      &airflow-volumes
+      - ../..:/opt/tessera:ro
+      - tessera-venv:/opt/tessera-venv
+      - uv-cache:/opt/uv-cache
+      - ivy-cache:/home/airflow/.ivy2
+      - airflow-logs:/opt/airflow/logs
+      - ./airflow/bootstrap.sh:/opt/airflow/bootstrap.sh:ro
+    # The image's entrypoint gives an arbitrary uid a passwd entry (Airflow needs a username).
+    entrypoint: ["/usr/bin/dumb-init", "--", "/entrypoint"]
+    command: ["bash", "/opt/airflow/bootstrap.sh"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 1g
+
+  airflow-api-server:
+    <<: *airflow
+    command: api-server
+    ports: ["8080:8080"]
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 15s
+      retries: 20
+    mem_limit: 768m
+
+  airflow-scheduler:
+    <<: *airflow
+    command: scheduler
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --local"]
+      interval: 30s
+      retries: 10
+    mem_limit: 3g  # LocalExecutor: the Spark jobs (2 GB driver) run as its subprocesses
+
+  airflow-dag-processor:
+    <<: *airflow
+    command: dag-processor
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --local"]
+      interval: 30s
+      retries: 10
+    mem_limit: 512m
+
+  # --- Obs profile (P06 step 15): Marquez, the OpenLineage reference server (API + web UI), with
+  # its metadata in the core Postgres (database `marquez`). Spark jobs emit lineage to it when
+  # TESSERA_OPENLINEAGE_URL is set; Airflow when TESSERA_OPENLINEAGE_DISABLED=false. Emission is
+  # fire-and-forget: if Marquez is down, jobs still run and only that run's lineage is missing.
+  marquez:
+    image: marquezproject/marquez:0.51.1
+    profiles: ["obs"]
+    ports: ["5000:5000", "5001:5001"]
+    environment:
+      MARQUEZ_PORT: 5000
+      MARQUEZ_ADMIN_PORT: 5001
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: marquez
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: ${TESSERA_PG_MARQUEZ_PASSWORD}
+      MARQUEZ_CONFIG: /opt/marquez.yml
+      JAVA_OPTS: -Xmx384m
+    volumes:
+      - ./marquez/marquez.yml:/opt/marquez.yml:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5001/healthcheck || wget -qO- http://localhost:5001/healthcheck"]
+      interval: 10s
+      retries: 18
+
+  marquez-web:
+    image: marquezproject/marquez-web:0.51.1
+    profiles: ["obs"]
+    ports: ["3001:3000"]  # host 3000 is kept for Grafana (Phase 12)
+    environment:
+      MARQUEZ_HOST: marquez
+      MARQUEZ_PORT: 5000
+      WEB_PORT: 3000
+    depends_on:
+      marquez: {condition: service_healthy}
+    mem_limit: 256m
+
 volumes:
   s3-data:
   pg-data:
   kafka-data:
+  sftp-pb-alpha:
+  sftp-cust-bharat:
+  tessera-venv:
+  uv-cache:
+  ivy-cache:
+  airflow-logs:

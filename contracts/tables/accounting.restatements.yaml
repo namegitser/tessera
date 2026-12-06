@@ -1,0 +1,20 @@
+# One row per restatement run of a signed-off business date (P03 §10; design addition): the as-was
+# NAV, the NAV as known now, the difference, the materiality decision and the explaining trade
+# versions. MERGE on (business_date, restated_knowledge_cutoff): re-running the same check is a no-op.
+table: tessera.accounting.restatements
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: original_nav_version, type: int, nullable: false}
+  - {name: original_knowledge_cutoff, type: timestamp, nullable: false}
+  - {name: restated_knowledge_cutoff, type: timestamp, nullable: false}
+  - {name: original_nav, type: "decimal(38,10)", nullable: false, doc: "fund, all classes"}
+  - {name: restated_nav, type: "decimal(38,10)", nullable: false}
+  - {name: diff, type: "decimal(38,10)", nullable: false}
+  - {name: diff_pct, type: "decimal(38,10)", nullable: false, doc: "diff / original_nav, 7 dp"}
+  - {name: materiality_pct, type: "decimal(38,10)", nullable: false}
+  - {name: decision, type: string, nullable: false, doc: "NO_CHANGE, CORRECT_FORWARD, RESTATE, RESTATED"}
+  - {name: restated_nav_per_share, type: string, doc: "class=navps, ... as known now"}
+  - {name: explaining_trade_versions, type: string, doc: "trade_id:version, ... (bitemporal diff)"}

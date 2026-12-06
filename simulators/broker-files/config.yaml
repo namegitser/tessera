@@ -1,0 +1,14 @@
+# Broker file simulator configuration (P05). Which book each counterparty holds, under which account,
+# and the settled cash it started with at the base date (synthetic: no real broker statement exists).
+base_date: "2026-03-13"          # the seed holdings are the settled position at this close
+counterparties:
+  pb_alpha:
+    book_id: TSR-USLS
+    account: PBA-TSR-USLS
+    currency: USD
+    opening_cash: "50000000.00"
+  cust_bharat:
+    book_id: TSR-INEQ
+    account: TSRINEQ00001
+    currency: INR
+    opening_cash: "1250000000.00"

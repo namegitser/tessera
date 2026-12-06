@@ -1,0 +1,17 @@
+{
+  "type": "record",
+  "name": "SodPosition",
+  "namespace": "tessera.ibor.v1",
+  "doc": "Start-of-day baseline of one (book, security), rebased from the ABOR (P04 deep dive §8). Topic ibor.sod_positions.v1 (compacted), key = book_id|security_id.",
+  "fields": [
+    {"name": "business_date", "type": {"type": "int", "logicalType": "date"}},
+    {"name": "book_id", "type": "string"},
+    {"name": "security_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "sod_quantity", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}},
+    {"name": "sod_avg_cost", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}},
+    {"name": "prev_close_adj", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10}},
+    {"name": "fx_rate_prev", "type": {"type": "bytes", "logicalType": "decimal", "precision": 38, "scale": 10},
+     "doc": "Local currency per 1 USD at the previous official fixing (1 for USD)."},
+    {"name": "currency", "type": "string"}
+  ]
+}

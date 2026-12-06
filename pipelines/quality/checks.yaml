@@ -1,0 +1,46 @@
+# Which checks run at which gate, with family and severity (P06 deep dive §9; blueprint §7.4).
+#
+# Rule: BLOCK when continuing would produce a wrong official number; WARN when a human should look
+# but the number may well be right. A BLOCK failure (or a check that crashes) stops the close with
+# one SEV1 incident per check. A WARN failure is routed: `review` -> ops.price_review_queue (the
+# NAV pack lists it), `incident` -> a SEV3 incident (daily digest).
+#
+# kind: suite    -> a Great Expectations suite, suites/<name>.yaml
+#       sql      -> sql_checks/<file>.sql: a SELECT that returns the offending rows (zero = PASS);
+#                   the first column is the key kept in unexpected_sample
+#       contract -> the slice must match contracts/tables/<table>.yaml (columns, types, NOT NULL,
+#                   allowed values): the runtime half of the contract validator
+gates:
+  GATE_1: # node 3: inputs landed, before conform
+    - {check: bronze.vendor_prices_us.validity, kind: suite, family: VALIDITY, severity: BLOCK}
+    - {check: bronze.vendor_prices_us.uniqueness, kind: suite, family: UNIQUENESS, severity: BLOCK}
+    - {check: bronze.vendor_prices_in.validity, kind: suite, family: VALIDITY, severity: BLOCK}
+    - {check: bronze.vendor_prices_in.uniqueness, kind: suite, family: UNIQUENESS, severity: BLOCK}
+    - {check: structure.no_rejected_files, kind: sql, file: no_rejected_files.sql,
+       dataset: tessera.meta.ingestion_manifest, family: STRUCTURE, severity: BLOCK}
+    - {check: completeness.every_held_security_has_a_vendor_price, kind: sql,
+       file: held_securities_have_vendor_price.sql, dataset: tessera.bronze.vendor_prices_us,
+       family: COMPLETENESS, severity: BLOCK}
+  GATE_2: # node 9: books built, before NAV
+    - {check: market.prices_eod.validity, kind: suite, family: VALIDITY, severity: BLOCK}
+    - {check: market.prices_eod.uniqueness, kind: suite, family: UNIQUENESS, severity: BLOCK}
+    - {check: trading.trades.validity, kind: suite, family: VALIDITY, severity: BLOCK}
+    - {check: market.prices_eod.completeness.every_held_security_priced, kind: sql,
+       file: held_securities_priced.sql, dataset: tessera.market.prices_eod,
+       family: COMPLETENESS, severity: BLOCK}
+    - {check: accounting.journal_entries.balanced, kind: sql, file: journal_balanced.sql,
+       dataset: tessera.accounting.journal_entries, family: ACCOUNTING, severity: BLOCK}
+    - {check: market.prices_eod.reasonableness.daily_return_within_20pct, kind: sql,
+       file: daily_return_within_20pct.sql, dataset: tessera.market.prices_eod,
+       family: REASONABLENESS, severity: WARN, route: review}
+    - {check: consistency.ibor_equals_abor, kind: sql, file: ibor_abor_consistency.sql,
+       dataset: tessera.trading.positions_intraday, family: CONSISTENCY, severity: WARN,
+       route: incident}
+  NAV_RESIDUAL: # end of node 10, after attribution
+    - {check: accounting.nav.residual_within_threshold, kind: sql, file: nav_residual.sql,
+       dataset: tessera.accounting.nav, family: ACCOUNTING, severity: BLOCK}
+  PUBLISH: # end of node 10, before sign-off: what clients will see matches its contract
+    - {check: contract.accounting.nav, kind: contract, table: accounting.nav,
+       where: "business_date = DATE '{business_date}'", family: STRUCTURE, severity: BLOCK}
+    - {check: contract.ops_mart.fact_nav_daily, kind: contract, table: ops_mart.fact_nav_daily,
+       where: "business_date = DATE '{business_date}'", family: STRUCTURE, severity: BLOCK}

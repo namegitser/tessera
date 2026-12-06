@@ -6,6 +6,7 @@ requires-python = "==3.12.*"
 # Spark 3.5 runs on JDK 17 (decision #1); the Makefile sets JAVA_HOME for Spark targets.
 dependencies = [
     "tessera-core",
+    "tessera-risk",  # build_risk_mart imports tessera_risk.returns (Decimal only)
     "pyspark==3.5.9",
     "pyyaml",
     "httpx",
@@ -16,6 +17,11 @@ dependencies = [
     "selectolax>=1.0.2",
     "lxml>=6.2.1",
     "confluent-kafka>=2.16.2",
+    "psycopg[binary]>=3.3.9",
+    "paramiko>=5.1.0",
+    "openpyxl>=3.1.5",
+    "great-expectations>=1.25",
+    "yfinance>=1.8.0",
 ]
 
 [tool.uv]
@@ -23,3 +29,4 @@ package = false # jobs are scripts run with `uv run python ...`, not an installe
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
+tessera-risk = { workspace = true }

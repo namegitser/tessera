@@ -1,0 +1,3 @@
+# Domain Doc 16.6: equities -15% (shorts gain).
+type: HYPOTHETICAL
+shocks: {equity_pct: -0.15}

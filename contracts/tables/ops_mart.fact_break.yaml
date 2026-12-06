@@ -1,0 +1,21 @@
+# Break fact for dashboards (P05 "Tables"); gold, overwrite partition per business_date.
+table: tessera.ops_mart.fact_break
+layer: gold
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: break_id, type: string, nullable: false}
+  - {name: recon_type, type: string, nullable: false}
+  - {name: break_type, type: string, nullable: false}
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: book_id, type: string}
+  - {name: security_id, type: string}
+  - {name: currency, type: string, nullable: false}
+  - {name: abs_diff_base, type: "decimal(38,10)", nullable: false}
+  - {name: age_bd, type: int, nullable: false}
+  - {name: age_bucket, type: string, nullable: false, doc: "0, 1, 2-5, 6-20, >20"}
+  - {name: status, type: string, nullable: false}
+  - {name: cause, type: string, doc: "predicted_cause if present, else rule_cause_hint"}
+  - {name: is_new_today, type: boolean, nullable: false}
+  - {name: is_cleared_today, type: boolean, nullable: false}

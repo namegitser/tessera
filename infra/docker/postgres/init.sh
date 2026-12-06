@@ -4,6 +4,10 @@
 #   iceberg_catalog  Iceberg REST catalog pointers
 #   secmaster        security master (Phase 01)
 #   sim              simulator fault log; the platform never gets credentials to it (decision #7)
+#   sim_eval         read-only role for tests and evaluations of the fault log (P05)
+#   ops              operational store: ops.incidents (P05; Phase 06 adds the outbox)
+#   airflow          Airflow metadata (P06)
+#   marquez          OpenLineage lineage store (P06, obs profile)
 set -euo pipefail
 
 create_db() {
@@ -19,3 +23,14 @@ SQL
 create_db iceberg_catalog iceberg "$TESSERA_PG_ICEBERG_PASSWORD"
 create_db secmaster secmaster "$TESSERA_PG_SECMASTER_PASSWORD"
 create_db sim sim "$TESSERA_PG_SIM_PASSWORD"
+create_db ops ops "$TESSERA_PG_OPS_PASSWORD"
+create_db airflow airflow "$TESSERA_PG_AIRFLOW_PASSWORD"
+create_db marquez marquez "$TESSERA_PG_MARQUEZ_PASSWORD"
+
+# Evaluations read the fault log (P05): a login role with CONNECT on `sim` only. Its SELECT grant is
+# given by the sim migrations (V2), which own the table.
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+     -v password="$TESSERA_PG_SIM_EVAL_PASSWORD" <<'SQL'
+CREATE ROLE sim_eval LOGIN PASSWORD :'password';
+GRANT CONNECT ON DATABASE sim TO sim_eval;
+SQL

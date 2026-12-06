@@ -1,0 +1,26 @@
+[project]
+name = "tessera-broker-files"
+version = "0.1.0"
+description = "Prime broker, custodian and borrower file simulators with fault injection (P05)"
+requires-python = "==3.12.*"
+dependencies = [
+    "tessera-core",
+    "tessera-faults",
+    "pyyaml",
+    "paramiko",
+    "openpyxl",
+    "confluent-kafka>=2.16.2",
+    "fastavro>=1.14.0",
+    "httpx>=0.28.1",
+]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+tessera-faults = { workspace = true }
+
+[tool.uv.build-backend]
+module-name = "broker_files"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

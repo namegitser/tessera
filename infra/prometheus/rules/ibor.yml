@@ -1,0 +1,17 @@
+# Freshness of the live positions (P04 §16; blueprint §14.3: intraday positions < 60 s behind the
+# trade stream, 99% of minutes). The Flink Redis sink exports tessera_ibor_trade_lag_ms (wall clock
+# minus the newest trade event written to Redis). Lag while no trades are waiting is idle, not
+# stale, so the alert also needs unread trade records (Kafka consumer lag).
+groups:
+  - name: ibor-freshness
+    rules:
+      - alert: IborPositionsStale
+        expr: |
+          max(flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms) > 60000
+          and on() sum(kafka_consumergroup_lag{consumergroup="tessera-positions", topic="trading.trade_events.v1"}) > 0
+        for: 1m
+        labels:
+          severity: page
+          runbook: docs/runbooks/03-ibor-stale.md
+        annotations:
+          summary: "Live positions are more than 60 s behind the trade stream"

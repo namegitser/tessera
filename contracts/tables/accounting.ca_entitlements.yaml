@@ -1,0 +1,18 @@
+# Cash owed to or by a book because of a corporate action on the business date (P03 §4): dividend
+# receivables, manufactured dividends payable on shorts, cash in lieu, merger proceeds. Unrounded;
+# the journal books them. Overwrite per date.
+table: tessera.accounting.ca_entitlements
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: ca_id, type: string, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: currency, type: string, nullable: false}
+  - {name: kind, type: string, nullable: false}
+  - {name: amount, type: "decimal(38,10)", nullable: false, doc: "positive owed to the book, negative owed by it"}
+  - {name: realised, type: "decimal(38,10)", nullable: false, doc: "realised P&L of a disposal (cash in lieu, merger)"}

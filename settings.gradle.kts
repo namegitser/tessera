@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-// Later phases add :streaming:flink-positions.
 include(":services:security-master")
 include(":simulators:trade-generator")
+include(":streaming:flink-positions") // P04: live positions (Flink 2.2, Java 17)
 include(":contracts") // Avro contract tests (schemas themselves live in contracts/avro)

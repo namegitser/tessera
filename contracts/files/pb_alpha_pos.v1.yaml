@@ -1,0 +1,19 @@
+# PB-ALPHA daily positions CSV (P05 "Inbound files"; blueprint §3.4). Settle-date basis; quantity is
+# unsigned with a long/short flag. Columns are matched BY NAME (file_contracts.check_header) before
+# anything is parsed: a renamed required column blocks the file (blueprint §7.4).
+file: pb_alpha_pos
+version: 1
+format: csv
+file_kind: POS
+name_pattern: "PB_ALPHA_POS_{yyyymmdd}.csv"
+columns:
+  - {name: account_id, type: string, required: true}
+  - {name: as_of_date, type: date, required: true}
+  - {name: id_type, type: string, required: true, doc: "CUSIP, ISIN, SEDOL or TICKER"}
+  - {name: id_value, type: string, required: true}
+  - {name: ticker, type: string, required: false}
+  - {name: quantity, type: decimal, required: true, doc: "unsigned; sign comes from long_short"}
+  - {name: long_short, type: string, required: true, doc: "L or S"}
+  - {name: price, type: decimal, required: true}
+  - {name: price_ccy, type: string, required: true}
+  - {name: market_value, type: decimal, required: true, doc: "signed (negative for shorts)"}

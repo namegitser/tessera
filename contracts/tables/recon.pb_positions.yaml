@@ -1,0 +1,25 @@
+# Counterparty holdings, typed and normalised (P05 "Tables"): PB-ALPHA and CUST-BHARAT, told apart
+# by counterparty_id. Quantity is SIGNED. Bitemporal (blueprint §5.5): a resent corrected file
+# closes the old version's known_to. External rows are aggregated per (account, instrument).
+table: tessera.recon.pb_positions
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false, doc: "statement as-of date"}
+  - {name: counterparty_id, type: string, nullable: false, doc: "PB-ALPHA, CUST-BHARAT"}
+  - {name: account_id, type: string, nullable: false, doc: "counterparty account"}
+  - {name: book_id, type: string, doc: "from config/recon/counterparty_accounts.yaml; null if unmapped"}
+  - {name: security_id, type: string, doc: "via reference.security_xref valid on business_date; null = UNMAPPED"}
+  - {name: ext_id_type, type: string, nullable: false, doc: "as reported: CUSIP, ISIN ..."}
+  - {name: ext_id_value, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false, doc: "signed"}
+  - {name: price, type: "decimal(38,10)", doc: "local currency"}
+  - {name: market_value, type: "decimal(38,10)", doc: "local currency, signed"}
+  - {name: currency, type: string, nullable: false}
+  - {name: source_file_id, type: string, nullable: false, doc: "manifest ingest_id of the file"}
+  - {name: valid_from, type: date, nullable: false, doc: "= business_date"}
+  - {name: valid_to, type: date, doc: "null (open)"}
+  - {name: known_from, type: timestamp, nullable: false, doc: "bronze _received_at"}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}

@@ -21,6 +21,16 @@ topics:
     config: retention.ms=259200000,cleanup.policy=delete
     schema: contracts/avro/market/tick.v1.avsc
     compatibility: BACKWARD
+  - name: ibor.sod_positions.v1 # P04: start-of-day baselines for the Flink positions job
+    partitions: 3
+    config: cleanup.policy=compact
+    schema: contracts/avro/ibor/sod_position.v1.avsc
+    compatibility: BACKWARD_TRANSITIVE # compacted: old versions are read forever
+  - name: ops.incidents.v1 # P06: incidents via the ops.outbox relay; 1 partition = total order
+    partitions: 1
+    config: retention.ms=7776000000,cleanup.policy=delete
+    schema: contracts/avro/ops/incident.v1.avsc
+    compatibility: BACKWARD
   - name: sandbox.hello.v1 # P00 hello world; its producer was removed in P01 S3B, topic + schema kept as an example
     partitions: 1
     config: retention.ms=86400000,cleanup.policy=delete

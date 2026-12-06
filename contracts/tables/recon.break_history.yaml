@@ -1,0 +1,16 @@
+# Break event log (P05 "Tables"). Engine events are idempotent on (break_id, business_date,
+# to_status, actor); human/agent events are appended and never touched by the engine.
+table: tessera.recon.break_history
+layer: silver
+schema_version: 1
+partitioned_by: [months(business_date)]
+columns:
+  - {name: break_id, type: string, nullable: false}
+  - {name: business_date, type: date, nullable: false}
+  - {name: event_ts, type: timestamp, nullable: false, doc: "UTC; engine events use the run's knowledge time, not the wall clock"}
+  - {name: from_status, type: string, doc: "null for the first OPEN"}
+  - {name: to_status, type: string, nullable: false}
+  - {name: actor, type: string, nullable: false, doc: "engine, a user id, or agent:<id>"}
+  - {name: reason_code, type: string, doc: "NEW_BREAK, ABSENT_ON_RERUN, ..."}
+  - {name: resolution_code, type: string}
+  - {name: note, type: string}

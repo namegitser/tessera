@@ -1,0 +1,4 @@
+# Risk-only terms of the private loans until credit.loans carries them (P07 §8).
+# ILLUSTRATIVE: the phase doc's worked example 9 assumes L1 has 4 years left, paid quarterly.
+loan_terms:
+  L1: {maturity: 2030-03-16, payments_per_year: 4, undrawn: "0"}

@@ -1,0 +1,8 @@
+# One current price per security per date per source (blueprint §7.4).
+dataset: tessera.market.prices_eod
+query: >-
+  SELECT security_id, price_date, source
+  FROM tessera.market.prices_eod
+  WHERE price_date = DATE '{business_date}' AND known_to IS NULL
+expectations:
+  - {type: expect_compound_columns_to_be_unique, column_list: [security_id, price_date, source]}

@@ -4,11 +4,12 @@ PROFILES ?= core
 comma := ,
 ALL_PROFILES := --profile core --profile batch --profile stream --profile ai --profile obs --profile edge
 COMPOSE := docker compose -f infra/docker/docker-compose.yml --env-file .env
+GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in Redis ibor:meta
 
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform kafka-trades nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break risk-mart risk-daily risk-gate risk-test catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -43,6 +44,101 @@ ingest: env-check ## fetch + land + load one source: make ingest SOURCE=fred.sof
 
 conform: env-check ## security master + bronze -> silver for one date: make conform DATE=2026-03-16
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.run --date $(DATE)
+
+conform-trades: env-check ## bronze.trades_raw -> trading.trades (bitemporal): make conform-trades [CUTOFF=2026-03-17T01:30:00Z]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.trades $(if $(CUTOFF),--cutoff $(CUTOFF),)
+
+engines: env-check ## fund engines for one date (P03): make engines DATE=2026-03-16 [STEP=lots]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.run_engines --date $(DATE) $(if $(STEP),--step $(STEP),)
+
+nav-signoff: env-check ## four-eyes NAV status: make nav-signoff DATE=… ACTION=REVIEW|SIGN_OFF|REJECT MAKER=… [CHECKER=…]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.nav_signoff --date $(DATE) --action $(ACTION) $(if $(MAKER),--maker $(MAKER),) $(if $(CHECKER),--checker $(CHECKER),)
+
+restate: env-check ## restatement check of a signed-off date (P03 §10): make restate DATE=2026-03-16 [APPROVE=1]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.run_restatement --date $(DATE) $(if $(APPROVE),--approve,)
+
+golden: ## golden-day test (P03 §12): runs the engines on tests/golden/2026-03-16 and compares to the hand-computed expected CSVs
+	JAVA_HOME=$(SPARK_JAVA_HOME) uv run pytest pipelines/tests/test_golden_day.py -q -rs
+
+recon: env-check ## daily reconciliation -> recon.breaks + break_history (P05): make recon DATE=2026-03-16 [AS_OF=2026-12-06T00:00:00+00:00]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.recon.run_recon --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),)
+
+risk-mart: env-check ## risk_mart returns + exposures (P07): make risk-mart DATE=2026-03-16 [AS_OF=…] [REBUILD=1]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.build_risk_mart --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),) $(if $(REBUILD),--rebuild,)
+
+risk-daily: env-check ## VaR/ES + backtest from risk_mart (P07): make risk-daily DATE=2026-03-17
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.risk_daily --date $(DATE)
+
+risk-gate: ## VaR model gate on the fixed panels (exit 1 = blocks a risk-model change)
+	cd ml/risk && OMP_NUM_THREADS=2 uv run python -m gate.var_backtest_gate
+
+risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
+	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
+
+fact-break: env-check ## recon.breaks -> ops_mart.fact_break for a date: make fact-break DATE=2026-03-17
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.fact_break --date $(DATE)
+
+catch-rate: env-check ## catch rate per fault type over a simulated range (runs as sim_eval): make catch-rate FROM=2026-03-02 TO=2026-03-27
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python tests/faults/catch_rate.py --from $(FROM) --to $(TO)
+
+flink-job: env-check ## build the positions job jar and submit it to the stream-profile Flink cluster (P04)
+	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
+	$(COMPOSE) exec -T flink-jobmanager flink run -d /opt/flink/usrlib/flink-positions.jar --job-version $(GIT_SHA)
+
+flink-savepoint: env-check ## stop the running positions job with a savepoint (P04 step 15); prints its path
+	$(COMPOSE) exec -T flink-jobmanager bash -c 'flink stop --savepointPath s3://flink/savepoints $$(flink list -r 2>/dev/null | grep tessera-positions | head -1 | cut -d" " -f4)'
+
+flink-resume: env-check ## rebuild and resume the job from a savepoint: make flink-resume SAVEPOINT=s3://flink/savepoints/savepoint-…
+	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
+	$(COMPOSE) exec -T flink-jobmanager flink run -d -s $(SAVEPOINT) /opt/flink/usrlib/flink-positions.jar --job-version $(GIT_SHA)
+
+broker-files: env-check ## PB-ALPHA + CUST-BHARAT files for a date (P05): make broker-files D=2026-03-16 [DELIVER=1] [LATE=1] [DRIFT=RENAME_COLUMN]
+	set -a && . ./.env && set +a && uv run --package tessera-broker-files python -m broker_files.run --date $(D) $(if $(DELIVER),--deliver,) $(if $(LATE),--deliver-late,) $(if $(DRIFT),--force-drift $(DRIFT),)
+
+borrower-files: ## borrower financials workbooks for a quarter (P05): make borrower-files Q=2026Q1
+	uv run --package tessera-broker-files python -m broker_files.borrower --quarter $(Q)
+
+sftp-fetch: env-check ## fetch one counterparty's delivery from SFTP into landing + manifest: make sftp-fetch SOURCE=pb_alpha D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.sftp_fetch --source $(SOURCE) --date $(D)
+
+check-deliveries: env-check ## MISSING / LATE deliveries against contracts/files/expected_deliveries.yaml: make check-deliveries D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.sftp_fetch --check-deliveries --date $(D)
+
+custodian-bronze: env-check ## fetched CUST-BHARAT statements -> bronze (layout + trailer checks): make custodian-bronze D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.load_custodian_bronze --date $(D)
+
+recon-external: env-check ## custodian bronze -> recon.pb_positions / pb_cash: make recon-external D=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.recon_external --date $(D)
+
+borrower-bronze: env-check ## land + load a quarter's borrower workbooks: make borrower-bronze Q=2026Q1
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ingest.load_borrower_bronze --quarter $(Q)
+
+borrower-financials: env-check ## borrower bronze -> credit.borrower_financials (recomputed ratios): make borrower-financials Q=2026Q1
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.conform.borrower_financials --quarter $(Q)
+
+flink-drill: env-check ## exactly-once failure drill (P04 step 14): kills the TaskManager twice during a replay
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python tests/acceptance/phase04/failure_drill.py $(if $(DATE),$(DATE),2026-03-16)
+
+ibor-abor-check: env-check ## nightly IBOR-ABOR consistency check (P04 step 16): make ibor-abor-check DATE=2026-03-16
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.ibor_abor_check --date $(DATE)
+
+gate: env-check ## run a quality gate (P06): make gate GATE=GATE_1 DATE=2026-03-16 (exit 2 = blocked)
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.quality.gate --gate $(GATE) --date $(DATE)
+
+incident-relay: env-check ## publish ops.outbox to Kafka ops.incidents.v1 (P06; loop, Ctrl-C to stop) [ONCE=1]
+	set -a && . ./.env && set +a && PYTHONPATH=pipelines uv run python -m spark_jobs.ops.incident_relay $(if $(ONCE),--once,)
+
+late-trade-listener: env-check ## late trades -> meta.restatement_requests -> restatement DAG (P06; Ctrl-C to stop)
+	set -a && . ./.env && set +a && PYTHONPATH=pipelines uv run python -m spark_jobs.ops.late_trade_listener
+
+sod: env-check ## start-of-day positions for the IBOR (P04): make sod DATE=2026-03-16 [FROM_SEED=1]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.build_sod_positions --date $(DATE) $(if $(FROM_SEED),--from-seed,)
+
+ticks: env-check ## publish a day's intraday ticks to Kafka: make ticks D=2026-03-16 [SPEED=60] [LIMIT=30]
+	set -a && . ./.env && set +a && uv run --package tessera-tick-replayer python -m tick_replayer.publish --date $(D) --speed $(if $(SPEED),$(SPEED),60) $(if $(LIMIT),--limit $(LIMIT),)
+
+maintenance: env-check ## Iceberg compaction, snapshot expiry (30 d), orphan cleanup, manifest rewrite on every table
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.maintenance.iceberg_maintenance
 
 nport: env-check ## SEC N-PORT seed filings (sim.yaml) -> bronze.nport_holdings: make nport DATE=2025-12-31
 	@set -a && . ./.env && set +a && export PYTHONPATH=pipelines && \
@@ -85,3 +181,8 @@ generate: env-check ## make generate D=2026-03-16, or ARGS="--from 2026-03-16 --
 
 compaction-demo: env-check ## watch a compacted topic drop old versions (~3 min, needs `make schemas`)
 	bash infra/docker/kafka/compaction-demo.sh
+
+dag-test: ## DAG specs in a throwaway Airflow 3.3.1 env (never in uv.lock, decision #27)
+	UV_CONSTRAINT=infra/docker/airflow/constraints-3.12.txt uv run --no-project --python 3.12 \
+	  --with-requirements infra/docker/airflow/requirements.txt --with pytest \
+	  pytest tests/dags -q -p no:cacheprovider -c /dev/null --rootdir .

@@ -1,0 +1,20 @@
+# Daily total returns per security on the union US+India calendar (P07 §1; blueprint §8.1, §5.4).
+# Statistics are DOUBLE, money DECIMAL (ADR 0018). Replaced per business date by build_risk_mart.
+table: tessera.risk_mart.returns_daily
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+sort_by: [security_id]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: return_local, type: double, nullable: false, doc: "total return (split and dividend adjusted) in the security's currency"}
+  - {name: return_fx, type: double, nullable: false, doc: "return of 1 unit of the currency in USD; 0 for USD"}
+  - {name: return_base, type: double, nullable: false, doc: "(1 + local)(1 + fx) - 1"}
+  - {name: adj_factor, type: "decimal(38,10)", nullable: false, doc: "cumulative split/dividend factor since the first close"}
+  - {name: price_source, type: string}
+  - {name: price_quality, type: string, doc: "OK, HOLIDAY, STALE:<n>d (a stale price fakes a zero return)"}
+  - {name: is_filled, type: boolean, nullable: false, doc: "no close that day: return set to 0"}
+  - {name: known_from, type: timestamp, nullable: false, doc: "knowledge time of the price used"}

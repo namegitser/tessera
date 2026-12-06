@@ -306,10 +306,18 @@ def main() -> None:
 
 
 def _record_run(
-    spark: SparkSession, run_id: str, job: str, business_date: date, started: datetime, status: str
+    spark: SparkSession,
+    run_id: str,
+    job: str,
+    business_date: date,
+    started: datetime,
+    status: str,
+    knowledge_cutoff: datetime | None = None,
 ) -> None:
     """One row in meta.job_runs (contract: meta.job_runs.yaml); P06 fills the Airflow columns."""
     from datetime import UTC
+
+    from spark_jobs.common.run_context import airflow_ids
 
     ended = datetime.now(UTC)
     values = {
@@ -320,7 +328,10 @@ def _record_run(
         "started_at": started,
         "ended_at": ended,
         "duration_s": (ended - started).total_seconds(),
+        "knowledge_cutoff": knowledge_cutoff,  # k the run used (ADR 0013); P03 copies it to NAV
     }
+    ids = airflow_ids()  # the Airflow task running this job (P06), when there is one
+    values |= {k: ids[k] for k in ("dag_id", "task_id", "try_number")}
     # Build the row with the table's FULL schema: columns this job doesn't know (dag_id, task_id,
     # ... filled by Airflow from P06) are null. Iceberg rejects an append that omits columns.
     schema = spark.table("tessera.meta.job_runs").schema

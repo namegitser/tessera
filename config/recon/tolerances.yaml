@@ -1,0 +1,22 @@
+# Reconciliation tolerances (blueprint §6.6; P05 deep dive §8, §10). Values are STRINGS, read as
+# Decimal: Decimal("0.0001") is exact, Decimal(0.0001) carries a binary float error.
+# "price 0.01% or 1 cent; MV USD 5 or 0.01%" is read as "within EITHER threshold, so the larger
+# applies"; percentages are measured against the fund's value (ADR 0016). Bump `version` on any
+# change: every break row records the version it was judged with.
+version: "2026-12-06.1"
+positions:
+  default:
+    qty_abs: "0"            # whole shares for equities
+    px_pct: "0.0001"        # 0.01% of the fund price
+    px_abs: "0.01"          # 1 cent, in the price currency
+    mv_abs_base: "5.00"     # USD
+    mv_pct: "0.0001"        # 0.01% of the fund market value
+  # Per asset class overrides go here, e.g. fund units held to 3 dp:
+  # FUND: {qty_abs: "0.001", px_pct: "0.0001", px_abs: "0.01", mv_abs_base: "5.00", mv_pct: "0.0001"}
+cash:
+  balance_abs_base: "1.00"            # USD equivalent
+  movement_value_date_window_bd: 2    # tier 3: value date within +-2 business days
+transactions:
+  qty_abs: "0"
+  subset_cap: 12                      # n:1 search: at most 2^12 subsets per broker row
+split_hint_window_bd: 3               # MISSED_CORP_ACTION: ex_date in [D-3, D] business days

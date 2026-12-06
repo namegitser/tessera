@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import functions as func
 
 # docs/conventions.md "Bronze tables" (decision #68: physical _ingest_date, identity partitions).
 BRONZE_METADATA: tuple[tuple[str, str, bool, str], ...] = (
@@ -59,17 +60,49 @@ def load_source_contract(path: Path) -> SourceContract:
     )
 
 
+def contract_columns(contract: dict[str, Any]) -> list[tuple[str, str, bool, str]]:
+    """(name, type, nullable, doc) of every column the table has, bronze metadata included."""
+    columns = list(BRONZE_METADATA) if contract["layer"] == "bronze" else []
+    for c in contract["columns"]:
+        columns.append((c["name"], c["type"], bool(c.get("nullable", True)), str(c.get("doc", ""))))
+    return columns
+
+
+def frame_problems(df: DataFrame, contract: dict[str, Any]) -> list[str]:
+    """The runtime half of the contract validator (P06 deep dive §10; the PUBLISH gate): the
+    slice's columns, types, NOT NULL columns and `allowed` values against its contract."""
+    expected = {name: (type_, nullable) for name, type_, nullable, _ in contract_columns(contract)}
+    actual = {f.name: f.dataType.simpleString() for f in df.schema.fields}
+    problems = [f"missing column {c}" for c in expected if c not in actual]
+    problems += [f"unexpected column {c}" for c in actual if c not in expected]
+    for c, (type_, nullable) in expected.items():
+        if c not in actual:
+            continue
+        if actual[c] != type_:
+            problems.append(f"column {c}: type {actual[c]}, contract says {type_}")
+        if not nullable and (nulls := df.where(func.col(c).isNull()).count()):
+            problems.append(f"{c}: {nulls} null(s) in a NOT NULL column")
+    for spec in contract["columns"]:
+        if "allowed" in spec and spec["name"] in actual:
+            outside = df.where(~func.col(spec["name"]).isin(*spec["allowed"]))
+            if n := outside.count():
+                values = outside.select(spec["name"]).limit(5).collect()
+                sample = sorted({str(r[0]) for r in values})
+                problems.append(f"{spec['name']}: {n} value(s) outside allowed, e.g. {sample}")
+    return problems
+
+
 def table_ddl(contract: dict[str, Any]) -> str:
     """CREATE TABLE IF NOT EXISTS statement for one table contract."""
-    columns: list[tuple[str, str, bool, str]] = []
+    columns = contract_columns(contract)
     partitions: list[str] = list(contract.get("partitioned_by", []))
     properties = {"format-version": "2"}
     if contract["layer"] == "bronze":
-        columns += BRONZE_METADATA
         partitions = list(BRONZE_PARTITIONS)
         properties |= BRONZE_PROPERTIES
-    for c in contract["columns"]:
-        columns.append((c["name"], c["type"], bool(c.get("nullable", True)), str(c.get("doc", ""))))
+    properties |= {
+        k: str(v) for k, v in contract.get("properties", {}).items()
+    }  # e.g. merge-on-read
     cols = ",\n  ".join(
         f"{name} {type_}{'' if nullable else ' NOT NULL'}"
         + (f" COMMENT '{_quote(doc)}'" if doc else "")
@@ -91,6 +124,12 @@ def create_tables(spark: SparkSession, tables_dir: Path) -> list[str]:
         namespace = contract["table"].rsplit(".", 1)[0]
         spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {namespace}")
         spark.sql(table_ddl(contract))
+        if contract.get("properties"):  # also on tables created before the property existed
+            props = ", ".join(f"'{k}'='{v}'" for k, v in sorted(contract["properties"].items()))
+            spark.sql(f"ALTER TABLE {contract['table']} SET TBLPROPERTIES ({props})")
+        if contract.get("sort_by"):  # blueprint §5.7; re-applying the same order is a no-op
+            columns = ", ".join(contract["sort_by"])
+            spark.sql(f"ALTER TABLE {contract['table']} WRITE ORDERED BY {columns}")
         names.append(contract["table"])
     return names
 

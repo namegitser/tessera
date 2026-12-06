@@ -1,0 +1,18 @@
+# Double-entry journal, one row per entry line (P03 §5). Booked amounts (0.01). Overwrite per date.
+table: tessera.accounting.journal_entries
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: entry_id, type: string, nullable: false, doc: "deterministic: event type + source id"}
+  - {name: line_no, type: int, nullable: false}
+  - {name: book_id, type: string}
+  - {name: account_code, type: string, nullable: false}
+  - {name: debit, type: "decimal(38,10)", nullable: false, doc: "base currency (USD)"}
+  - {name: credit, type: "decimal(38,10)", nullable: false, doc: "base currency (USD)"}
+  - {name: currency, type: string, nullable: false, doc: "local currency of the event"}
+  - {name: event_type, type: string, nullable: false}
+  - {name: source_id, type: string, doc: "trade_id, ca_id, loan id, security id"}

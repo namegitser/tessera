@@ -1,0 +1,22 @@
+# Counterparty cash balances (BAL) and movements (MOV), typed (P05 "Tables"). Bitemporal.
+table: tessera.recon.pb_cash
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: account_id, type: string, nullable: false}
+  - {name: book_id, type: string}
+  - {name: record_type, type: string, nullable: false, doc: "BAL or MOV"}
+  - {name: currency, type: string, nullable: false}
+  - {name: amount, type: "decimal(38,10)", nullable: false, doc: "signed"}
+  - {name: value_date, type: date, nullable: false}
+  - {name: movement_type, type: string, nullable: false, doc: "CLOSING for BAL; '' when not sent"}
+  - {name: reference, type: string, nullable: false, doc: "'' when not sent (part of the key)"}
+  - {name: source_file_id, type: string, nullable: false}
+  - {name: valid_from, type: date, nullable: false}
+  - {name: valid_to, type: date}
+  - {name: known_from, type: timestamp, nullable: false}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}

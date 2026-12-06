@@ -44,3 +44,31 @@ def test_mid_session_variance_is_sigma_squared_over_four() -> None:
     ]
     expected = sigma**2 / 4
     assert abs(statistics.variance(mids) - expected) / expected < 0.10
+
+
+# ---- P04 step 2: Hypothesis property ------------------------------------------------------------
+from hypothesis import given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+
+@settings(max_examples=60, deadline=None)
+@given(
+    st.integers(500, 500_000),  # prev close in cents
+    st.integers(500, 500_000),  # close in cents
+    st.floats(min_value=0.005, max_value=0.08),  # daily sigma
+    st.integers(0, 2**31),
+)
+def test_path_starts_near_the_previous_close_and_ends_at_the_close(
+    prev: int, close: int, sigma: float, seed: int
+) -> None:
+    import math
+    from decimal import Decimal
+
+    from tick_replayer.bridge import bridge_path
+
+    p0, p1 = Decimal(prev) / 100, Decimal(close) / 100
+    path = bridge_path(p0, p1, sigma, 780, Decimal("0.01"), seed)
+
+    assert path[0] == p0 and path[-1] == p1  # exact endpoints
+    first_move = abs(math.log(float(path[1])) - math.log(float(p0)))
+    assert first_move <= 5 * sigma + 0.01  # within 5 sigma (plus one tick of grid rounding)

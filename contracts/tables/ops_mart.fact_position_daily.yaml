@@ -1,0 +1,17 @@
+# Gold: positions per book and security per day (P03 §11). Overwrite per date.
+table: tessera.ops_mart.fact_position_daily
+layer: gold
+schema_version: 1
+partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false}
+  - {name: mv_local, type: "decimal(38,10)"}
+  - {name: mv_base, type: "decimal(38,10)"}
+  - {name: unrealised_base, type: "decimal(38,10)"}
+  - {name: price_source, type: string}
+  - {name: price_quality, type: string}

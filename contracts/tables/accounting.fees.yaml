@@ -1,0 +1,14 @@
+# Fees per share class and type on each business date (P03 §8). Overwrite per date.
+table: tessera.accounting.fees
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+properties:
+  write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: share_class_id, type: string, nullable: false}
+  - {name: fee_type, type: string, nullable: false, doc: "MGMT_FEE or PERF_FEE"}
+  - {name: accrued_today, type: "decimal(38,10)", nullable: false, doc: "PERF_FEE may be negative (reversal)"}
+  - {name: accrued_balance, type: "decimal(38,10)", doc: "PERF_FEE balance (never below 0)"}
+  - {name: hwm_per_share, type: "decimal(38,10)"}
