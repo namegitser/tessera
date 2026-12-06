@@ -172,3 +172,44 @@ def test_review_decisions_resume_the_thread_and_post_once(db: str) -> None:
             (doc,),
         ).fetchall()
         assert events == [("REVIEW_CORRECT", "daniel"), ("REVIEW_CORRECT", "daniel")]
+
+
+def test_nav_signoff_is_maker_checker(db: str) -> None:
+    """Step 20: Arjun reviews, his sign-off gets 409, the finance lead signs; HOLD needs reasons."""
+    client = TestClient(app)
+    day, book = "2026-03-16", "BOOK-" + os.urandom(3).hex()
+    body = {"nav_version": 1, "recommendation": "SIGN_OFF"}
+    assert (
+        client.post(
+            f"/v1/nav/{day}/{book}/signoff", json=body, headers=token(client, "finance_lead")
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            f"/v1/nav/{day}/{book}/review", json=body, headers=token(client, "arjun")
+        ).json()["status"]
+        == "REVIEWED"
+    )
+    assert (
+        client.post(
+            f"/v1/nav/{day}/{book}/signoff", json=body, headers=token(client, "arjun")
+        ).status_code
+        == 409
+    )
+    ok = client.post(
+        f"/v1/nav/{day}/{book}/signoff", json=body, headers=token(client, "finance_lead")
+    )
+    assert ok.json()["status"] == "SIGNED_OFF"
+    hold = {"nav_version": 1, "recommendation": "HOLD"}
+    client.post(f"/v1/nav/{day}/{book}-H/review", json=hold, headers=token(client, "arjun"))
+    no_reason = client.post(
+        f"/v1/nav/{day}/{book}-H/signoff", json=hold, headers=token(client, "finance_lead")
+    )
+    assert no_reason.status_code == 422
+    with_reason = client.post(
+        f"/v1/nav/{day}/{book}-H/signoff",
+        headers=token(client, "finance_lead"),
+        json=hold | {"override_reason": "stale price confirmed with the vendor"},
+    )
+    assert with_reason.json()["status"] == "SIGNED_OFF"
