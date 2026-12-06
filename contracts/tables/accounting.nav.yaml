@@ -2,7 +2,7 @@
 # replaces a DRAFT/REVIEWED version; a SIGNED_OFF one is never overwritten (restatement adds n+1).
 table: tessera.accounting.nav
 layer: silver
-schema_version: 1
+schema_version: "1.1"  # 1.1: nav_status allowed values (P06)
 partitioned_by: [business_date]
 properties:
   write.wap.enabled: "true"  # restatements write to a branch (P03 §10)
@@ -15,7 +15,7 @@ columns:
   - {name: shares_outstanding, type: "decimal(38,10)", nullable: false, doc: "4 dp policy"}
   - {name: nav_per_share, type: "decimal(38,10)", nullable: false, doc: "4 dp, HALF_UP"}
   - {name: daily_return, type: "decimal(38,10)", doc: "7 dp; null on the first NAV"}
-  - {name: nav_status, type: string, nullable: false, doc: "DRAFT, REVIEWED, SIGNED_OFF, RESTATED"}
+  - {name: nav_status, type: string, nullable: false, allowed: [DRAFT, REVIEWED, SIGNED_OFF, RESTATED]}
   - {name: maker, type: string}
   - {name: checker, type: string}
   - {name: knowledge_cutoff, type: timestamp, nullable: false, doc: "k of the run (ADR 0013)"}

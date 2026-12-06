@@ -1,0 +1,12 @@
+# NSE closes for D, restricted to our universe (the bhavcopy lists every instrument in India).
+dataset: tessera.bronze.vendor_prices_in
+query: >-
+  SELECT b.ISIN, CAST(b.ClsPric AS DECIMAL(38,10)) AS close
+  FROM tessera.bronze.vendor_prices_in b
+  JOIN tessera.reference.security_xref x
+    ON x.id_type = 'ISIN' AND x.id_value = b.ISIN AND x.valid_from <= DATE '{business_date}'
+   AND (x.valid_to IS NULL OR x.valid_to > DATE '{business_date}')
+  WHERE b._source = 'nse.bhavcopy' AND b._business_date = DATE '{business_date}'
+expectations:
+  - {type: expect_column_values_to_not_be_null, column: close}
+  - {type: expect_column_values_to_be_between, column: close, min_value: 0, strict_min: true}

@@ -1,0 +1,10 @@
+# Current silver prices for D (the latest knowledge of each price).
+dataset: tessera.market.prices_eod
+query: >-
+  SELECT security_id, close_price, currency
+  FROM tessera.market.prices_eod
+  WHERE price_date = DATE '{business_date}' AND known_to IS NULL
+expectations:
+  - {type: expect_column_values_to_not_be_null, column: security_id}
+  - {type: expect_column_values_to_be_between, column: close_price, min_value: 0, strict_min: true}
+  - {type: expect_column_values_to_be_in_set, column: currency, value_set: [USD, INR]}

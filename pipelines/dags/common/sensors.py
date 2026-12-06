@@ -22,11 +22,16 @@ from common.spark_task import job_env, job_home, job_python
 def cutoff_passed(context: Any, cutoff: time) -> pendulum.DateTime | None:
     """The cut-off instant if it has passed for this run's business date, else None. A replay of
     history (conf {"replay": true}: backfills, `airflow dags test` of a past date) never hits a
-    wall-clock cut-off that passed long ago; it only waits for the data."""
-    if (context["dag_run"].conf or {}).get("replay"):
+    wall-clock cut-off that passed long ago; it only waits for the data. A drill sets the instant
+    itself (conf {"cutoff_at": "<ISO 8601>"}, P06 step 14), which wins over both."""
+    conf = context["dag_run"].conf or {}
+    if conf.get("cutoff_at"):
+        at = pendulum.parse(conf["cutoff_at"])
+    elif conf.get("replay"):
         return None
-    bd = resolve_business_date(context["dag_run"])
-    at = pendulum.datetime(bd.year, bd.month, bd.day, cutoff.hour, cutoff.minute, tz=FUND_TZ)
+    else:
+        bd = resolve_business_date(context["dag_run"])
+        at = pendulum.datetime(bd.year, bd.month, bd.day, cutoff.hour, cutoff.minute, tz=FUND_TZ)
     return at if pendulum.now(FUND_TZ) > at else None
 
 
@@ -40,8 +45,8 @@ class CutoffSFTPSensor(SFTPSensor):
         self.cutoff = cutoff
 
     def poke(self, context: Any) -> Any:
-        if cutoff_passed(context, self.cutoff):
-            raise AirflowFailException(f"{self.path} missing at the {self.cutoff} cut-off")
+        if at := cutoff_passed(context, self.cutoff):
+            raise AirflowFailException(f"{self.path} missing at the cut-off ({at})")
         return super().poke(context)
 
 
@@ -60,8 +65,8 @@ class JobSensor(BaseSensorOperator):
         self.module, self.args, self.cutoff = module, list(args), cutoff
 
     def poke(self, context: Any) -> bool:
-        if self.cutoff and cutoff_passed(context, self.cutoff):
-            raise AirflowFailException(f"{self.task_id}: not met by the {self.cutoff} cut-off")
+        if self.cutoff and (at := cutoff_passed(context, self.cutoff)):
+            raise AirflowFailException(f"{self.task_id}: not met by the cut-off ({at})")
         result = subprocess.run(  # noqa: S603 (fixed interpreter and module)
             [job_python(), "-m", self.module, *self.args],
             capture_output=True,

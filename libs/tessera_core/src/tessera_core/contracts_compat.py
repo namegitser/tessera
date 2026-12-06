@@ -12,12 +12,18 @@ Table contracts (`schema_version` is MAJOR or MAJOR.MINOR):
   made NOT NULL, a NOT NULL column added, the partition spec or layer changed;
 - additive (needs a higher version, a minor bump is enough): a nullable column added;
 - anything else (docs, comments, sort order, properties) needs no bump.
+`allowed` (an enum of values, P06 §10): a value added is breaking (conservative Tessera rule:
+consumers with exhaustive matches break); the constraint dropped is breaking; a constraint added or
+values removed is additive (a stricter guarantee).
+Every table contract is also linted (lint_table): required keys, known types, no duplicate
+columns, partition columns that exist, `allowed` as a list.
 Source contracts: a change to columns, required columns or format changes how vendor bytes are
 read, so it needs a higher schema_version (that is what turns a layout change into a loud failure).
 A deleted contract is always an error: deprecate it instead.
 """
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,6 +32,41 @@ from typing import Any
 import yaml
 
 KINDS = ("tables", "sources")
+REQUIRED = ("table", "layer", "schema_version", "columns")
+SIMPLE_TYPES = {"string", "int", "bigint", "double", "boolean", "date", "timestamp", "binary"}
+COMPLEX_TYPE = re.compile(r"decimal\(\d+,\d+\)|map<\w+,\w+>|array<\w+>")
+# months(price_date) -> price_date; bucket(16, security_id) -> security_id; plain column -> itself
+PARTITION = re.compile(r"\w+\((?:\d+,\s*)?(\w+)\)|(\w+)")
+
+
+def lint_table(contract: dict[str, Any]) -> list[str]:
+    """Problems with one table contract on its own (empty list = well-formed)."""
+    missing = [k for k in REQUIRED if k not in contract]
+    if missing:
+        return [f"missing keys {missing}"]
+    problems, seen = [], set()
+    for c in contract["columns"]:
+        name, type_ = c.get("name"), str(c.get("type"))
+        if name in seen:
+            problems.append(f"duplicate column '{name}'")
+        seen.add(name)
+        if type_ not in SIMPLE_TYPES and not COMPLEX_TYPE.fullmatch(type_):
+            problems.append(f"column '{name}': unknown type '{type_}'")
+        if "allowed" in c and not isinstance(c["allowed"], list):
+            problems.append(f"column '{name}': allowed must be a list")
+    if contract["layer"] != "bronze":  # bronze partitions on its metadata columns (conventions)
+        # Re-join first: YAML's flow list splits "bucket(16, security_id)" at its comma, and
+        # table_ddl joins the pieces back the same way.
+        joined = ", ".join(str(s) for s in contract.get("partitioned_by", []))
+        for match in PARTITION.finditer(joined):
+            column = match.group(1) or match.group(2)
+            if column not in seen:
+                problems.append(f"partition column '{column}' unknown")
+    try:
+        version(contract)
+    except ValueError:
+        problems.append(f"schema_version {contract['schema_version']!r} is not MAJOR[.MINOR]")
+    return problems
 
 
 def version(contract: dict[str, Any]) -> tuple[int, int]:
@@ -50,6 +91,9 @@ def check_table(name: str, old: dict[str, Any], new: dict[str, Any]) -> list[str
             breaking.append(f"column '{col}' type {spec['type']} -> {after[col]['type']}")
         if spec.get("nullable", True) and not after[col].get("nullable", True):
             breaking.append(f"column '{col}' became NOT NULL")
+        breaking_, additive_ = _allowed_change(spec.get("allowed"), after[col].get("allowed"))
+        breaking += [f"column '{col}' {msg}" for msg in breaking_]
+        additive += [f"column '{col}' {msg}" for msg in additive_]
     for col, spec in after.items():
         if col not in before:
             if spec.get("nullable", True):
@@ -60,6 +104,20 @@ def check_table(name: str, old: dict[str, Any], new: dict[str, Any]) -> list[str
         if old.get(key) != new.get(key):
             breaking.append(f"{key} {old.get(key)} -> {new.get(key)}")
     return _verdict(name, old, new, breaking, additive)
+
+
+def _allowed_change(was: list[Any] | None, now: list[Any] | None) -> tuple[list[str], list[str]]:
+    """(breaking, additive) for a column's `allowed` list going from `was` to `now`."""
+    if was is None and now is None:
+        return [], []
+    if now is None:
+        return ["allowed values dropped"], []
+    if was is None:
+        return [], ["allowed values restricted"]
+    added, removed = set(now) - set(was), set(was) - set(now)
+    if added:
+        return [f"allowed values added {sorted(added)}"], []
+    return [], (["allowed values restricted"] if removed else [])
 
 
 def check_source(name: str, old: dict[str, Any], new: dict[str, Any]) -> list[str]:
@@ -117,10 +175,12 @@ def check_repo(repo: Path, base: str) -> list[str]:
                 problems.append(f"{path}: contract deleted (deprecate it instead)")
         for file in sorted((repo / "contracts" / kind).glob("*.yaml")):
             rel = str(file.relative_to(repo))
+            new: dict[str, Any] = yaml.safe_load(file.read_text(encoding="utf-8"))
+            if kind == "tables":
+                problems += [f"{rel}: {p}" for p in lint_table(new)]
             old = _at_base(base, rel)
             if old is None:
                 continue  # a new contract: nothing to be compatible with
-            new: dict[str, Any] = yaml.safe_load(file.read_text(encoding="utf-8"))
             check = check_table if kind == "tables" else check_source
             problems += check(rel, old, new)
     return problems

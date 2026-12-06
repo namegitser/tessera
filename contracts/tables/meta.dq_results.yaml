@@ -1,7 +1,7 @@
 # One row per check per run (P06 "Tables"; created in P02 per open question #61).
 table: tessera.meta.dq_results
 layer: meta
-schema_version: 1
+schema_version: "1.1"  # 1.1: allowed values for gate, severity, status (P06)
 partitioned_by: [months(business_date)]
 columns:
   - {name: dq_result_id, type: string, nullable: false}
@@ -10,12 +10,12 @@ columns:
   - {name: task_id, type: string}
   - {name: run_id, type: string}
   - {name: try_number, type: int}
-  - {name: gate, type: string, doc: "GATE_1, GATE_2, NAV_RESIDUAL, PUBLISH"}
+  - {name: gate, type: string, allowed: [GATE_1, GATE_2, NAV_RESIDUAL, PUBLISH]}
   - {name: check_family, type: string, doc: "STRUCTURE, COMPLETENESS, VALIDITY, UNIQUENESS, FRESHNESS, CONSISTENCY, REASONABLENESS, ACCOUNTING"}
   - {name: check_name, type: string, nullable: false}
   - {name: dataset, type: string}
-  - {name: severity, type: string, doc: "BLOCK or WARN"}
-  - {name: status, type: string, nullable: false, doc: "PASS, FAIL, ERROR"}
+  - {name: severity, type: string, allowed: [BLOCK, WARN]}
+  - {name: status, type: string, nullable: false, allowed: [PASS, FAIL, ERROR]}
   - {name: observed_value, type: string, doc: "JSON"}
   - {name: unexpected_count, type: bigint}
   - {name: unexpected_sample, type: string, doc: "JSON, at most 20 keys"}

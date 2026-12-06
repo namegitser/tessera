@@ -1,0 +1,9 @@
+# One close per symbol per date within one landed file (a corrected re-delivery is a new
+# _ingest_id; conform keeps the latest knowledge).
+dataset: tessera.bronze.vendor_prices_us
+query: >-
+  SELECT _ingest_id, symbol, date
+  FROM tessera.bronze.vendor_prices_us
+  WHERE _source = 'yfinance.us_eod' AND _business_date = DATE '{business_date}'
+expectations:
+  - {type: expect_compound_columns_to_be_unique, column_list: [_ingest_id, symbol, date]}

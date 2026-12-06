@@ -71,3 +71,48 @@ def test_cutoff_applies_to_live_runs_but_not_replays() -> None:
     assert cutoff_passed({"dag_run": replay}, time(21, 0)) is None
     future = run({"business_date": "2099-01-02"})
     assert cutoff_passed({"dag_run": future}, time(21, 0)) is None
+
+
+def test_drill_cutoff_wins_over_replay() -> None:
+    """P06 step 14: conf cutoff_at sets the cut-off instant, even on a replay."""
+    from datetime import time
+
+    from common.sensors import cutoff_passed
+
+    passed = run({"business_date": "2026-03-16", "replay": True, "cutoff_at": "2026-01-01T00:00Z"})
+    assert cutoff_passed({"dag_run": passed}, time(21, 0)) is not None
+    later = run({"business_date": "2026-03-16", "cutoff_at": "2099-01-01T00:00Z"})
+    assert cutoff_passed({"dag_run": later}, time(21, 0)) is None
+
+
+class _TI:
+    dag_id, task_id, run_id, try_number = "eod_close", "gate_1_inputs", "manual__x", 2
+
+
+def test_job_gets_the_task_identity() -> None:
+    from common.spark_task import task_env
+
+    assert task_env({"ti": _TI()}) == {
+        "TESSERA_DAG_ID": "eod_close",
+        "TESSERA_TASK_ID": "gate_1_inputs",
+        "TESSERA_RUN_ID": "manual__x",
+        "TESSERA_TRY_NUMBER": "2",
+    }
+
+
+def test_failure_callback_severity_and_gate_exception() -> None:
+    from common.callbacks import incident_command
+    from common.sensors import JobSensor
+
+    dag_run = run({"business_date": "2026-03-16"})
+    sensor = JobSensor(task_id="s", module="spark_jobs.ops.status")
+    cmd = incident_command({"task": sensor, "ti": _TI(), "dag_run": dag_run, "exception": None})
+    assert cmd is not None and cmd[cmd.index("--severity") + 1] == "SEV2"
+    assert cmd[cmd.index("--date") + 1] == "2026-03-16"
+
+    gate = JobOperator(task_id="g", module="spark_jobs.quality.gate", retries=0)
+    blocked = {"task": gate, "ti": _TI(), "dag_run": dag_run, "exception": AirflowFailException()}
+    assert incident_command(blocked) is None  # the gate already opened one incident per check
+    crashed = blocked | {"exception": AirflowException("exit 1")}
+    cmd = incident_command(crashed)
+    assert cmd is not None and cmd[cmd.index("--severity") + 1] == "SEV1"

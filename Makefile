@@ -9,7 +9,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -109,6 +109,12 @@ flink-drill: env-check ## exactly-once failure drill (P04 step 14): kills the Ta
 
 ibor-abor-check: env-check ## nightly IBOR-ABOR consistency check (P04 step 16): make ibor-abor-check DATE=2026-03-16
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.ibor_abor_check --date $(DATE)
+
+gate: env-check ## run a quality gate (P06): make gate GATE=GATE_1 DATE=2026-03-16 (exit 2 = blocked)
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.quality.gate --gate $(GATE) --date $(DATE)
+
+incident-relay: env-check ## publish ops.outbox to Kafka ops.incidents.v1 (P06; loop, Ctrl-C to stop) [ONCE=1]
+	set -a && . ./.env && set +a && PYTHONPATH=pipelines uv run python -m spark_jobs.ops.incident_relay $(if $(ONCE),--once,)
 
 sod: env-check ## start-of-day positions for the IBOR (P04): make sod DATE=2026-03-16 [FROM_SEED=1]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.build_sod_positions --date $(DATE) $(if $(FROM_SEED),--from-seed,)
