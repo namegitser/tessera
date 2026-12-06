@@ -3,7 +3,7 @@ name = "tessera"
 version = "0.0.0"
 description = "Tessera — investment data and AI operations platform (workspace root)"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder", "tessera-faults", "tessera-broker-files", "tessera-risk"]
+dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder", "tessera-faults", "tessera-broker-files", "tessera-risk", "tessera-features"]
 
 [dependency-groups]
 dev = [
@@ -24,7 +24,7 @@ dev = [
 package = false # the root is a virtual project: it only ties the workspace together
 
 [tool.uv.workspace]
-members = ["libs/tessera_core", "pipelines", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed", "simulators/faults", "simulators/broker-files", "ml/risk"]
+members = ["libs/tessera_core", "pipelines", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed", "simulators/faults", "simulators/broker-files", "ml/risk", "ml/features"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
@@ -35,6 +35,7 @@ tessera-faults = { workspace = true }
 tessera-broker-files = { workspace = true }
 tessera-seed-builder = { workspace = true }
 tessera-risk = { workspace = true }
+tessera-features = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -44,7 +45,7 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
 
 [tool.ruff.lint.isort]
-known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk", "gate"]
+known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk", "tessera_features", "gate"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
@@ -56,7 +57,7 @@ known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs
 
 [tool.mypy]
 strict = true
-mypy_path = "pipelines:pipelines/tests:ml/risk" # pipeline modules import as extractors.*, spark_jobs.*
+mypy_path = "pipelines:pipelines/tests:ml/risk:ml/features" # pipeline modules import as extractors.*, spark_jobs.*
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
@@ -64,8 +65,8 @@ module = ["sklearn.*"] # scikit-learn ships no type information
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "pipelines/tests", "ml/risk/tests"]
-pythonpath = ["pipelines", "pipelines/tests", "ml/risk"] # import spark_jobs.*, extractors.*
+testpaths = ["tests", "pipelines/tests", "ml/risk/tests", "ml/features/tests"]
+pythonpath = ["pipelines", "pipelines/tests", "ml/risk", "ml/features"] # import spark_jobs.*, extractors.*
 addopts = "-ra"
 # Third-party noise only (pydantic warnings raised inside litellm's own type definitions).
 filterwarnings = ["ignore::UserWarning:pydantic._internal._generate_schema"]

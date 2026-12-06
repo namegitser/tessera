@@ -1,0 +1,14 @@
+# Training labels for the break classifier, kept apart from features (P08 deep dive §2). Built only
+# by the offline label job (ADR 0017 amendment); scoring code never reads this table's builder.
+table: tessera.ml_features.break_labels
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [business_date]
+sort_by: [break_id]
+columns:
+  - {name: break_id, type: string, nullable: false}
+  - {name: business_date, type: date, nullable: false}
+  - {name: label, type: string, nullable: false, doc: "one of the 7 classes"}
+  - {name: label_source, type: string, nullable: false, doc: "SIM_FAULT, ANALYST, TIMING_RULE"}
+  - {name: label_known_from, type: timestamp, nullable: false, doc: "training cutoffs filter on this"}
