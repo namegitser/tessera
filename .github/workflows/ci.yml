@@ -25,6 +25,7 @@ jobs:
     outputs:
       python: ${{ steps.f.outputs.python }}
       jvm: ${{ steps.f.outputs.jvm }}
+      agents: ${{ steps.f.outputs.agents }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: f
@@ -38,6 +39,10 @@ jobs:
               - 'contracts/**'
               - 'agents/llm_config.yaml'
               - '.github/workflows/ci.yml'
+            agents:  # P10: the agent eval gate runs when agent code, prompts or validation change
+              - 'agents/**'
+              - 'libs/tessera_core/**'
+              - 'simulators/loan-notices/**'
             jvm:
               - 'services/**'
               - 'simulators/trade-generator/**'
@@ -73,6 +78,19 @@ jobs:
             echo "::error::Add exactly one label: agent-built or hand-built (found $n)."
             exit 1
           fi
+
+  agent-eval:
+    # P10 step 24 (blueprint §9.8, §13.1): the extraction eval gate. The model step is the faithful
+    # mock until CI holds an API key; validation and routing run for real. No re-running until green.
+    needs: changes
+    if: needs.changes.outputs.agents == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - run: uv sync --locked
+      - run: make eval AGENT=extraction N=300
 
   python:
     needs: changes

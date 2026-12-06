@@ -1,0 +1,7 @@
+# Release thresholds (blueprint §9.8; P10 deep dive §10). Floors, not targets: a run below them
+# fails the eval gate. No re-running until green: re-rolling a stochastic eval until it passes is
+# p-hacking.
+extraction:
+  field_accuracy: 0.97   # fields equal to the document after normalisation
+  error_recall: 0.95     # injected-error documents routed to review with a failing check
+  false_reject_max: 0.10 # clean documents sent to review (reported; a floor on usefulness)
