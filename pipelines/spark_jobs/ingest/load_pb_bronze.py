@@ -32,7 +32,7 @@ def load_pb_file(
          otherwise) and fields = {header name: raw value} (null for the header line). Values stay
          strings: no type conversion in bronze.
       4. Idempotent: the same bytes for the same date insert nothing and return the same status.
-         Bronze is append-only: insert-only MERGE, never UPDATE/DELETE/overwrite.
+         Bronze is append-only: insert-only MERGE; a bronze row is never changed or removed.
       5. Return LoadResult(ingest_id = sha256("pb_alpha|" + checksum), status, row_count).
     """
     raise NotImplementedError("hand-built by the owner (decision #30): see the docstring rules")
