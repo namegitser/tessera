@@ -376,6 +376,18 @@
             "title": "Name",
             "type": "string"
           },
+          "previous_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "kept 15 min for rollback",
+            "title": "Previous Version"
+          },
           "training_snapshot_ids": {
             "additionalProperties": {
               "type": "string"

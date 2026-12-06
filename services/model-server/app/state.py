@@ -1,6 +1,7 @@
 """What the process is serving right now (one per worker)."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from app.registry import LoadedModel
 
@@ -9,6 +10,10 @@ from app.registry import LoadedModel
 class ServingState:
     models: dict[str, LoadedModel] = field(default_factory=dict)  # name -> champion
     pinned: dict[tuple[str, int], LoadedModel] = field(default_factory=dict)  # audit/replay pins
+    previous: dict[str, tuple[LoadedModel, datetime]] = field(
+        default_factory=dict
+    )  # rollback, expiry
+    failed: dict[str, int] = field(default_factory=dict)  # a rejected version is not retried
     ready: bool = False
 
 

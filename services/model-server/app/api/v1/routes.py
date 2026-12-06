@@ -50,6 +50,7 @@ ModelName = Annotated[str, Path(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 
 
 def _info(m: registry.LoadedModel) -> ModelInfo:
+    prev = STATE.previous.get(m.name)
     return ModelInfo(
         name=m.name,
         version=m.version,
@@ -59,6 +60,7 @@ def _info(m: registry.LoadedModel) -> ModelInfo:
         training_snapshot_ids=m.snapshot_ids,
         metrics=m.metrics,
         loaded_at=m.loaded_at,
+        previous_version=prev[0].version if prev else None,
     )
 
 

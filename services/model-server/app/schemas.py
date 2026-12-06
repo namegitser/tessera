@@ -115,6 +115,7 @@ class ModelInfo(BaseModel):
     training_snapshot_ids: dict[str, str]
     metrics: dict[str, float]
     loaded_at: datetime
+    previous_version: int | None = Field(default=None, description="kept 15 min for rollback")
 
 
 class ModelList(BaseModel):
