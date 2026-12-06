@@ -1,0 +1,23 @@
+# VaR and ES per date, book (or FUND) and method (P07 §4). Positive number = loss.
+table: tessera.risk_mart.var_results
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false, doc: "a book, or FUND"}
+  - {name: method, type: string, nullable: false, allowed: [HISTORICAL, PARAMETRIC, MONTE_CARLO]}
+  - {name: confidence, type: double, nullable: false, doc: "0.99"}
+  - {name: horizon_days, type: int, nullable: false}
+  - {name: var_base, type: "decimal(38,10)", nullable: false, doc: "rounded to cents"}
+  - {name: es_975_base, type: "decimal(38,10)"}
+  - {name: window_days, type: int}
+  - {name: n_scenarios, type: int}
+  - {name: seed, type: bigint, doc: "derived from date and book: re-runs are identical"}
+  - {name: covariance_method, type: string, doc: "EWMA_LW_HYBRID, SAMPLE, EWMA, LEDOIT_WOLF"}
+  - {name: proxied_securities, type: string, doc: "JSON list of securities with < 500 days of history filled by a proxy (design addition, pitfall 18)"}
+  - {name: model_version, type: string, nullable: false, doc: "Git SHA of ml/risk"}
+  - {name: input_snapshot_ids, type: string, doc: "JSON of risk_mart snapshot ids read"}
+  - {name: computed_at, type: timestamp, nullable: false}

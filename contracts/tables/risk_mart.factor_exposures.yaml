@@ -1,0 +1,13 @@
+# Factor exposures per book in USD (P07 §6; design addition: the blueprint lists the output, not a table).
+table: tessera.risk_mart.factor_exposures
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: model, type: string, nullable: false, allowed: [FUND_V1, PCA_V1]}
+  - {name: factor, type: string, nullable: false}
+  - {name: exposure_base, type: "decimal(38,10)", nullable: false, doc: "USD exposure: sum of beta x market value"}

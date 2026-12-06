@@ -27,5 +27,6 @@ blueprint's planned ADRs stay reserved.
 | [0015](0015-redis-live-position-keys.md) | Redis key layout for live positions | Accepted | P04 |
 | [0016](0016-reconciliation-rules-and-tolerances.md) | Reconciliation rules and tolerance semantics | Accepted | P05 |
 | [0017](0017-fault-log-isolation.md) | Fault-log isolation: the answer key stays out of the platform | Accepted | P05 |
+| [0018](0018-float64-in-the-risk-engine.md) | float64 inside the risk engine, Decimal at its boundaries | Accepted | P07 |
 
-Next free number: **0018**.
+Next free number: **0019**.

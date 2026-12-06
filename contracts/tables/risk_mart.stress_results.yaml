@@ -1,0 +1,16 @@
+# Stress P&L per scenario: one row per security plus a total row (security_id null) (P07 §8).
+table: tessera.risk_mart.stress_results
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: scenario_id, type: string, nullable: false}
+  - {name: scenario_type, type: string, nullable: false, allowed: [HISTORICAL, HYPOTHETICAL]}
+  - {name: security_id, type: string, doc: "null = the scenario's total row"}
+  - {name: pnl_base, type: "decimal(38,10)", nullable: false}
+  - {name: shocks, type: string, doc: "JSON of the shocks applied"}
+  - {name: method, type: string, nullable: false, allowed: [LINEAR, FULL_REVAL]}

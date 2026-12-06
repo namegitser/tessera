@@ -1,0 +1,23 @@
+# Positions per book and security with reference attributes as of the date (P07 §1 step 5).
+table: tessera.risk_mart.exposures_daily
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+sort_by: [book_id, security_id]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: quantity, type: "decimal(38,10)", nullable: false, doc: "signed: shorts negative"}
+  - {name: market_value_local, type: "decimal(38,10)", doc: "from accounting.positions_eod (ABOR)"}
+  - {name: market_value_base, type: "decimal(38,10)"}
+  - {name: currency, type: string}
+  - {name: asset_class, type: string, doc: "reference.securities, SCD2 version valid on the date"}
+  - {name: sector, type: string}
+  - {name: country, type: string}
+  - {name: beta_mkt, type: double, doc: "from the factor model (session 3)"}
+  - {name: spread_duration, type: double, doc: "loans only (session 3)"}
+  - {name: principal_outstanding, type: "decimal(38,10)", doc: "loans only"}
+  - {name: undrawn_commitment, type: "decimal(38,10)", doc: "loans only"}
