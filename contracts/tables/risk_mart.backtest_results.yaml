@@ -1,0 +1,22 @@
+# Daily VaR backtest against clean P&L (P07 §5; design addition). Exceptions over 250 days.
+table: tessera.risk_mart.backtest_results
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: method, type: string, nullable: false, allowed: [HISTORICAL, PARAMETRIC, MONTE_CARLO]}
+  - {name: var_prev_day, type: "decimal(38,10)", doc: "yesterday's VaR, positive = loss"}
+  - {name: clean_pnl, type: "decimal(38,10)", doc: "price + FX + dividend effects on opening positions"}
+  - {name: is_exception, type: boolean}
+  - {name: exceptions_250d, type: int}
+  - {name: traffic_light, type: string, allowed: [GREEN, AMBER, RED]}
+  - {name: kupiec_lr, type: double}
+  - {name: kupiec_p, type: double}
+  - {name: christoffersen_lr, type: double}
+  - {name: christoffersen_p, type: double}
+  - {name: cc_lr, type: double}
+  - {name: cc_p, type: double}

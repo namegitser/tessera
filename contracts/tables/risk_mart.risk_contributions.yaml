@@ -1,0 +1,15 @@
+# Euler decomposition per position (P07 §7; design addition). Sum of cr = the book's sigma_p.
+table: tessera.risk_mart.risk_contributions
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string, nullable: false}
+  - {name: security_id, type: string, nullable: false}
+  - {name: mcr, type: double, nullable: false, doc: "marginal contribution: d sigma_p / d w_i (per USD)"}
+  - {name: cr, type: "decimal(38,10)", nullable: false, doc: "w_i x mcr_i in USD"}
+  - {name: cr_share, type: double, nullable: false, doc: "cr / sigma_p"}
+  - {name: component_var, type: "decimal(38,10)", nullable: false, doc: "z x cr"}

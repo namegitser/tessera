@@ -1,0 +1,13 @@
+# Daily factor returns of the fundamental (FUND_V1) and statistical (PCA_V1) models (P07 §6).
+table: tessera.risk_mart.factor_returns
+layer: gold
+schema_version: 1
+owner: risk
+sla: "19:30 fund time"
+partitioned_by: [months(business_date)]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: model, type: string, nullable: false, allowed: [FUND_V1, PCA_V1]}
+  - {name: factor, type: string, nullable: false, doc: "MKT, SMB, HML, MOM, SECTOR_<x>, COUNTRY_IN, PC1, ..."}
+  - {name: factor_return, type: double, nullable: false}
+  - {name: r_squared, type: double, doc: "cross-sectional fit of the day"}

@@ -9,7 +9,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break risk-mart risk-test catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -62,6 +62,12 @@ golden: ## golden-day test (P03 §12): runs the engines on tests/golden/2026-03-
 
 recon: env-check ## daily reconciliation -> recon.breaks + break_history (P05): make recon DATE=2026-03-16 [AS_OF=2026-12-06T00:00:00+00:00]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.recon.run_recon --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),)
+
+risk-mart: env-check ## risk_mart returns + exposures (P07): make risk-mart DATE=2026-03-16 [AS_OF=…] [REBUILD=1]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.build_risk_mart --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),) $(if $(REBUILD),--rebuild,)
+
+risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
+	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
 
 fact-break: env-check ## recon.breaks -> ops_mart.fact_break for a date: make fact-break DATE=2026-03-17
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.fact_break --date $(DATE)

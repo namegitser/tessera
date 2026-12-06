@@ -1,0 +1,18 @@
+[project]
+name = "tessera-risk"
+version = "0.1.0"
+description = "Risk engine: returns, covariance, VaR/ES, backtests, factors, stress (Phase 07)"
+requires-python = "==3.12.*"
+# float64 statistics inside, Decimal at the boundaries (ADR 0018). The returns module is
+# Decimal-only so the Spark job that builds risk_mart can import it without the heavy stack.
+dependencies = ["tessera-core", "numpy", "scipy", "scikit-learn"]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""  # the package sits at ml/risk/tessera_risk (phase doc layout), not under src/

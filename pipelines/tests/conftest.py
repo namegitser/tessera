@@ -54,6 +54,7 @@ def tables(spark: SparkSession) -> list[str]:
         "ops_mart",
         "recon",
         "credit",
+        "risk_mart",
     ):
         for row in (
             spark.sql(f"SHOW TABLES IN tessera.{namespace}").collect()

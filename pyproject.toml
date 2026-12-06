@@ -3,7 +3,7 @@ name = "tessera"
 version = "0.0.0"
 description = "Tessera — investment data and AI operations platform (workspace root)"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder", "tessera-faults", "tessera-broker-files"]
+dependencies = ["tessera-core", "tessera-pipelines", "tessera-agents", "tessera-tick-replayer", "tessera-seed-builder", "tessera-faults", "tessera-broker-files", "tessera-risk"]
 
 [dependency-groups]
 dev = [
@@ -17,13 +17,14 @@ dev = [
     "lxml-stubs>=0.5.1",
     "types-openpyxl>=3.1.5.20261204",
     "types-paramiko>=5.1.0.20261125",
+    "scipy-stubs>=1.18.1.1",
 ]
 
 [tool.uv]
 package = false # the root is a virtual project: it only ties the workspace together
 
 [tool.uv.workspace]
-members = ["libs/tessera_core", "pipelines", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed", "simulators/faults", "simulators/broker-files"]
+members = ["libs/tessera_core", "pipelines", "agents", "simulators/tick-replayer", "simulators/trade-generator/seed", "simulators/faults", "simulators/broker-files", "ml/risk"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
@@ -33,6 +34,7 @@ tessera-tick-replayer = { workspace = true }
 tessera-faults = { workspace = true }
 tessera-broker-files = { workspace = true }
 tessera-seed-builder = { workspace = true }
+tessera-risk = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -42,21 +44,26 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "N", "S", "DTZ"] # DTZ flags naive datetimes (UTC rule)
 
 [tool.ruff.lint.isort]
-known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files"]
+known-first-party = ["tessera_core", "tessera_agents", "extractors", "spark_jobs", "tests_paths", "trade_events", "engine_fixtures", "tessera_faults", "broker_files", "tessera_risk"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"] # assert is how pytest works
 "simulators/*/tests/**" = ["S101"]
 "tests/acceptance/**" = ["S101", "S603", "S607", "S608"] # ops drills: fixed docker/make argv; SQL embeds a parsed date
 "pipelines/tests/**" = ["S101", "S608"] # pytest asserts; SQL built only from test values
+"ml/*/tests/**" = ["S101"]
 
 [tool.mypy]
 strict = true
 mypy_path = "pipelines:pipelines/tests" # pipeline modules import as extractors.*, spark_jobs.*
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+module = ["sklearn.*"] # scikit-learn ships no type information
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
-testpaths = ["tests", "pipelines/tests"]
+testpaths = ["tests", "pipelines/tests", "ml/risk/tests"]
 pythonpath = ["pipelines", "pipelines/tests"] # import spark_jobs.*, extractors.*
 addopts = "-ra"
 # Third-party noise only (pydantic warnings raised inside litellm's own type definitions).
