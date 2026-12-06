@@ -264,12 +264,20 @@ def main() -> None:
     if args.check_deliveries:
         print(check_deliveries(spark, args.date, datetime.now(UTC)))
         return
+    import os
+
     import paramiko
 
+    # Host and key differ on the host (localhost:2222) and inside the Airflow container (sftp:22).
     key = paramiko.Ed25519Key.from_private_key_file(
-        str(REPO / ".secrets" / "sftp" / "tessera_ingest")
+        os.environ.get("TESSERA_SFTP_KEY", str(REPO / ".secrets" / "sftp" / "tessera_ingest"))
     )
-    transport = paramiko.Transport(("localhost", 2222))
+    transport = paramiko.Transport(
+        (
+            os.environ.get("TESSERA_SFTP_HOST", "localhost"),
+            int(os.environ.get("TESSERA_SFTP_PORT", "2222")),
+        )
+    )
     transport.connect(username="tessera_ingest", pkey=key)  # host key: local dev container only
     sftp = paramiko.SFTPClient.from_transport(transport)
     if sftp is None:
