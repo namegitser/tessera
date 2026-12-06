@@ -61,8 +61,11 @@ def maintain(
         f"{call}.expire_snapshots(table => '{name}', older_than => {_ts(now - retention)}, "
         f"retain_last => {keep_last})"
     ).first()
+    # prefix_listing: list files through the table's FileIO (S3FileIO in production), not Hadoop's
+    # FileSystem, which has no s3:// scheme without hadoop-aws (found live in P06 S3).
     orphans = spark.sql(
-        f"{call}.remove_orphan_files(table => '{name}', older_than => {_ts(now - orphan_safety)})"
+        f"{call}.remove_orphan_files(table => '{name}', "
+        f"older_than => {_ts(now - orphan_safety)}, prefix_listing => true)"
     ).count()
     manifests = spark.sql(f"{call}.rewrite_manifests(table => '{name}')").first()
     return MaintenanceResult(
@@ -77,6 +80,7 @@ def maintain(
 
 
 def main() -> None:
+    import argparse
     from datetime import UTC
     from pathlib import Path
 
@@ -85,12 +89,18 @@ def main() -> None:
     from spark_jobs.common.spark_session import build_session
     from tessera_core.settings import Settings
 
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--table", help="one table (the weekly DAG runs them one by one)")
+    args = parser.parse_args()
     spark = build_session(Settings(), "iceberg_maintenance")
     spark.sparkContext.setLogLevel("WARN")
     tables_dir = Path(__file__).resolve().parents[3] / "contracts" / "tables"
     now = datetime.now(UTC)  # housekeeping, not data: the clock is the right input here
-    for path in sorted(tables_dir.glob("*.yaml")):
-        table = yaml.safe_load(path.read_text(encoding="utf-8"))["table"]
+    tables = [args.table] if args.table else [
+        yaml.safe_load(path.read_text(encoding="utf-8"))["table"]
+        for path in sorted(tables_dir.glob("*.yaml"))
+    ]  # fmt: skip
+    for table in tables:
         print(maintain(spark, table, now))
 
 

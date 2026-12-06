@@ -14,14 +14,16 @@ import pendulum
 FUND_TZ = pendulum.timezone("Asia/Kolkata")
 
 
-def resolve_business_date(dag_run: Any) -> date:
+def resolve_business_date(dag_run: Any, tz: str | None = None) -> date:
+    """`tz` is the time zone the schedule is written in: the fund's by default; a market's for
+    its vendor DAG (17:00 New York is already the next day in India)."""
     conf = dag_run.conf or {}
     if conf.get("business_date"):
         return date.fromisoformat(conf["business_date"])
     when = dag_run.logical_date or dag_run.run_after
-    return pendulum.instance(when).in_timezone(FUND_TZ).date()
+    return pendulum.instance(when).in_timezone(tz or FUND_TZ).date()
 
 
-def business_date(dag_run: Any) -> str:
-    """Jinja macro: `{{ business_date(dag_run) }}` in templated fields."""
-    return resolve_business_date(dag_run).isoformat()
+def business_date(dag_run: Any, tz: str | None = None) -> str:
+    """Jinja macro: `{{ business_date(dag_run) }}` (or with a market time zone) in templates."""
+    return resolve_business_date(dag_run, tz).isoformat()
