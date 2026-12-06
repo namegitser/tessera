@@ -7,37 +7,37 @@ signature, golden predictions = warm-up), then flip readiness. /readyz is 503 un
 load balancer never sends traffic to a pod that would answer with an unverified model.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, ORJSONResponse
 from starlette.exceptions import HTTPException
 
-from app import registry
 from app.api import health
 from app.api.v1 import routes
+from app.lifecycle import poll_forever, poll_once
 from app.settings import Settings
 from app.state import STATE
 
 
 def load_all(settings: Settings) -> None:
-    for name in settings.models:
-        try:
-            STATE.models[name] = registry.load(
-                name, registry.resolve(name, settings.alias), settings.cache_dir
-            )
-        except Exception as exc:  # noqa: BLE001 (a model without a champion is simply not served)
-            print(f"model-server: {name} not loaded: {exc}")
-    STATE.ready = bool(STATE.models)
+    """Startup = the first poll: verified load + warm-up, then readiness."""
+    for name, outcome in poll_once(STATE, settings, datetime.now(UTC)).items():
+        print(f"model-server: {name}: {outcome}")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    load_all(Settings())
+    settings = Settings()
+    load_all(settings)
+    poller = asyncio.create_task(poll_forever(settings))
     yield
     STATE.ready = False  # draining: stop advertising readiness first
+    poller.cancel()
 
 
 app = FastAPI(

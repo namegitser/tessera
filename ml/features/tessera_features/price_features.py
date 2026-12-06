@@ -53,6 +53,7 @@ def price_features(
         "prev_price": prev,
         "ret_1d": ret,
         "ret_z_own": None if ret is None or sigma is None else ret / sigma,
+        "ewma_vol_daily": sigma,
         "ret_vs_sector": None if ret is None or sector_median is None else ret - sector_median,
         "ret_vs_beta_index": (
             None
@@ -70,3 +71,14 @@ def price_features(
         "ca_flag": h.ca_today,
         "feature_set_version": FEATURE_SET_VERSION,
     }
+
+
+def tick_return_z(tick_price: float, prev_close: float, ewma_vol_daily: float) -> float:
+    """A tick's return against the last official close, z-scored by daily volatility (P09 §6).
+
+    ONE definition, used by Feast's on-demand view in serving and by Spark in training: a tick at
+    the closing price gets exactly the end-of-day ret_z_own the model was trained on ("if the day
+    closed here, how anomalous would this price be?")."""
+    if not prev_close or not ewma_vol_daily:
+        return float("nan")
+    return (tick_price / prev_close - 1) / ewma_vol_daily

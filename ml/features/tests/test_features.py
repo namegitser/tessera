@@ -284,3 +284,19 @@ def test_encoder_follows_the_feature_set() -> None:
     assert x["break_kind=PRICE"] == 1.0 and x["break_kind=OTHER"] == 0.0
     assert x["security_type=OTHER"] == 1.0  # an unseen value goes to OTHER, never an error
     assert len(names) == 7 + 3 + 6 + 4 + 3
+
+
+def test_tick_return_z_reproduces_the_eod_feature_at_the_close() -> None:
+    """P09 step 12 (unit parity): a tick at the official close equals the EOD ret_z_own."""
+    from hypothesis import given
+    from hypothesis import strategies as st
+
+    from tessera_features.price_features import tick_return_z
+
+    @given(prev=st.floats(1, 5000), ret=st.floats(-0.3, 0.3), vol=st.floats(0.001, 0.2))
+    def check(prev: float, ret: float, vol: float) -> None:
+        close = prev * (1 + ret)
+        assert tick_return_z(close, prev, vol) == pytest.approx(ret / vol, rel=1e-9, abs=1e-9)
+
+    check()
+    assert math.isnan(tick_return_z(100.0, 0.0, 0.01))

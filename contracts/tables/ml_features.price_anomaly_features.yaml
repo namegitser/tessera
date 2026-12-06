@@ -1,7 +1,7 @@
 # Point-in-time price-quality features per security and date (P08 "Tables"; deep dive §6).
 table: tessera.ml_features.price_anomaly_features
 layer: gold
-schema_version: 1
+schema_version: "1.1"  # 1.1: ewma_vol_daily for the online tick feature (P09)
 owner: ml
 partitioned_by: [as_of_date]
 sort_by: [security_id]
@@ -13,6 +13,7 @@ columns:
   - {name: prev_price, type: "decimal(38,10)", doc: "previous close as known at the cutoff"}
   - {name: ret_1d, type: double, doc: "split/dividend-adjusted (risk_mart.returns_daily.return_local)"}
   - {name: ret_z_own, type: double, doc: "ret_1d / EWMA daily volatility (lambda 0.94)"}
+  - {name: ewma_vol_daily, type: double, doc: "EWMA daily volatility before D (P09: z-scores intraday ticks)"}
   - {name: ret_vs_sector, type: double, doc: "ret_1d - median return of sector peers"}
   - {name: ret_vs_beta_index, type: double, doc: "ret_1d - beta x equal-weight index return of its market"}
   - {name: volume_change, type: double, doc: "null: no daily volume in the lakehouse yet"}

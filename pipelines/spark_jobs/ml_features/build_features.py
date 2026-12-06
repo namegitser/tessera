@@ -125,9 +125,18 @@ def break_rows(spark: SparkSession, d: date, k: datetime, now: datetime) -> list
             open_yesterday=prev_id is not None
             and status_at(events[prev_id], cutoff(prev)) not in CLOSED_STATUSES,
         )
-        rows.append({"break_id": b.break_id, "as_of_date": d, "as_of_ts": k, "book_id": b.book_id,
-                     "security_id": b.security_id, "counterparty_id": b.counterparty_id,
-                     **break_features(row, ctx), "_computed_at": now})  # fmt: skip
+        rows.append(
+            {
+                "break_id": b.break_id,
+                "as_of_date": d,
+                "as_of_ts": k,
+                "book_id": b.book_id,
+                "security_id": b.security_id,
+                "counterparty_id": b.counterparty_id,
+                **break_features(row, ctx),
+                "_computed_at": now,
+            }
+        )
     return rows
 
 
@@ -192,8 +201,12 @@ def price_rows(spark: SparkSession, d: date, k: datetime, now: datetime) -> list
             secondary_close=second[0][1] if second else None,
             ca_today=sid in ca_today,
         )
-        f = price_features(h, median(sector) if sector else None, beta.get(sid),
-                           sum(market) / len(market) if market else None)  # fmt: skip
+        f = price_features(
+            h,
+            median(sector) if sector else None,
+            beta.get(sid),
+            sum(market) / len(market) if market else None,
+        )
         rows.append({"security_id": sid, "as_of_date": d, "as_of_ts": k, **f, "_computed_at": now})
     return rows
 
@@ -237,12 +250,21 @@ def borrower_rows(spark: SparkSession, d: date, k: datetime, now: datetime) -> l
                     r.interest_cover_limit,
                 )
                 for r in history
-            ],  # fmt: skip
+            ],
             principal=principal,
             rate_change=change,
         )
-        rows.append({"borrower_id": history[-1].borrower_id, "loan_id": loan_id, "as_of_date": d,
-                     "as_of_ts": k, "sector": None, **f, "_computed_at": now})  # fmt: skip
+        rows.append(
+            {
+                "borrower_id": history[-1].borrower_id,
+                "loan_id": loan_id,
+                "as_of_date": d,
+                "as_of_ts": k,
+                "sector": None,
+                **f,
+                "_computed_at": now,
+            }
+        )
     return rows
 
 
