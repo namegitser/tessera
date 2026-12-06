@@ -1,5 +1,7 @@
 """Model-server settings (environment variables prefixed TESSERA_MS_)."""
 
+from functools import cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,3 +23,10 @@ class Settings(BaseSettings):
     schema_registry_url: str | None = (
         None  # §6: an online read that takes longer degrades, never blocks
     )
+
+
+@cache
+def settings() -> Settings:
+    """Parsed once per worker. Building Settings() reads and validates the environment, ~1 ms
+    that the request path paid on every call before (found by the stage histograms, P09 step 20)."""
+    return Settings()

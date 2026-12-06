@@ -91,7 +91,7 @@ def train_price_anomaly(spark: SparkSession) -> str:
     with start_pinned_run("price-anomaly", snaps, PRICE_FS) as run:
         days = sorted({r["as_of_date"] for r in rows})
         mlflow.log_params(
-            {"window": f"{days[0]}..{days[-1]}", "n_rows": len(rows), "n_trees": 200, "seed": SEED}
+            {"window": f"{days[0]}..{days[-1]}", "n_rows": len(rows), "n_trees": 100, "seed": SEED}
         )
         reference = fit_reference(x, seed=SEED)
         log_price_serving(reference, x)  # ONNX + checksum + signature + golden rows (P09)

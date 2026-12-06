@@ -54,3 +54,5 @@ data/sim/borrower/
 
 # Feast registry and offline Parquet (generated, P09)
 data/feast/
+# k6 run outputs (P09)
+tests/load/*-summary.json

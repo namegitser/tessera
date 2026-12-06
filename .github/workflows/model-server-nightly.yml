@@ -1,0 +1,38 @@
+# Nightly model-server load test (P09 step 22; deep dive §13): a k6 baseline against a server
+# started exactly as in production (by alias, verified load), gated on a 20% p99 regression.
+# Not on pull requests: a load test on a shared runner is too noisy to block merges.
+name: model-server-nightly
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 01:00 UTC
+  workflow_dispatch: {}
+
+permissions: { contents: read }
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    env:
+      MLFLOW_TRACKING_URI: sqlite:///${{ github.workspace }}/mlruns.db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: { enable-cache: true }
+      - run: uv sync --locked
+      - name: Throwaway registry with a price-anomaly champion
+        run: uv run python tests/load/ci_registry.py
+      - name: Start the model server (2 workers) and wait for readiness
+        run: |
+          mkdir -p /tmp/prom && export PROMETHEUS_MULTIPROC_DIR=/tmp/prom
+          nohup uv run uvicorn app.main:app --app-dir services/model-server --port 8085 --workers 2 > server.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf localhost:8085/readyz && break; sleep 1; done
+          curl -sf localhost:8085/readyz
+      - name: k6 baseline (100 req/s, 60 s)
+        run: |
+          docker run --rm --network host -v "$PWD/tests/load:/load" -w /load -e BASE_URL=http://localhost:8085 \
+            -e RATE=100 -e DURATION=60s grafana/k6:1.4.2 run --quiet --summary-export /load/nightly-summary.json baseline.js || true
+      - name: Regression gate (fail if p99 is more than 20% above the recorded baseline)
+        run: uv run python tests/load/regression_gate.py tests/load/nightly-summary.json tests/load/nightly-baseline.json
+      - if: always()
+        run: tail -50 server.log
