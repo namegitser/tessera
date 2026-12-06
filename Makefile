@@ -8,6 +8,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
+MLFLOW_URI ?= http://localhost:5050  # MLflow in the `ai` profile (Marquez owns :5000)
 
 .PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break risk-mart risk-daily risk-gate risk-test catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
@@ -72,14 +73,23 @@ risk-daily: env-check ## VaR/ES + backtest from risk_mart (P07): make risk-daily
 risk-gate: ## VaR model gate on the fixed panels (exit 1 = blocks a risk-model change)
 	cd ml/risk && OMP_NUM_THREADS=2 uv run python -m gate.var_backtest_gate
 
+mlflow-db: env-check ## create the mlflow database and role on an existing Postgres volume (idempotent)
+	$(COMPOSE) exec -T postgres sh -c 'psql -U "$$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname = '"'"'mlflow'"'"'" | grep -q 1 || psql -U "$$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE mlflow LOGIN PASSWORD '"'"'$$TESSERA_PG_MLFLOW_PASSWORD'"'"'" -c "CREATE DATABASE mlflow OWNER mlflow" -c "REVOKE ALL ON DATABASE mlflow FROM PUBLIC"'
+
 ml-features: env-check ## point-in-time ml_features tables for a date (P08): make ml-features DATE=2026-03-17 [AS_OF=…]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_features.build_features --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),)
 
 ml-labels: env-check ## OFFLINE training labels, reads the answer key as sim_eval (ADR 0017 am. 1): make ml-labels FROM=… TO=…
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_features.build_labels --from $(FROM) --to $(TO)
 
-ml-test: ## ML feature and label specs (no containers, no Spark)
-	uv run pytest -q ml/features
+ml-train: env-check ## train + register break-classifier and price-anomaly (MLflow on :5050, `ai` profile): make ml-train [CUTOFF=…]
+	set -a && . ./.env && set +a && MLFLOW_TRACKING_URI=$(MLFLOW_URI) JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_train.train_models $(if $(CUTOFF),--cutoff $(CUTOFF),)
+
+ml-champion: ## a human promotes a version (P08 step 14): make ml-champion MODEL=price-anomaly VERSION=1
+	MLFLOW_TRACKING_URI=$(MLFLOW_URI) uv run python -c "from tessera_models.common.mlflow_utils import set_champion; set_champion('$(MODEL)', '$(VERSION)')"
+
+ml-test: ## ML feature, label and model specs (no containers, no Spark)
+	OMP_NUM_THREADS=2 uv run pytest -q ml/features ml/models
 
 risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/risk

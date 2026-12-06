@@ -38,7 +38,7 @@ services:
     command:
       - |
         existing="$$(echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 2>/dev/null)"
-        for b in warehouse dvc landing; do
+        for b in warehouse dvc landing mlflow-artifacts; do
           if echo "$$existing" | grep -qw "$$b"; then echo "bucket $$b exists";
           else echo "s3.bucket.create -name $$b" | weed shell -master=seaweedfs:9333; fi
         done
@@ -59,6 +59,7 @@ services:
       TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
       TESSERA_PG_AIRFLOW_PASSWORD: ${TESSERA_PG_AIRFLOW_PASSWORD}
       TESSERA_PG_MARQUEZ_PASSWORD: ${TESSERA_PG_MARQUEZ_PASSWORD}
+      TESSERA_PG_MLFLOW_PASSWORD: ${TESSERA_PG_MLFLOW_PASSWORD}
     ports: ["5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -345,6 +346,39 @@ services:
   # its metadata in the core Postgres (database `marquez`). Spark jobs emit lineage to it when
   # TESSERA_OPENLINEAGE_URL is set; Airflow when TESSERA_OPENLINEAGE_DISABLED=false. Emission is
   # fire-and-forget: if Marquez is down, jobs still run and only that run's lineage is missing.
+  # --- ML tracking and model registry (P08; `ai` profile). Host port 5050: Marquez owns 5000.
+  mlflow:
+    build: ./mlflow
+    image: tessera-mlflow:3.18.0
+    profiles: ["ai"]
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --backend-store-uri=postgresql+psycopg2://mlflow:${TESSERA_PG_MLFLOW_PASSWORD}@postgres:5432/mlflow
+      - --artifacts-destination=s3://mlflow-artifacts
+      - --serve-artifacts
+      - --allowed-hosts=localhost:*,127.0.0.1:*,mlflow:*
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://seaweedfs:8333
+      # Background job workers serve MLflow's GenAI evaluation jobs, which Tessera does not use;
+      # they cost ~170 MB each (8 of them) on an 8 GB laptop.
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      AWS_ACCESS_KEY_ID: ${TESSERA_S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${TESSERA_S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${TESSERA_S3_REGION}
+    ports: ["5050:5000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      seaweedfs: {condition: service_healthy}
+    mem_limit: 640m  # ~410 MB idle with job workers off; with them on it was OOM-killed at 1g
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 10s
+      retries: 18
+
   marquez:
     image: marquezproject/marquez:0.51.1
     profiles: ["obs"]

@@ -1,0 +1,17 @@
+[project]
+name = "tessera-models"
+version = "0.1.0"
+description = "Operational models (Phase 08): break classifier, price anomaly, credit early warning; MLflow tracking and the model gate"
+requires-python = "==3.12.*"
+dependencies = ["tessera-core", "tessera-features", "numpy", "scikit-learn", "xgboost", "mlflow", "pyyaml"]
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+tessera-features = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""  # the package sits at ml/models/tessera_models (phase doc layout), not under src/

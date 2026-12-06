@@ -3,7 +3,7 @@ name = "tessera-features"
 version = "0.1.0"
 description = "Point-in-time ML features and labels (Phase 08): one function per feature, shared by training and serving"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core"]
+dependencies = ["tessera-core", "pyyaml"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
