@@ -1,0 +1,15 @@
+# Ticks the model server did not score (timeout, error, breaker open), from the Flink scoring
+# branch's side output (P09 deep dive §15, design addition). Rescored later with predict:batch,
+# pinning the model version that was champion at tick time: the score arrives late, never lost.
+table: tessera.market.ticks_unscored
+layer: silver
+schema_version: 1
+owner: ml
+partitioned_by: [days(tick_ts)]
+sort_by: [security_id, tick_ts]
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: tick_ts, type: timestamp, nullable: false}
+  - {name: price, type: "decimal(38,10)", nullable: false}
+  - {name: seq, type: bigint, nullable: false}
+  - {name: reason, type: string, nullable: false, doc: "TIMEOUT, ERROR, BREAKER_OPEN"}

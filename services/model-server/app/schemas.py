@@ -52,6 +52,15 @@ class PricePayload(BaseModel):
     days_unchanged: int = Field(default=0, ge=0, le=100_000)
     pct_outside_52w: float | None = Field(default=None, ge=0, le=1e6)
     ca_flag: bool = False
+    tick_price: float | None = Field(
+        default=None, gt=0, le=1e9, description="score an intraday tick"
+    )
+    prev_close: float | None = Field(
+        default=None, gt=0, le=1e9, description="context: last official close"
+    )
+    ewma_vol_daily: float | None = Field(
+        default=None, gt=0, le=10, description="context: daily volatility"
+    )
 
 
 Entity = BreakPayload | PricePayload

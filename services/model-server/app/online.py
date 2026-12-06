@@ -25,6 +25,8 @@ VIEWS = {  # entity kind -> (feature view, join key, features the payload may la
             "vendor_disagreement_bp",
             "days_unchanged",
             "pct_outside_52w",
+            "prev_close",  # tick context (P09 §6): with the tick price -> ret_1d, ret_z_own
+            "ewma_vol_daily",
         ],
     ),
     "break": (
