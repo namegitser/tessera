@@ -4,6 +4,7 @@ Expected values come from the phase doc's worked examples, never from the code. 
 cutoff is superseded by ADR 0013: k(D) = D+1 07:00 IST = D+1 01:30 UTC.
 """
 
+import math
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -269,3 +270,17 @@ def test_borrower_breach_label_looks_two_quarters_forward() -> None:
 
 def dec(s: str) -> Decimal:
     return Decimal(s)
+
+
+def test_encoder_follows_the_feature_set() -> None:
+    from tessera_features.encode import encode, feature_names
+
+    names = feature_names("break_fs_v1")
+    row = {"log_abs_amount": 1.5, "qty_ratio": None, "ca_within_3d": True, "break_kind": "PRICE",
+           "security_type": "BOND", "counterparty_id": "PB-ALPHA"}  # fmt: skip
+    x = dict(zip(names, encode(row, "break_fs_v1"), strict=True))
+    assert x["log_abs_amount"] == 1.5 and math.isnan(x["qty_ratio"])
+    assert x["ca_within_3d"] == 1.0 and x["existed_yesterday"] == 0.0
+    assert x["break_kind=PRICE"] == 1.0 and x["break_kind=OTHER"] == 0.0
+    assert x["security_type=OTHER"] == 1.0  # an unseen value goes to OTHER, never an error
+    assert len(names) == 7 + 3 + 6 + 4 + 3
