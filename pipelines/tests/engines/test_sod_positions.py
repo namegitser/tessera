@@ -61,10 +61,19 @@ def test_a_dividend_changes_no_baseline() -> None:
     assert row["sod_quantity"] == D(1000) and row["corp_actions_applied"] is None
 
 
-def test_seed_bootstrap_refuses_a_missing_fx_rate() -> None:
+def test_seed_bootstrap_refuses_a_missing_fx_rate(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     import pytest
 
-    from spark_jobs.ibor.build_sod_positions import seed_positions
+    from spark_jobs.ibor import build_sod_positions
 
+    # A one-row INR seed in a temporary repo layout: the real seeds are DVC data, absent in CI.
+    (tmp_path / "simulators/trade-generator/config").mkdir(parents=True)
+    (tmp_path / "simulators/trade-generator/config/sim.yaml").write_text(
+        "books:\n  TSR-INEQ:\n    seed_file: seed.csv\n", encoding="utf-8"
+    )
+    (tmp_path / "seed.csv").write_text(
+        "security_id,currency,quantity,seed_price\nC,INR,2000,1010.00\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(build_sod_positions, "REPO", tmp_path)
     with pytest.raises(SystemExit, match="USD/INR"):
-        seed_positions({"USD": D(1)})  # no INR rate: must not silently use 1
+        build_sod_positions.seed_positions({"USD": D(1)})  # no INR rate: must not silently use 1
