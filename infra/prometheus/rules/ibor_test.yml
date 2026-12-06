@@ -1,0 +1,39 @@
+# promtool test rules infra/prometheus/rules/ibor_test.yml (P04 step 17 verify without the obs profile)
+rule_files: [ibor.yml]
+evaluation_interval: 15s
+tests:
+  - name: job paused 90 s while trades are waiting -> alert fires
+    interval: 15s
+    input_series:
+      - series: 'flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms{job="flink"}'
+        values: '1000 1000 30000 61000 76000 91000 106000 121000'
+      - series: 'kafka_consumergroup_lag{consumergroup="tessera-positions", topic="trading.trade_events.v1"}'
+        values: '0 0 40 80 120 160 200 240'
+    alert_rule_test:
+      - eval_time: 105s
+        alertname: IborPositionsStale
+        exp_alerts:
+          - exp_labels: {severity: page, runbook: docs/runbooks/03-ibor-stale.md}
+            exp_annotations: {summary: "Live positions are more than 60 s behind the trade stream"}
+  - name: idle market (no unread trades) -> no alert however old the last trade
+    interval: 15s
+    input_series:
+      - series: 'flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms{job="flink"}'
+        values: '61000 76000 91000 106000 121000 136000 151000 166000'
+      - series: 'kafka_consumergroup_lag{consumergroup="tessera-positions", topic="trading.trade_events.v1"}'
+        values: '0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 105s
+        alertname: IborPositionsStale
+        exp_alerts: []
+  - name: a single slow sample does not page (for 1m)
+    interval: 15s
+    input_series:
+      - series: 'flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms{job="flink"}'
+        values: '1000 70000 1000 1000 1000'
+      - series: 'kafka_consumergroup_lag{consumergroup="tessera-positions", topic="trading.trade_events.v1"}'
+        values: '10 10 10 10 10'
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: IborPositionsStale
+        exp_alerts: []

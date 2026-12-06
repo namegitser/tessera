@@ -161,11 +161,27 @@ services:
     command: jobmanager
     ports: ["8082:8081"]
     environment:
+      # Checkpoints and savepoints on S3 (SeaweedFS) need Flink's S3 filesystem plugin (P04 §11).
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-presto-2.2.1.jar
+      # The job's main() runs HERE at `flink run` and builds the Iceberg catalog loader, so the
+      # catalog and S3 settings must be in this environment too (missing keys broke every commit).
+      TESSERA_ICEBERG_REST_URI: http://iceberg-rest:8181
+      TESSERA_S3_ENDPOINT: http://seaweedfs:8333
+      TESSERA_S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
+      TESSERA_S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         jobmanager.memory.process.size: 1024m
         parallelism.default: 1
         rest.flamegraph.enabled: false
+        state.backend.type: rocksdb
+        state.backend.incremental: true
+        execution.checkpointing.dir: s3://flink/checkpoints
+        execution.checkpointing.savepoint-dir: s3://flink/savepoints
+        s3.endpoint: http://seaweedfs:8333
+        s3.path.style.access: true
+        s3.access-key: ${TESSERA_S3_ACCESS_KEY}
+        s3.secret-key: ${TESSERA_S3_SECRET_KEY}
     volumes: ["../../streaming/flink-positions/build/libs:/opt/flink/usrlib:ro"]
     mem_limit: 1100m
     healthcheck:
@@ -180,13 +196,27 @@ services:
     depends_on:
       flink-jobmanager: { condition: service_healthy }
     environment:
+      ENABLE_BUILT_IN_PLUGINS: flink-s3-fs-presto-2.2.1.jar
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         taskmanager.memory.process.size: 1600m
         taskmanager.numberOfTaskSlots: 2
         taskmanager.memory.managed.fraction: 0.2
+        state.backend.type: rocksdb
+        state.backend.incremental: true
+        execution.checkpointing.dir: s3://flink/checkpoints
+        execution.checkpointing.savepoint-dir: s3://flink/savepoints
+        s3.endpoint: http://seaweedfs:8333
+        s3.path.style.access: true
+        s3.access-key: ${TESSERA_S3_ACCESS_KEY}
+        s3.secret-key: ${TESSERA_S3_SECRET_KEY}
       TESSERA_KAFKA_BOOTSTRAP: kafka:29092
       TESSERA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      TESSERA_REDIS_HOST: redis
+      TESSERA_ICEBERG_REST_URI: http://iceberg-rest:8181
+      TESSERA_S3_ENDPOINT: http://seaweedfs:8333
+      TESSERA_S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
+      TESSERA_S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}
     mem_limit: 1700m
     healthcheck:
       test: ["CMD-SHELL", "pgrep -f TaskManagerRunner > /dev/null"]

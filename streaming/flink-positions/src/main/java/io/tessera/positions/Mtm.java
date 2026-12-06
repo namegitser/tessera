@@ -30,9 +30,9 @@ public final class Mtm {
             day = day.add(trade.quantity().multiply(price.subtract(trade.price()), MC), MC);
         }
         BigDecimal fx = p.fxRatePrev();
-        return new MtmRow(p.bookId(), p.securityId(), p.currency(), p.qty(), avg, price, tickMillis, mv, unrealised,
+        return new MtmRow(p.businessDate(), p.bookId(), p.securityId(), p.currency(), p.qty(), avg, price, tickMillis, mv, unrealised,
                 day, p.realised(), fx, mv.divide(fx, MC), unrealised.divide(fx, MC), day.divide(fx, MC),
-                p.asOfEventMillis());
+                p.asOfEventMillis(), p.eventsApplied());
     }
 
     public static BookTotals totals(String bookId, Collection<MtmRow> rows) {

@@ -1,0 +1,14 @@
+# One-minute OHLC bars of the tick stream (blueprint §5.3/§5.7 define it; P04 is its producer).
+# Event-time tumbling windows in Flink; late ticks are counted, not silently merged.
+table: tessera.market.ticks_1min
+layer: silver
+schema_version: 1
+partitioned_by: [days(ts), bucket(16, security_id)]
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: ts, type: timestamp, nullable: false, doc: "minute start (UTC)"}
+  - {name: open, type: "decimal(38,10)", nullable: false}
+  - {name: high, type: "decimal(38,10)", nullable: false}
+  - {name: low, type: "decimal(38,10)", nullable: false}
+  - {name: close, type: "decimal(38,10)", nullable: false}
+  - {name: tick_count, type: bigint, nullable: false}

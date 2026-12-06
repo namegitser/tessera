@@ -3,6 +3,7 @@ package io.tessera.positions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericRecord;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
@@ -14,6 +15,11 @@ import org.apache.flink.streaming.api.datastream.BroadcastStream;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import org.apache.flink.streaming.api.functions.windowing.ProcessWindowFunction;
+import org.apache.flink.streaming.api.windowing.assigners.TumblingEventTimeWindows;
+import org.apache.flink.streaming.api.windowing.windows.TimeWindow;
+import org.apache.flink.table.data.RowData;
+import org.apache.flink.util.Collector;
 
 /**
  * Live positions job (P04; blueprint §3.3). Session 1 wires the three sources and the first two
@@ -27,21 +33,32 @@ public final class PositionsJob {
     static final String TICKS = "market.ticks.v1";
     static final String SECURITIES = "reference.securities.v1";
     static final String SOD = "ibor.sod_positions.v1";
+    static final org.apache.flink.util.OutputTag<Tick> LATE_TICKS = new org.apache.flink.util.OutputTag<>("late-ticks") {};
 
     private PositionsJob() {}
 
     public static void main(String[] args) throws Exception {
         String bootstrap = env("TESSERA_KAFKA_BOOTSTRAP", "kafka:29092");
         String registry = env("TESSERA_SCHEMA_REGISTRY_URL", "http://schema-registry:8081");
+        String jobVersion = args.length >= 2 && args[0].equals("--job-version") ? args[1] : "dev";
         StreamExecutionEnvironment flink = StreamExecutionEnvironment.getExecutionEnvironment();
         flink.enableCheckpointing(30_000); // the Redis sink flushes on every checkpoint (session 3: 2PC sinks)
 
         DataStream<TradeEvent> trades = source(flink, bootstrap, registry, TRADES, "trading/trade_event.v1.avsc",
                         OffsetsInitializer.earliest())
                 .map(AvroDecoders::trade).returns(TradeEvent.class).name("decode-trades").uid("decode-trades");
+        // Event time for the 1-minute bars, generated INSIDE the Kafka source: one watermark per
+        // partition, the operator sees their minimum. Assigned after the source, one fast partition
+        // pushed the single watermark ahead and 292,791 ticks of the others were dropped as late.
+        // Up to 5 s out of order; an idle partition (a closed market) must not hold it back.
+        WatermarkStrategy<GenericRecord> tickTime = WatermarkStrategy
+                .<GenericRecord>forBoundedOutOfOrderness(Duration.ofSeconds(5))
+                .withTimestampAssigner((record, ignored) -> (Long) record.get("ts"))
+                .withIdleness(Duration.ofMinutes(1));
         DataStream<Tick> ticks = source(flink, bootstrap, registry, TICKS, "market/tick.v1.avsc",
-                        OffsetsInitializer.latest())
-                .map(AvroDecoders::tick).returns(Tick.class).name("decode-ticks").uid("decode-ticks");
+                        OffsetsInitializer.latest(), tickTime)
+                .map(AvroDecoders::tick).returns(Tick.class).name("decode-ticks").uid("decode-ticks")
+                .map(new TickScoring()).returns(Tick.class).name("tick-scoring").uid("tick-scoring");
         BroadcastStream<SecurityRef> securities = source(flink, bootstrap, registry, SECURITIES,
                         "reference/security_state.v1.avsc", OffsetsInitializer.earliest()) // compacted: full state
                 .map(AvroDecoders::security).returns(SecurityRef.class).name("decode-securities")
@@ -72,7 +89,30 @@ public final class PositionsJob {
         marked.map(RedisWrites::position).returns(RedisWrite.class)
                 .union(totals.map(RedisWrites::book).returns(RedisWrite.class),
                         ticks.map(RedisWrites::tick).returns(RedisWrite.class))
-                .sinkTo(new RedisSink(env("TESSERA_REDIS_HOST", "redis"), 6379)).name("redis").uid("redis");
+                .sinkTo(new RedisSink(env("TESSERA_REDIS_HOST", "redis"), 6379, jobVersion)).name("redis").uid("redis");
+
+        // Iceberg history (exactly-once: committed on checkpoint). Minute snapshots of every position
+        // and 1-minute OHLC bars of every security.
+        var catalog = IcebergSinks.catalog(System.getenv());
+        DataStream<RowData> snapshots = marked
+                .keyBy(r -> r.bookId() + "|" + r.securityId()).process(new MinuteSnapshotFunction())
+                .name("minute-snapshots").uid("minute-snapshots")
+                .map(s -> IcebergRows.position(s, jobVersion)).returns(RowData.class).name("position-rows");
+        IcebergSinks.append(snapshots, catalog, "trading", "positions_intraday", "iceberg-positions");
+        SingleOutputStreamOperator<TickBar> barStream = ticks
+                .keyBy(Tick::securityId)
+                .window(TumblingEventTimeWindows.of(Duration.ofMinutes(1)))
+                .sideOutputLateData(LATE_TICKS) // behind the watermark: counted, never silently lost
+                .aggregate(new Ohlc(), new ProcessWindowFunction<Ohlc.Acc, TickBar, String, TimeWindow>() {
+                    @Override
+                    public void process(String security, Context ctx, Iterable<Ohlc.Acc> accs, Collector<TickBar> out) {
+                        out.collect(Ohlc.bar(security, ctx.window().getStart(), accs.iterator().next()));
+                    }
+                })
+                .name("ticks-1min").uid("ticks-1min");
+        barStream.getSideOutput(LATE_TICKS).map(new CountLateTicks()).name("late-ticks").uid("late-ticks");
+        DataStream<RowData> bars = barStream.map(IcebergRows::bar).returns(RowData.class).name("bar-rows");
+        IcebergSinks.append(bars, catalog, "market", "ticks_1min", "iceberg-ticks-1min");
 
         unique.getSideOutput(DedupFunction.DUPLICATES).print("duplicate").name("log-duplicates");
         enriched.getSideOutput(EnrichFunction.UNENRICHED).print("unenriched").name("log-unenriched");
@@ -84,6 +124,12 @@ public final class PositionsJob {
 
     private static DataStream<GenericRecord> source(StreamExecutionEnvironment flink, String bootstrap,
             String registry, String topic, String schemaResource, OffsetsInitializer start) throws IOException {
+        return source(flink, bootstrap, registry, topic, schemaResource, start, WatermarkStrategy.noWatermarks());
+    }
+
+    private static DataStream<GenericRecord> source(StreamExecutionEnvironment flink, String bootstrap,
+            String registry, String topic, String schemaResource, OffsetsInitializer start,
+            WatermarkStrategy<GenericRecord> watermarks) throws IOException {
         Schema reader = schema(schemaResource);
         KafkaSource<GenericRecord> source = KafkaSource.<GenericRecord>builder()
                 .setBootstrapServers(bootstrap)
@@ -94,7 +140,7 @@ public final class PositionsJob {
                 .build();
         // Avro's own type information: with a plain GenericRecord class Flink falls back to Kryo,
         // which cannot copy Avro records between chained operators (UnsupportedOperationException).
-        return flink.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka:" + topic)
+        return flink.fromSource(source, watermarks, "kafka:" + topic)
                 .returns(new GenericRecordAvroTypeInfo(reader));
     }
 

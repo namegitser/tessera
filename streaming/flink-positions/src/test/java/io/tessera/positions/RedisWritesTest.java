@@ -27,7 +27,8 @@ class RedisWritesTest {
         assertThat(w.key()).isEqualTo("pos:{TSR-USLS}");
         assertThat(w.fields().get("A"))
                 .contains("\"day_pnl_local\":\"5600.00\"")
-                .contains("\"mv_local\":\"138000.00\"");
+                .contains("\"mv_local\":\"138000.00\"")
+                .contains("\"cost_basis\":\"AVG_COST\"");
     }
 
     @Test
