@@ -1,0 +1,13 @@
+[project]
+name = "tessera-faults"
+version = "0.1.0"
+description = "Deterministic fault injection and the hidden fault log (blueprint §3.6; P05)"
+requires-python = "==3.12.*"
+dependencies = ["pyyaml", "psycopg[binary]"]
+
+[tool.uv.build-backend]
+module-name = "tessera_faults"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"

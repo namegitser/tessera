@@ -55,6 +55,7 @@ services:
       TESSERA_PG_ICEBERG_PASSWORD: ${TESSERA_PG_ICEBERG_PASSWORD}
       TESSERA_PG_SECMASTER_PASSWORD: ${TESSERA_PG_SECMASTER_PASSWORD}
       TESSERA_PG_SIM_PASSWORD: ${TESSERA_PG_SIM_PASSWORD}
+      TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
     ports: ["5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -223,7 +224,33 @@ services:
       interval: 5s
       retries: 30
 
+  # --- Edge profile (P05): SFTP server standing in for the counterparties' file drops (AWS: Transfer
+  # Family). One chrooted, key-only user per counterparty; tessera_ingest sees their upload folders
+  # read-only. atmoz/sftp has no versioned tags, so the image is pinned by digest. Keys are generated
+  # locally into .secrets/sftp/ (git-ignored).
+  sftp:
+    image: atmoz/sftp:alpine@sha256:c5fb9e4beb8b7054a4c0b65c5e11df47cc20da95ad6002e88aecff62bab06372
+    profiles: ["edge"]
+    ports: ["2222:22"]
+    command: "pb_alpha::1001:100:upload cust_bharat::1002:100:upload tessera_ingest::1003:100"
+    volumes:
+      - ./sftp/init.sh:/etc/sftp.d/10-own-uploads.sh:ro
+      - ../../.secrets/sftp/pb_alpha.pub:/home/pb_alpha/.ssh/keys/id.pub:ro
+      - ../../.secrets/sftp/cust_bharat.pub:/home/cust_bharat/.ssh/keys/id.pub:ro
+      - ../../.secrets/sftp/tessera_ingest.pub:/home/tessera_ingest/.ssh/keys/id.pub:ro
+      - sftp-pb-alpha:/home/pb_alpha/upload
+      - sftp-cust-bharat:/home/cust_bharat/upload
+      - sftp-pb-alpha:/home/tessera_ingest/pb_alpha:ro
+      - sftp-cust-bharat:/home/tessera_ingest/cust_bharat:ro
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep sshd > /dev/null"]
+      interval: 5s
+      retries: 12
+
 volumes:
   s3-data:
   pg-data:
   kafka-data:
+  sftp-pb-alpha:
+  sftp-cust-bharat:

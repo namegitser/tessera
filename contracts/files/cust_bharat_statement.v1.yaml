@@ -1,0 +1,39 @@
+# CUST-BHARAT daily statement, fixed-width ASCII (P05 "Inbound files"; blueprint §4.4: a column-spec
+# YAML per layout, versioned in contracts/). Positions are 1-based and inclusive. Numbers carry
+# implied decimals (no point in the file). The H record's layout_version selects the spec.
+layout: cust_bharat_statement
+version: 1
+encoding: ascii
+records:
+  H:
+    length: 24
+    fields:
+      - {name: record_type, start: 1, length: 1}
+      - {name: counterparty, start: 2, length: 12, trim: right}
+      - {name: business_date, start: 14, length: 8, type: date}
+      - {name: layout_version, start: 22, length: 3}
+  D:
+    length: 69
+    fields:
+      - {name: record_type, start: 1, length: 1}
+      - {name: account, start: 2, length: 12, trim: right}
+      - {name: isin, start: 14, length: 12}
+      - {name: quantity, start: 26, length: 18, type: decimal, signed: true, implied_decimals: 4}
+      - {name: price, start: 44, length: 15, type: decimal, implied_decimals: 4}
+      - {name: currency, start: 59, length: 3}
+      - {name: price_date, start: 62, length: 8, type: date}
+  C:
+    length: 42
+    fields:
+      - {name: record_type, start: 1, length: 1}
+      - {name: account, start: 2, length: 12, trim: right}
+      - {name: currency, start: 14, length: 3}
+      - {name: closing_balance, start: 17, length: 18, type: decimal, signed: true, implied_decimals: 4}
+      - {name: value_date, start: 35, length: 8, type: date}
+  T:
+    length: 28
+    fields:
+      - {name: record_type, start: 1, length: 1}
+      - {name: record_count, start: 2, length: 9, type: int}
+      - {name: quantity_hash_total, start: 11, length: 18, type: decimal, signed: true, implied_decimals: 4}
+    controls: {record_count_of: [D, C], hash_total: {field: quantity, of: D}}

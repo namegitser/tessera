@@ -1,0 +1,20 @@
+# Fault injection config (P05 deep dive §1; blueprint §3.6). Every fault is configurable by rate and
+# logged to the hidden sim.fault_log; the platform never reads it. Rates and magnitudes are strings
+# (parsed as Decimal). One seeded random stream per (fault type, date, simulator): changing one rate
+# never moves another fault. The trade faults (LATE_TRADE, TRADE_AMENDED, DUPLICATE_EVENT) are drawn
+# by the Java trade generator from its own sim.yaml; they are listed here for the catch-rate report.
+version: "1.2.0"
+seed: 20260316
+faults:
+  LATE_TRADE:              {enabled: true, rate: "0.01",   unit: trade}
+  TRADE_AMENDED:           {enabled: true, rate: "0.02",   unit: trade}
+  DUPLICATE_EVENT:         {enabled: true, rate: "0.001",  unit: kafka_event}
+  PB_QTY_MISMATCH:         {enabled: true, rate: "0.005",  unit: position, magnitude: {shares_min: 1, shares_max: 100}}
+  PB_PRICE_MISMATCH:       {enabled: true, rate: "0.005",  unit: position, magnitude: {pct_min: "0.00005", pct_max: "0.02"}}
+  PB_MISSING_POSITION:     {enabled: true, rate: "0.002",  unit: position}
+  PB_SPLIT_NOT_APPLIED:    {enabled: true, rate: "0.5",    unit: split_event, catch_up_days: [1, 3]}
+  STALE_PRICE:             {enabled: true, rate: "0.003",  unit: security_day, min_days: 3}
+  FAT_FINGER_PRICE:        {enabled: true, rate: "0.0005", unit: security_day, factors: ["10", "0.1"]}
+  FILE_MISSING_OR_LATE:    {enabled: true, rate: "0.0333", unit: counterparty_day, late_share: "0.5"}
+  SCHEMA_DRIFT:            {enabled: true, schedule: monthly, kinds: [ADD_COLUMN, RENAME_COLUMN]}
+  NOTICE_WRONG_ARITHMETIC: {enabled: true, rate: "0.03",   unit: notice}

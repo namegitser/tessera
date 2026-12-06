@@ -44,3 +44,9 @@ derby.log
 
 # Tick paths are rebuilt from closes (build_path); only golden dates are DVC-tracked
 /data/sim/paths/*.csv.gz
+
+# Local-only secrets (SFTP keys, P05): never committed
+.secrets/
+
+# Generated broker/custodian files (P05): regenerate with make broker-files D=...
+data/sim/broker/
