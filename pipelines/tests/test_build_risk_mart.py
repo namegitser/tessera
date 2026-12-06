@@ -140,6 +140,9 @@ def test_exposures_are_signed_with_reference_attributes(part22: SparkSession) ->
     assert rows["B"].quantity == D(-1000) and rows["B"].market_value_base == D("-23500.00")
     assert (rows["C"].book_id, rows["C"].currency, rows["C"].sector) == ("TSR-INEQ", "INR", "Banks")
     assert rows["A"].country == "US" and rows["A"].asset_class == "EQUITY"
+    # Loan L1 (engine config + ml/risk/config.yaml): 16 quarters left at 11.30% → A = 3.1827.
+    assert rows["L1"].asset_class == "LOAN" and rows["L1"].principal_outstanding == D(500000)
+    assert rows["L1"].spread_duration == pytest.approx(3.1827, abs=5e-5)
 
 
 def test_rerun_writes_identical_rows(part22: SparkSession) -> None:

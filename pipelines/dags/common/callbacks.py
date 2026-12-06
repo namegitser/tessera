@@ -1,7 +1,8 @@
 """Failure callbacks: a task that fails for good opens an incident (P06 deep dive §11).
 
 Severity (design addition consistent with blueprint §14.4): a sensor that hits its cut-off (a file
-late, a sign-off missed) is SEV2; any other task on the close path is SEV1 (NAV at risk). The
+late, a sign-off missed) is SEV2, and so is node 11 (the risk mart never blocks the NAV, Tech Doc
+18.3); any other task on the close path is SEV1 (NAV at risk). The
 incident is written by Tessera's incidents module in the job venv (Airflow's environment has no
 Tessera code), with its outbox row, so it reaches ops.incidents.v1 like every other incident.
 
@@ -20,6 +21,7 @@ from common.business_date import resolve_business_date
 from common.spark_task import job_env, job_home, job_python
 
 GATE_MODULE = "spark_jobs.quality.gate"
+OFF_NAV_PATH_GROUPS = ("refresh_risk_mart.",)
 UI = "http://localhost:8080"  # local api-server; MWAA would use its own web URL
 
 
@@ -30,7 +32,9 @@ def incident_command(context: Any) -> list[str] | None:
         context.get("exception"), AirflowFailException
     ):
         return None
-    severity = "SEV2" if isinstance(task, BaseSensorOperator) else "SEV1"
+    # SEV2 for sensors and for node 11: the risk mart never blocks the NAV (Tech Doc 18.3).
+    off_nav_path = ti.task_id.startswith(OFF_NAV_PATH_GROUPS)
+    severity = "SEV2" if isinstance(task, BaseSensorOperator) or off_nav_path else "SEV1"
     business_date = resolve_business_date(context["dag_run"]).isoformat()
     reason = str(context.get("exception") or "failed").splitlines()[0][:300]
     return [

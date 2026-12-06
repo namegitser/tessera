@@ -1,0 +1,3 @@
+# Credit spreads +300 bp on the private loans (spread duration).
+type: HYPOTHETICAL
+shocks: {credit_spread_bp: 300}

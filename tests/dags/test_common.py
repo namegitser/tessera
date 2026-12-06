@@ -116,3 +116,18 @@ def test_failure_callback_severity_and_gate_exception() -> None:
     crashed = blocked | {"exception": AirflowException("exit 1")}
     cmd = incident_command(crashed)
     assert cmd is not None and cmd[cmd.index("--severity") + 1] == "SEV1"
+
+
+class _RiskTI(_TI):
+    task_id = "refresh_risk_mart.risk_daily"
+
+
+def test_risk_failure_is_sev2() -> None:
+    """P07 step 13 / Tech Doc 18.3: a risk failure never puts the NAV at risk, so it is SEV2."""
+    from common.callbacks import incident_command
+
+    job = JobOperator(task_id="risk_daily", module="spark_jobs.marts.risk_daily")
+    ctx = {"task": job, "ti": _RiskTI(), "dag_run": run({"business_date": "2026-03-16"}),
+           "exception": AirflowException("exit 1")}  # fmt: skip
+    cmd = incident_command(ctx)
+    assert cmd is not None and cmd[cmd.index("--severity") + 1] == "SEV2"

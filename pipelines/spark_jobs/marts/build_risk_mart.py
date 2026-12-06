@@ -20,8 +20,10 @@ Returns are DOUBLE (statistics) and converted from Decimal exactly once, here, w
 from collections import defaultdict
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 from typing import Any
 
+import yaml
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as func
 
@@ -29,6 +31,7 @@ from spark_jobs.common.bitemporal import as_of
 from spark_jobs.engines.io import replace_slice
 from spark_jobs.engines.run_accruals import holidays
 from spark_jobs.engines.run_lots_positions import config
+from tessera_risk.credit import annuity_factor
 from tessera_risk.returns import (
     Close,
     base_return,
@@ -47,6 +50,43 @@ EXPOSURES = "tessera.risk_mart.exposures_daily"
 # Which exchange calendar a currency's securities trade on (Nasdaq shares NYSE's holidays).
 MARKET_OF_CURRENCY = {"USD": "XNYS", "INR": "XNSE"}
 FACTOR_PLACES = Decimal("1E-10")
+RISK_CONFIG = Path(__file__).resolve().parents[3] / "ml" / "risk" / "config.yaml"
+
+
+def remaining_periods(d: date, maturity: date, per_year: int) -> int:
+    """Payment dates left after d, counting back from maturity in steps of 12/per_year months."""
+    step, n, months = 12 // per_year, 0, 0
+    while True:
+        total = maturity.year * 12 + maturity.month - 1 - months
+        pay = date(total // 12, total % 12 + 1, min(maturity.day, 28))
+        if pay <= d:
+            return n
+        n, months = n + 1, months + step
+
+
+def loan_rows(d: date) -> list[dict[str, Any]]:
+    """exposures_daily rows for the private loans (engine config + risk terms), carried at par.
+
+    Spread duration = annuity factor at today's all-in rate over the remaining payments."""
+    terms = yaml.safe_load(RISK_CONFIG.read_text(encoding="utf-8"))["loan_terms"]
+    rows = []
+    for loan in config()["loans"]:
+        resets = [r for r in loan["rate_resets"] if date.fromisoformat(r["period_start"]) <= d]
+        term = terms.get(loan["loan_id"])
+        if not resets or term is None:
+            continue
+        rate = float(max(resets, key=lambda r: r["period_start"])["all_in_rate"])
+        per_year = int(term["payments_per_year"])
+        n = remaining_periods(d, term["maturity"], per_year)
+        principal = Decimal(loan["principal"])
+        rows.append({
+            "business_date": d, "book_id": loan["book_id"], "security_id": loan["loan_id"],
+            "quantity": principal, "market_value_local": principal,
+            "market_value_base": principal, "currency": loan["currency"], "asset_class": "LOAN",
+            "spread_duration": annuity_factor(rate, n, 1 / per_year),
+            "principal_outstanding": principal, "undrawn_commitment": Decimal(term["undrawn"]),
+        })  # fmt: skip
+    return rows
 
 
 def chosen_closes(
@@ -160,7 +200,9 @@ def build_exposures(spark: SparkSession, d: date) -> list[dict[str, Any]]:
         "sector",
         "country",
     )
-    return [r.asDict() for r in frame.collect()]  # a day's positions: a few hundred rows
+    rows = [r.asDict() for r in frame.collect()]  # a day's positions: a few hundred rows
+    held = {(r["book_id"], r["security_id"]) for r in rows}
+    return rows + [r for r in loan_rows(d) if (r["book_id"], r["security_id"]) not in held]
 
 
 def build_risk_mart(

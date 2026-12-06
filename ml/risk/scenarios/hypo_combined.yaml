@@ -1,0 +1,3 @@
+# Worked example 10: equities -15%, INR -10%, spreads +300 bp.
+type: HYPOTHETICAL
+shocks: {equity_pct: -0.15, fx_pct: {INR: -0.10}, credit_spread_bp: 300}

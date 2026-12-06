@@ -1,0 +1,3 @@
+# USD value of INR assets -10%: USD/INR x 1/0.9 (pitfall 13).
+type: HYPOTHETICAL
+shocks: {fx_pct: {INR: -0.10}}

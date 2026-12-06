@@ -91,3 +91,23 @@ def test_day2_crash_is_an_exception_against_day1_var(mart: SparkSession) -> None
     assert all(r["is_exception"] for r in usls)
     assert usls[0]["clean_pnl"] == Decimal("-41400.00")  # 138,000 × −30%
     assert usls[0]["exceptions_250d"] == 1
+
+
+def test_contributions_stress_and_pca_are_written(mart: SparkSession) -> None:
+    counts = run_risk_daily(mart, DAY1)
+    assert counts["risk_contributions"] == 2  # one position per book (FUND has no CR rows)
+    assert counts["factor_returns"] == 2  # PCA_V1: two securities → PC1, PC2
+    totals = {
+        (r.book_id, r.scenario_id): r.pnl_base
+        for r in mart.table("tessera.risk_mart.stress_results")
+        .where("security_id IS NULL")
+        .collect()
+    }
+    assert totals[("TSR-USLS", "hypo_equity_-15")] == Decimal("-20700.00")
+    assert totals[("FUND", "hypo_inr_-10")] == Decimal("0.00")  # C is booked in USD here
+    cr = mart.table("tessera.risk_mart.risk_contributions").where("book_id = 'TSR-USLS'").first()
+    var = _rows(mart, VAR, DAY1)
+    usls = next(r for r in var if r["book_id"] == "TSR-USLS" and r["method"] == "PARAMETRIC")
+    assert cr is not None and float(cr.component_var) == pytest.approx(
+        float(usls["var_base"]), abs=0.02
+    )

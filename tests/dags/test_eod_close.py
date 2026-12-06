@@ -141,3 +141,18 @@ def test_incident_relay_runs_often_outside_the_spark_pool(dagbag: DagBag) -> Non
     (task,) = dag.tasks
     assert task.module == "spark_jobs.ops.incident_relay" and task.args == ["--once"]
     assert task.pool == "default_pool" and dag.max_active_runs == 1
+
+
+def test_refresh_risk_mart_runs_the_risk_jobs_and_never_blocks_signoff(dagbag: DagBag) -> None:
+    """P07 step 13: build_risk_mart → risk_daily, a sibling of sign-off (no edge into it)."""
+    dag = dagbag.dags["eod_close"]
+    mart = dag.get_task("refresh_risk_mart.build_risk_mart")
+    risk = dag.get_task("refresh_risk_mart.risk_daily")
+    assert (mart.module, risk.module) == (
+        "spark_jobs.marts.build_risk_mart",
+        "spark_jobs.marts.risk_daily",
+    )
+    assert risk.upstream_task_ids == {"refresh_risk_mart.build_risk_mart"}
+    assert risk.downstream_task_ids == set()
+    signoff_upstream = dag.get_task("await_signoff").upstream_task_ids
+    assert not any(t.startswith("refresh_risk_mart") for t in signoff_upstream)

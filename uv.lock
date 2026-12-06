@@ -2039,6 +2039,8 @@ version = "0.1.0"
 source = { editable = "ml/risk" }
 dependencies = [
     { name = "numpy" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "tessera-core" },
@@ -2047,6 +2049,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "numpy" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "tessera-core", editable = "libs/tessera_core" },

@@ -1,0 +1,3 @@
+# SOFR +200 bp: loans reprice at the next reset; value effect bounded by time to reset.
+type: HYPOTHETICAL
+shocks: {sofr_bp: 200}

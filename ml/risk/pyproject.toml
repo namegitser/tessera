@@ -5,7 +5,7 @@ description = "Risk engine: returns, covariance, VaR/ES, backtests, factors, str
 requires-python = "==3.12.*"
 # float64 statistics inside, Decimal at the boundaries (ADR 0018). The returns module is
 # Decimal-only so the Spark job that builds risk_mart can import it without the heavy stack.
-dependencies = ["tessera-core", "numpy", "scipy", "scikit-learn"]
+dependencies = ["tessera-core", "numpy", "scipy", "scikit-learn", "pydantic", "pyyaml"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }

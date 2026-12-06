@@ -9,7 +9,7 @@ P06 deep dive §2). Airflow only orchestrates: every task runs a job from pipeli
 
 Gates 3 and 9, the NAV residual check and the PUBLISH contract check run spark_jobs.quality.gate
 (P06 session 2): never retried, a block exits 2. Every task's failure opens an incident.
-Placeholders (EmptyOperator) until their phase: ml_scoring (P08), risk (P07), the review agent
+Placeholders (EmptyOperator) until their phase: ml_scoring (P08), the review agent
 (P10), and the PB-ALPHA loader/conform (hand-built, decision #30).
 """
 
@@ -142,7 +142,11 @@ with DAG(
         publish = gate("publish_gate", "PUBLISH")
         nav >> attribution >> residual >> ops_mart >> publish
 
-    refresh_risk_mart = EmptyOperator(task_id="refresh_risk_mart")  # Phase 07
+    # Node 11 (P07): a sibling of sign-off, never upstream of it; a failure is a SEV2 incident.
+    with TaskGroup("refresh_risk_mart") as refresh_risk_mart:
+        risk_mart = spark_task("build_risk_mart", "spark_jobs.marts.build_risk_mart", "--date", BD)
+        risk_daily = spark_task("risk_daily", "spark_jobs.marts.risk_daily", "--date", BD)
+        risk_mart >> risk_daily
     nav_review_agent = EmptyOperator(task_id="nav_review_agent")  # Phase 10; never blocks NAV
 
     await_signoff = JobSensor(

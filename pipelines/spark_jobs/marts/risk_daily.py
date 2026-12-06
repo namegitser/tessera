@@ -1,4 +1,4 @@
-"""risk_daily: VaR/ES and the backtest for one business date (P07 steps 7–8; deep dive §10).
+"""risk_daily: VaR/ES, backtest, contributions, stress, PCA factors for one date (P07 §10).
 
     make risk-daily DATE=2026-03-17
 
@@ -11,6 +11,9 @@ slice of var_results and backtest_results with one MERGE each:
    tables' snapshot ids, so a reviewer can re-read exactly what was used.
 4. backtest_results: yesterday's VaR (previous var_results date) against today's clean P&L
    (yesterday's exposures × today's returns), with the earlier exception history.
+5. risk_contributions (Euler, per book), stress_results (every scenario file per book and FUND,
+   loans included), factor_returns + factor_exposures (PCA_V1). FUND_V1 waits for market caps,
+   book values and sectors (not in the lakehouse yet).
 
 A design choice: the data is read through Spark, not PyIceberg (the phase doc's suggestion), so
 no second catalog client and configuration is needed; the tables are tiny either way.
@@ -28,13 +31,24 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as func
 
 from spark_jobs.engines.io import replace_slice
-from tessera_risk.daily import backtest_row, clean_pnl, var_rows
+from tessera_risk.daily import (
+    backtest_row,
+    clean_pnl,
+    contribution_rows,
+    pca_rows,
+    stress_rows,
+    var_rows,
+)
 from tessera_risk.data import returns_matrix
 
 RETURNS = "tessera.risk_mart.returns_daily"
 EXPOSURES = "tessera.risk_mart.exposures_daily"
 VAR = "tessera.risk_mart.var_results"
 BACKTEST = "tessera.risk_mart.backtest_results"
+CONTRIB = "tessera.risk_mart.risk_contributions"
+STRESS = "tessera.risk_mart.stress_results"
+FACTOR_RETURNS = "tessera.risk_mart.factor_returns"
+FACTOR_EXPOSURES = "tessera.risk_mart.factor_exposures"
 FUND = "FUND"
 
 
@@ -69,8 +83,10 @@ def positions_by_book(spark: SparkSession, d: date) -> dict[str, dict[str, Decim
     books: dict[str, dict[str, Decimal]] = defaultdict(dict)
     rows = spark.table(EXPOSURES).where(func.col("business_date") == func.lit(d)).collect()
     for r in rows:
-        if r.market_value_base is None:
-            continue  # unvalued: already an engine exception, carries no measurable risk
+        if r.market_value_base is None or r.asset_class == "LOAN":
+            # Unvalued: already an engine exception. Loans: carried at par with no spread
+            # history, so they are measured by spread-duration stress, not VaR (pitfall 15).
+            continue
         books[r.book_id][r.security_id] = r.market_value_base
         books[FUND][r.security_id] = (
             books[FUND].get(r.security_id, Decimal(0)) + r.market_value_base
@@ -100,7 +116,48 @@ def run_risk_daily(spark: SparkSession, d: date) -> dict[str, int]:
     replace_slice(spark, VAR, var_out, slice_sql, ["business_date", "book_id", "method"])
     backtests = backtest_rows(spark, d, dates, ids, matrix)
     replace_slice(spark, BACKTEST, backtests, slice_sql, ["business_date", "book_id", "method"])
-    return {"var_results": len(var_out), "backtest_results": len(backtests)}
+    contributions = [
+        row
+        for book, positions in sorted(today.items())
+        if book != FUND
+        for row in contribution_rows(d, book, positions, matrix, ids)
+    ]
+    replace_slice(
+        spark, CONTRIB, contributions, slice_sql, ["business_date", "book_id", "security_id"]
+    )
+    exposure_rows = [
+        r.asDict()
+        for r in spark.table(EXPOSURES).where(func.col("business_date") == func.lit(d)).collect()
+    ]
+    by_book: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for e in exposure_rows:
+        by_book[e["book_id"]].append(e)
+        by_book[FUND].append(e)
+    stress = [
+        row
+        for book, rows in sorted(by_book.items())
+        for row in stress_rows(d, book, rows, dates, matrix, ids)
+    ]
+    replace_slice(
+        spark, STRESS, stress, slice_sql, ["business_date", "book_id", "scenario_id", "security_id"]
+    )
+    factors, factor_exposures = pca_rows(d, matrix, ids, today)
+    replace_slice(spark, FACTOR_RETURNS, factors, slice_sql, ["business_date", "model", "factor"])
+    replace_slice(
+        spark,
+        FACTOR_EXPOSURES,
+        factor_exposures,
+        slice_sql,
+        ["business_date", "book_id", "model", "factor"],
+    )
+    return {
+        "var_results": len(var_out),
+        "backtest_results": len(backtests),
+        "risk_contributions": len(contributions),
+        "stress_results": len(stress),
+        "factor_returns": len(factors),
+        "factor_exposures": len(factor_exposures),
+    }
 
 
 def backtest_rows(
