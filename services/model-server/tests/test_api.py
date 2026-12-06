@@ -137,11 +137,40 @@ def test_missing_price_features_score_like_training_zeros(loaded: None) -> None:
     """Training-serving skew guard: the forest was fit with NaN -> 0, so a missing feature must
     score exactly like an explicit 0 (a live run once scored a calm price SUSPECT on NaNs)."""
     lean = {"kind": "price", "security_id": "S9", "ret_1d": 0.01}
-    zeros = lean | {"ret_z_own": 0.0, "ret_vs_sector": 0.0, "ret_vs_beta_index": 0.0,
-                    "vendor_disagreement_bp": 0.0, "pct_outside_52w": 0.0}  # fmt: skip
+    zeros = lean | {
+        "ret_z_own": 0.0,
+        "ret_vs_sector": 0.0,
+        "ret_vs_beta_index": 0.0,
+        "vendor_disagreement_bp": 0.0,
+        "pct_outside_52w": 0.0,
+    }
     s = [
         client.post("/v1/models/price-anomaly/predict", json={"entity": e}).json()
         for e in (lean, zeros)
     ]
     assert s[0]["probabilities"] == s[1]["probabilities"]
     assert s[0]["degraded"] is True and s[1]["degraded"] is False
+
+
+def test_a_tick_is_scored_as_if_the_day_closed_there(loaded: None) -> None:
+    """Flink sends tick_price; with prev_close and ewma_vol_daily (Feast context) the server derives
+    ret_1d and ret_z_own with the shared function, so a tick = the EOD feature at that price."""
+    tick = {
+        "kind": "price",
+        "security_id": "S1",
+        "tick_price": 110.0,
+        "prev_close": 100.0,
+        "ewma_vol_daily": 0.01,
+        "ret_vs_sector": 0.0,
+        "ret_vs_beta_index": 0.0,
+        "vendor_disagreement_bp": 0.0,
+        "pct_outside_52w": 0.0,
+    }
+    eod = {k: v for k, v in tick.items() if k not in ("tick_price", "prev_close", "ewma_vol_daily")}
+    eod |= {"ret_1d": 0.1, "ret_z_own": 10.0}
+    a, b = (
+        client.post("/v1/models/price-anomaly/predict", json={"entity": e}).json()
+        for e in (tick, eod)
+    )
+    assert a["probabilities"]["anomaly_score"] == pytest.approx(b["probabilities"]["anomaly_score"])
+    assert a["degraded"] is False

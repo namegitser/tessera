@@ -12,6 +12,7 @@ import numpy as np
 
 from app.schemas import BreakPayload, PricePayload
 from tessera_features.encode import encode
+from tessera_features.price_features import tick_return_z
 
 CONTEXT = [
     "days_since_trade",
@@ -48,8 +49,27 @@ def break_row(p: BreakPayload) -> tuple[dict[str, Any], list[str]]:
     return row, missing
 
 
+PRICE_FEATURES = [
+    "ret_1d",
+    "ret_z_own",
+    "ret_vs_sector",
+    "ret_vs_beta_index",
+    "vendor_disagreement_bp",
+    "days_unchanged",
+    "pct_outside_52w",
+    "ca_flag",
+]
+
+
 def price_row(p: PricePayload) -> tuple[dict[str, Any], list[str]]:
-    row = p.model_dump(exclude={"kind", "security_id"})
+    """A tick is scored as "if the day closed here": its return against the last official close,
+    z-scored by daily volatility, with the ONE shared tick_return_z (P09 §6)."""
+    row = {k: getattr(p, k) for k in PRICE_FEATURES}
+    if p.tick_price is not None and p.prev_close:
+        if row["ret_1d"] is None:
+            row["ret_1d"] = p.tick_price / p.prev_close - 1
+        if row["ret_z_own"] is None and p.ewma_vol_daily:
+            row["ret_z_own"] = tick_return_z(p.tick_price, p.prev_close, p.ewma_vol_daily)
     return row, [k for k, v in row.items() if v is None]
 
 

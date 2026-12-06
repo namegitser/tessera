@@ -33,6 +33,12 @@ public final class IcebergRows {
     }
 
     /** contracts/tables/market.ticks_1min.yaml */
+    /** market.ticks_unscored: a tick the model server did not score, and why (P09). */
+    public static RowData unscored(io.tessera.positions.scoring.ScoredTick s) {
+        return GenericRowData.of(StringData.fromString(s.tick().securityId()), ts(s.tick().tsMillis()),
+                dec(s.tick().price()), s.tick().seq(), StringData.fromString(s.status()));
+    }
+
     public static RowData bar(TickBar b) {
         return GenericRowData.of(StringData.fromString(b.securityId()), TimestampData.fromEpochMillis(b.minuteStartMillis()),
                 dec(b.open()), dec(b.high()), dec(b.low()), dec(b.close()), b.tickCount());

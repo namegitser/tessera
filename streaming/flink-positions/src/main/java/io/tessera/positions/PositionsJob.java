@@ -114,6 +114,28 @@ public final class PositionsJob {
         DataStream<RowData> bars = barStream.map(IcebergRows::bar).returns(RowData.class).name("bar-rows");
         IcebergSinks.append(bars, catalog, "market", "ticks_1min", "iceberg-ticks-1min");
 
+        // P09 §15: anomaly scoring branch, only when a model server is configured. Ticks are
+        // batched per lane (100 ticks or 5 ms), scored with async I/O (100 ms timeout, 100 in
+        // flight); unscored ticks go to Iceberg for later rescoring. The mark-to-market path above
+        // never waits on it: timeouts and the breaker complete batches as UNSCORED.
+        String modelServer = System.getenv("TESSERA_MODEL_SERVER_URL");
+        if (modelServer != null && !modelServer.isBlank()) {
+            var batches = ticks.keyBy(t -> Math.floorMod(t.securityId().hashCode(), 16))
+                    .process(new io.tessera.positions.scoring.TickMicroBatcher(100, 5))
+                    .name("tick-batches").uid("tick-batches");
+            var scored = org.apache.flink.streaming.api.datastream.AsyncDataStream.unorderedWait(
+                            batches, new io.tessera.positions.scoring.ModelServerAsyncFunction(modelServer),
+                            100, java.util.concurrent.TimeUnit.MILLISECONDS, 100)
+                    .name("score-ticks").uid("score-ticks")
+                    .process(new io.tessera.positions.scoring.SplitUnscored())
+                    .name("split-unscored").uid("split-unscored");
+            scored.sinkTo(new io.tessera.positions.scoring.AnomalyScoreRedisSink(env("TESSERA_REDIS_HOST", "redis"), 6379))
+                    .name("redis-anomaly").uid("redis-anomaly");
+            IcebergSinks.append(scored.getSideOutput(io.tessera.positions.scoring.SplitUnscored.UNSCORED)
+                            .map(IcebergRows::unscored).returns(org.apache.flink.table.data.RowData.class),
+                    catalog, "market", "ticks_unscored", "iceberg-ticks-unscored");
+        }
+
         unique.getSideOutput(DedupFunction.DUPLICATES).print("duplicate").name("log-duplicates");
         enriched.getSideOutput(EnrichFunction.UNENRICHED).print("unenriched").name("log-unenriched");
         deltas.getSideOutput(LifecycleFunction.STALE).print("stale").name("log-stale");

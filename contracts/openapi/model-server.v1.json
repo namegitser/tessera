@@ -553,6 +553,20 @@
             "title": "Days Unchanged",
             "type": "integer"
           },
+          "ewma_vol_daily": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "context: daily volatility",
+            "title": "Ewma Vol Daily"
+          },
           "kind": {
             "const": "price",
             "title": "Kind",
@@ -570,6 +584,20 @@
               }
             ],
             "title": "Pct Outside 52W"
+          },
+          "prev_close": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "context: last official close",
+            "title": "Prev Close"
           },
           "ret_1d": {
             "anyOf": [
@@ -628,6 +656,20 @@
             "minLength": 1,
             "title": "Security Id",
             "type": "string"
+          },
+          "tick_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "score an intraday tick",
+            "title": "Tick Price"
           },
           "vendor_disagreement_bp": {
             "anyOf": [
