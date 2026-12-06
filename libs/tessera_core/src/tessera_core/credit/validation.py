@@ -15,6 +15,7 @@ from typing import Any
 from tessera_core.credit.daycount import interest, period_days
 from tessera_core.credit.schemas import (
     DrawdownNotice,
+    FeeNotice,
     Notice,
     PikNotice,
     RateResetNotice,
@@ -257,6 +258,18 @@ def validate(n: Notice, document_text: str, ctx: LoanContext | None) -> list[Che
                 )
             )
     checks += check_principal(n, ctx)
+    if isinstance(n, FeeNotice):  # V12 (design addition): fee arithmetic, like V5 for interest
+        fee = interest(n.basis, n.fee_rate_pct / 100, n.days)
+        checks.append(
+            CheckResult(
+                "V12",
+                abs(n.amount - fee) <= CENT,
+                "BLOCK",
+                "fee = basis x rate x days / 360",
+                str(fee),
+                str(n.amount),
+            )
+        )
     amount = getattr(n, "amount", getattr(n, "interest_amount", None))
     if amount is not None:
         dup = (n.doc_type, n.effective_date, amount) in ctx.existing_events

@@ -3112,6 +3112,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pyyaml" },
     { name = "tessera-core" },
+    { name = "tessera-pipelines" },
 ]
 
 [package.metadata]
@@ -3123,6 +3124,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"] },
     { name = "pyyaml" },
     { name = "tessera-core", editable = "libs/tessera_core" },
+    { name = "tessera-pipelines", virtual = "pipelines" },
 ]
 
 [[package]]

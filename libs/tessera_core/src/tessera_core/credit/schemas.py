@@ -60,6 +60,7 @@ class FeeNotice(Notice):
     fee_type: str
     basis: Decimal
     fee_rate_pct: Decimal
+    days: int
     amount: Decimal
 
 

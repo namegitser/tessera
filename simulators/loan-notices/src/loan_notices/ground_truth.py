@@ -145,7 +145,10 @@ def build(notice_type: str, loan: Loan, d: date, sofr: Decimal, r: random.Random
 
 
 def notices_for(d: date, loans: list[Loan], sofr: Decimal, seed: int) -> list[Notice]:
-    """The day's notices: each loan sends one with probability 20%, its type drawn by weight."""
+    """The day's notices: each loan sends one with probability 20%, its type drawn by weight.
+    Agent banks send notices on business days only (weekend effective dates would fail V8)."""
+    if d.weekday() >= 5:
+        return []
     out = []
     for loan in loans:
         r = rng(seed, d, loan.loan_id)

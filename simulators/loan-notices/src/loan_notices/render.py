@@ -54,6 +54,7 @@ FIELDS = {
         ("fee_type", "Fee Type"),
         ("basis", "Fee Basis"),
         ("fee_rate", "Fee Rate"),
+        ("days", "Accrual Days"),
         ("amount", "Fee Amount"),
     ],
     "pik": [
@@ -105,16 +106,21 @@ def fmt_rate(key: str, v: Decimal, style: int, stated: dict[str, Any]) -> str:
     return pct
 
 
+def format_value(key: str, stated: dict[str, Any], style: int) -> str:
+    """How layout `style` prints one value (evals quote exactly what a reader sees)."""
+    v = stated[key]
+    if isinstance(v, date):
+        return fmt_date(v, style)
+    if key in RATES:
+        return fmt_rate(key, v, style, stated)
+    if isinstance(v, Decimal):
+        return fmt_money(v, style)
+    return str(v)
+
+
 def markup(notice_type: str, stated: dict[str, Any], template: int) -> str:
     def value(key: str, style: int) -> str:
-        v = stated[key]
-        if isinstance(v, date):
-            return fmt_date(v, style)
-        if key in RATES:
-            return fmt_rate(key, v, style, stated)
-        if isinstance(v, Decimal):
-            return fmt_money(v, style)
-        return str(v)
+        return format_value(key, stated, style)
 
     return ENV.get_template(f"t{template}.j2").render(
         title=TITLES[notice_type],
