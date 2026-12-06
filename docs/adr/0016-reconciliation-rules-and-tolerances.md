@@ -39,6 +39,7 @@ must give the same answer on every re-run and be re-performable by an auditor.
 ## Consequences
 - Some genuine small price faults are undetectable by design; the catch-rate report counts them
   separately (decided by the evaluator from this config), not as misses.
-- **Recommended contract evolution (not done silently):** an optional `order_id` (default null) on
-  `trading.trade_events.v1` is BACKWARD compatible and would make many-to-one matching an exact
-  grouping instead of a bounded subset search.
+- `trading.trade_events.v1` already carries an optional `order_id` (P01), so many-to-one matching
+  first groups an order's executions exactly; the bounded subset search is only the fallback for
+  trades without one. (Corrected in P05 3B: the first version of this ADR recommended adding the
+  field, following the phase doc, without checking the contract.)

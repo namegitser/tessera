@@ -131,7 +131,7 @@ def match_movements(
                 "CASH_MOVEMENT",
                 m.counterparty_id,
                 m.account_id,
-                m.reference or f"{m.currency}|{m.amount}|{m.value_date}",
+                m.reference or m.movement_id,
             ),
             counterparty_id=m.counterparty_id,
             account_id=m.account_id,

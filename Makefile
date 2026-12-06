@@ -9,7 +9,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -59,6 +59,15 @@ restate: env-check ## restatement check of a signed-off date (P03 §10): make re
 
 golden: ## golden-day test (P03 §12): runs the engines on tests/golden/2026-03-16 and compares to the hand-computed expected CSVs
 	JAVA_HOME=$(SPARK_JAVA_HOME) uv run pytest pipelines/tests/test_golden_day.py -q -rs
+
+recon: env-check ## daily reconciliation -> recon.breaks + break_history (P05): make recon DATE=2026-03-16 [AS_OF=2026-12-06T00:00:00+00:00]
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.engines.recon.run_recon --date $(DATE) $(if $(AS_OF),--as-of-knowledge-ts $(AS_OF),)
+
+fact-break: env-check ## recon.breaks -> ops_mart.fact_break for a date: make fact-break DATE=2026-03-17
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.fact_break --date $(DATE)
+
+catch-rate: env-check ## catch rate per fault type over a simulated range (runs as sim_eval): make catch-rate FROM=2026-03-02 TO=2026-03-27
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python tests/faults/catch_rate.py --from $(FROM) --to $(TO)
 
 flink-job: env-check ## build the positions job jar and submit it to the stream-profile Flink cluster (P04)
 	./gradlew -q :streaming:flink-positions:shadowJar && ./gradlew --stop -q
