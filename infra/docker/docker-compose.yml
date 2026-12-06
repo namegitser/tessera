@@ -290,6 +290,7 @@ services:
       TESSERA_PG_DSN: postgresql://secmaster:${TESSERA_PG_SECMASTER_PASSWORD}@postgres:5432/secmaster
       TESSERA_SECMASTER_JDBC_URL: jdbc:postgresql://postgres:5432/secmaster
       TESSERA_OPS_DSN: postgresql://ops:${TESSERA_PG_OPS_PASSWORD}@postgres:5432/ops
+      MLFLOW_TRACKING_URI: http://mlflow:5000  # P08 scoring and training (ai profile)
       TESSERA_SFTP_HOST: sftp
       TESSERA_SFTP_PORT: "22"
       TESSERA_SFTP_KEY: /opt/tessera/.secrets/sftp/tessera_ingest

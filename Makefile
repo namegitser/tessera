@@ -88,6 +88,18 @@ ml-train: env-check ## train + register break-classifier and price-anomaly (MLfl
 ml-champion: ## a human promotes a version (P08 step 14): make ml-champion MODEL=price-anomaly VERSION=1
 	MLFLOW_TRACKING_URI=$(MLFLOW_URI) uv run python -c "from tessera_models.common.mlflow_utils import set_champion; set_champion('$(MODEL)', '$(VERSION)')"
 
+ml-score: env-check ## advisory scoring (P08 step 19): make ml-score WHAT=prices|breaks|credit DATE=… [VERSION=…]
+	set -a && . ./.env && set +a && MLFLOW_TRACKING_URI=$(MLFLOW_URI) JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_score.score --what $(WHAT) --date $(DATE) $(if $(VERSION),--model-version $(VERSION),)
+
+ml-monitor: env-check ## drift + rolling performance of the champions (P08 step 20): make ml-monitor DATE=…
+	set -a && . ./.env && set +a && MLFLOW_TRACKING_URI=$(MLFLOW_URI) JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ml_score.monitor --date $(DATE)
+
+ml-cards: ## regenerate MODEL_CARD.md from the registry (P08 step 21)
+	MLFLOW_TRACKING_URI=$(MLFLOW_URI) uv run python -m tessera_models.common.model_card
+
+ml-gate: ## break-classifier CI gate on the fixed fixture (exit 1 = this change makes it worse)
+	cd ml/models && OMP_NUM_THREADS=2 uv run python -m ml_gate.break_classifier_gate
+
 ml-test: ## ML feature, label and model specs (no containers, no Spark)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/features ml/models
 

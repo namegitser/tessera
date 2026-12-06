@@ -1,0 +1,9 @@
+{
+  "macro_f1": 0.9942,
+  "recall": {
+    "TIMING": 1.0,
+    "PRICE_SOURCE": 0.9815,
+    "MISSED_CORP_ACTION": 1.0,
+    "BOOKING_ERROR": 1.0
+  }
+}

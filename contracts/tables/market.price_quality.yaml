@@ -1,0 +1,21 @@
+# Price-quality verdict per security and date (P08 deep dive §6, §12 zone note): deterministic rules
+# plus an Isolation Forest rank. Silver because NAV reads the flags from silver; bitemporal like
+# every correctable silver fact (a re-score with a new model is a new version, never an overwrite).
+table: tessera.market.price_quality
+layer: silver
+schema_version: 1
+owner: ml
+partitioned_by: [months(price_date)]
+sort_by: [security_id]
+columns:
+  - {name: security_id, type: string, nullable: false}
+  - {name: price_date, type: date, nullable: false}
+  - {name: quality_flag, type: string, nullable: false, doc: "OK, STALE, SUSPECT (OVERRIDDEN set by review)"}
+  - {name: rule_hits, type: string, doc: "comma-separated: STALE, LARGE_MOVE, RANGE"}
+  - {name: anomaly_score, type: double, doc: "Isolation Forest s in (0, 1]; 0.5 = average"}
+  - {name: anomaly_rank, type: int, doc: "1 = most anomalous of the day; the review queue takes 20"}
+  - {name: model_version, type: string, doc: "price-anomaly version, or 'day-fit' without a champion"}
+  - {name: known_from, type: timestamp, nullable: false}
+  - {name: known_to, type: timestamp}
+  - {name: is_current, type: boolean, nullable: false}
+  - {name: _ingest_id, type: string, nullable: false, doc: "scoring run id"}

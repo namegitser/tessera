@@ -54,3 +54,30 @@ def start_pinned_run(
 def set_champion(model_name: str, version: str) -> None:
     """A human decision in this phase: the gate only tags VALIDATED (deep dive §10)."""
     MlflowClient().set_registered_model_alias(model_name, "champion", version)
+
+
+def record_gate(model_name: str, version: str, metric_keys: list[str]) -> str:
+    """Gate a new version against @champion using both runs' holdout metrics; tag the version
+    VALIDATED or REJECTED with the reason (deep dive §10). Moving the alias stays human."""
+    from tessera_models.common.gate import GateMetrics, gate
+
+    client = MlflowClient()
+
+    def metrics_of(v: str) -> GateMetrics:
+        m = client.get_run(client.get_model_version(model_name, v).run_id).data.metrics
+        return GateMetrics(
+            macro_f1=m.get(metric_keys[0], 0.0),
+            recall={k.removeprefix("recall_"): x for k, x in m.items() if k.startswith("recall_")},
+        )
+
+    try:
+        champion: GateMetrics | None = metrics_of(
+            str(client.get_model_version_by_alias(model_name, "champion").version)
+        )
+    except mlflow.exceptions.MlflowException:
+        champion = None
+    verdict = gate(metrics_of(version), champion)
+    status = "VALIDATED" if verdict.passed else "REJECTED"
+    client.set_model_version_tag(model_name, version, "validation", status)
+    client.set_model_version_tag(model_name, version, "validation_reason", verdict.reason)
+    return f"{status}: {verdict.reason}"

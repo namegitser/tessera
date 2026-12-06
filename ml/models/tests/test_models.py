@@ -120,54 +120,7 @@ def test_iforest_ranks_an_injected_outlier_first() -> None:
 # ---- the break classifier (steps 11, 12, 14)
 
 
-CLASSES = ["TIMING", "PRICE_SOURCE", "MISSED_CORP_ACTION", "BOOKING_ERROR"]
-
-
-def synthetic_rows(n: int, seed: int) -> list[dict[str, Any]]:
-    """Rows whose class follows the simulator's fingerprints (deep dive §4), with noise."""
-    rng = np.random.default_rng(seed)
-    rows = []
-    for i in range(n):
-        label = CLASSES[int(rng.choice(4, p=[0.55, 0.2, 0.1, 0.15]))]
-        row: dict[str, Any] = {
-            "break_id": f"b{i}",
-            "as_of_date": date(2026, 1, 1) + timedelta(days=i % 120),
-            "log_abs_amount": float(rng.uniform(5, 14)),
-            "amount_sign": int(rng.choice([-1, 1])),
-            "days_since_trade": int(rng.integers(0, 10)),
-            "qty_ratio": float(rng.uniform(0.7, 1.3)),
-            "frac_mv_from_qty": float(rng.uniform(0, 1)),
-            "price_diff_bp": float(rng.normal(0, 3)),
-            "sec_break_rate_60d": float(rng.uniform(0, 0.1)),
-            "ca_within_3d": bool(rng.random() < 0.1),
-            "unsettled_qty_match": False,
-            "existed_yesterday": bool(rng.random() < 0.3),
-            "break_kind": "QUANTITY",
-            "security_type": "EQUITY",
-            "counterparty_id": "PB-ALPHA",
-            "label": label,
-        }
-        if label == "TIMING":
-            row |= {"unsettled_qty_match": bool(rng.random() < 0.9), "days_since_trade": 0}
-        elif label == "PRICE_SOURCE":
-            row |= {
-                "break_kind": "PRICE",
-                "price_diff_bp": float(rng.normal(80, 30)),
-                "qty_ratio": 1.0,
-            }
-        elif label == "MISSED_CORP_ACTION":
-            row |= {
-                "qty_ratio": float(rng.choice([2.0, 0.5, 3.0])),
-                "ca_within_3d": True,
-                "frac_mv_from_qty": 1.0,
-            }
-        else:
-            row |= {
-                "break_kind": str(rng.choice(["QUANTITY", "ONE_SIDED"])),
-                "frac_mv_from_qty": 1.0,
-            }
-        rows.append(row)
-    return rows
+from ml_gate.break_classifier_gate import CLASSES, synthetic_rows  # noqa: E402
 
 
 def test_training_set_respects_label_time() -> None:
@@ -265,3 +218,18 @@ def test_score_day_combines_rules_and_forest() -> None:
     assert recall_at_queue(list(v.values()), faulty) == 1.0
     assert if_only_catches(list(v.values()), faulty) == 1
     assert 0 < precision_at_queue(list(v.values()), faulty) <= 3 / 20
+
+
+def test_model_gate_passes_unchanged_code_and_fails_without_qty_ratio(monkeypatch: Any) -> None:
+    """P08 step 17: the CI gate is green for the current code; a change that drops a feature the
+    missed-split class depends on loses recall on it and fails, with a readable reason."""
+    import tessera_models.break_classifier.train as train_mod
+    from ml_gate.break_classifier_gate import run_gate
+
+    verdict, _ = run_gate()
+    assert verdict.passed, verdict.reason
+    real = train_mod.encode
+    monkeypatch.setattr(train_mod, "encode", lambda row, v: real(row | {"qty_ratio": None}, v))
+    verdict, m = run_gate()
+    assert not verdict.passed
+    assert "MISSED_CORP_ACTION" in verdict.reason or "macro-F1" in verdict.reason
