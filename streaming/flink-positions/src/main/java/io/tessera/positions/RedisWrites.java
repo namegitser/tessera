@@ -23,7 +23,9 @@ public final class RedisWrites {
                 + field("unrl_pnl_local", Mtm.display(r.unrealisedLocal())) + ","
                 + field("day_pnl_local", Mtm.display(r.dayPnlLocal())) + ","
                 + field("mv_base", Mtm.display(r.mvBase())) + ","
-                + field("as_of_event_ts", Long.toString(r.asOfEventMillis()))
+                + field("as_of_event_ts", Long.toString(r.asOfEventMillis())) + ","
+                // Readers must know this cost is the IBOR's average cost, not the ABOR's FIFO lots.
+                + field("cost_basis", "AVG_COST")
                 + "}";
         return new RedisWrite("pos:{" + r.bookId() + "}", Map.of(r.securityId(), json), r.asOfEventMillis());
     }
