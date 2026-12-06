@@ -23,3 +23,16 @@ borrow_rate_default: "0.005"
 borrow_rates: {}
 # Debit interest on negative prime-broker cash (Domain 9.4): reference rate + spread.
 debit_rate: "0.058"
+# Pricing hierarchy: vendor order per currency (P03 §8); then STALE, then approved manual.
+price_sources:
+  USD: [yfinance.us_eod]
+  INR: [nse.bhavcopy]
+max_stale_days: 10
+# Share classes (P03 §8 two-class example; ILLUSTRATIVE until the owner's golden-day design).
+# opening_* is the state before the first NAV the engine computes.
+share_classes:
+  - {id: A, mgmt_rate: "0.015", perf_rate: "0.20", hwm: "16.1000", opening_shares: "60000", opening_navps: "16.0981"}
+  - {id: I, mgmt_rate: "0.010", perf_rate: "0.15", hwm: "16.1000", opening_shares: "40000", opening_navps: "16.0981"}
+# Fund NAV before the first engine-computed date (stored, not shares x NAVps: 100,000 x 16.0981 =
+# 1,609,810.00, but Part 22's NAV is 1,609,809.52; NAV per share is the rounded one).
+opening_nav: "1609809.52"

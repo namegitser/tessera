@@ -1,0 +1,11 @@
+# P&L attribution per book, security and component, plus the fund RESIDUAL row (P03 §9).
+table: tessera.accounting.pnl_attribution
+layer: silver
+schema_version: 1
+partitioned_by: [business_date]
+columns:
+  - {name: business_date, type: date, nullable: false}
+  - {name: book_id, type: string}
+  - {name: security_id, type: string, doc: "null for fund-level components"}
+  - {name: component, type: string, nullable: false, doc: "price, fx, trading, commission, income, financing, fees, corp_actions, RESIDUAL"}
+  - {name: amount_base, type: "decimal(38,10)", nullable: false}
