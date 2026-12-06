@@ -9,7 +9,7 @@ GIT_SHA := $(shell git rev-parse --short HEAD)  # the Flink job version shown in
 # Spark 3.5 needs JDK 17 (decision #1); services use the default Java 21.
 SPARK_JAVA_HOME ?= $(HOME)/.sdkman/candidates/java/17.0.21.1+2-tem
 
-.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
+.PHONY: help up down ps logs test create-tables ingest conform conform-trades engines nav-signoff restate golden broker-files borrower-files sftp-fetch check-deliveries custodian-bronze recon-external borrower-bronze borrower-financials recon fact-break catch-rate flink-job flink-savepoint flink-resume ticks sod flink-drill ibor-abor-check gate incident-relay late-trade-listener kafka-trades maintenance nport filings hello-iceberg topics registry-config gh-labels secmaster-run schemas compaction-demo paths generate env-check
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -115,6 +115,9 @@ gate: env-check ## run a quality gate (P06): make gate GATE=GATE_1 DATE=2026-03-
 
 incident-relay: env-check ## publish ops.outbox to Kafka ops.incidents.v1 (P06; loop, Ctrl-C to stop) [ONCE=1]
 	set -a && . ./.env && set +a && PYTHONPATH=pipelines uv run python -m spark_jobs.ops.incident_relay $(if $(ONCE),--once,)
+
+late-trade-listener: env-check ## late trades -> meta.restatement_requests -> restatement DAG (P06; Ctrl-C to stop)
+	set -a && . ./.env && set +a && PYTHONPATH=pipelines uv run python -m spark_jobs.ops.late_trade_listener
 
 sod: env-check ## start-of-day positions for the IBOR (P04): make sod DATE=2026-03-16 [FROM_SEED=1]
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.ibor.build_sod_positions --date $(DATE) $(if $(FROM_SEED),--from-seed,)

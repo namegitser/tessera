@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
-from airflow.exceptions import AirflowException, AirflowFailException
+from airflow.exceptions import AirflowException, AirflowFailException, AirflowSkipException
 from airflow.sdk import BaseOperator
 
 BD = "{{ business_date(dag_run) }}"
@@ -65,6 +65,7 @@ class JobOperator(BaseOperator):
         module: str,
         args: Sequence[str] = (),
         python: str | None = None,
+        skip_exit_code: int | None = None,
         **kwargs: Any,
     ) -> None:
         kwargs.setdefault("pool", "spark")
@@ -75,6 +76,7 @@ class JobOperator(BaseOperator):
         super().__init__(**kwargs)
         self.module, self.args = module, list(args)
         self.python = python or job_python()
+        self.skip_exit_code = skip_exit_code  # e.g. 3 = "the vendor published no file" (holiday)
 
     def command(self, args: Sequence[str]) -> list[str]:
         return [self.python, "-m", self.module, *args]
@@ -82,6 +84,8 @@ class JobOperator(BaseOperator):
     def _check(self, code: int, tail: str) -> None:
         if code == 0:
             return
+        if self.skip_exit_code is not None and code == self.skip_exit_code:
+            raise AirflowSkipException(f"{self.module}: nothing to do (exit {code})\n{tail}")
         if code == DATA_FAILURE:
             raise AirflowFailException(f"{self.module}: data failure (no retry)\n{tail}")
         raise AirflowException(f"{self.module}: exit {code} (transient, will retry)\n{tail}")

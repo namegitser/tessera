@@ -58,6 +58,7 @@ services:
       TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
       TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
       TESSERA_PG_AIRFLOW_PASSWORD: ${TESSERA_PG_AIRFLOW_PASSWORD}
+      TESSERA_PG_MARQUEZ_PASSWORD: ${TESSERA_PG_MARQUEZ_PASSWORD}
     ports: ["5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -273,6 +274,10 @@ services:
       AIRFLOW__API_AUTH__JWT_SECRET: ${TESSERA_AIRFLOW_JWT_SECRET}
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"  # local only; never in AWS
       AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
+      # OpenLineage (P06 step 15): off unless the obs profile runs (TESSERA_OPENLINEAGE_DISABLED=false)
+      AIRFLOW__OPENLINEAGE__DISABLED: ${TESSERA_OPENLINEAGE_DISABLED:-true}
+      AIRFLOW__OPENLINEAGE__NAMESPACE: tessera
+      AIRFLOW__OPENLINEAGE__TRANSPORT: '{"type": "http", "url": "http://marquez:5000", "endpoint": "api/v1/lineage", "timeout": 5}'
       AIRFLOW_CONN_SFTP_TESSERA_INGEST: '{"conn_type": "sftp", "host": "sftp", "port": 22, "login": "tessera_ingest", "extra": {"key_file": "/opt/tessera/.secrets/sftp/tessera_ingest", "no_host_key_check": true}}'
       # Tessera jobs: container hostnames override the .env's localhost values.
       TESSERA_PYTHON: /opt/tessera-venv/bin/python
@@ -335,6 +340,46 @@ services:
       interval: 30s
       retries: 10
     mem_limit: 512m
+
+  # --- Obs profile (P06 step 15): Marquez, the OpenLineage reference server (API + web UI), with
+  # its metadata in the core Postgres (database `marquez`). Spark jobs emit lineage to it when
+  # TESSERA_OPENLINEAGE_URL is set; Airflow when TESSERA_OPENLINEAGE_DISABLED=false. Emission is
+  # fire-and-forget: if Marquez is down, jobs still run and only that run's lineage is missing.
+  marquez:
+    image: marquezproject/marquez:0.51.1
+    profiles: ["obs"]
+    ports: ["5000:5000", "5001:5001"]
+    environment:
+      MARQUEZ_PORT: 5000
+      MARQUEZ_ADMIN_PORT: 5001
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: marquez
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: ${TESSERA_PG_MARQUEZ_PASSWORD}
+      MARQUEZ_CONFIG: /opt/marquez.yml
+      JAVA_OPTS: -Xmx384m
+    volumes:
+      - ./marquez/marquez.yml:/opt/marquez.yml:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5001/healthcheck || wget -qO- http://localhost:5001/healthcheck"]
+      interval: 10s
+      retries: 18
+
+  marquez-web:
+    image: marquezproject/marquez-web:0.51.1
+    profiles: ["obs"]
+    ports: ["3001:3000"]  # host 3000 is kept for Grafana (Phase 12)
+    environment:
+      MARQUEZ_HOST: marquez
+      MARQUEZ_PORT: 5000
+      WEB_PORT: 3000
+    depends_on:
+      marquez: {condition: service_healthy}
+    mem_limit: 256m
 
 volumes:
   s3-data:

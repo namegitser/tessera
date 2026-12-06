@@ -78,4 +78,9 @@ class JobSensor(BaseSensorOperator):
         self.log.info(result.stdout[-2000:])
         if result.returncode not in (0, 1):
             raise RuntimeError(f"{self.module} exit {result.returncode}: {result.stderr[-2000:]}")
-        return result.returncode == 0
+        met = result.returncode == 0
+        if met:  # tell asset consumers WHICH date: client_share_publish reads it (P06 step 18)
+            bd = resolve_business_date(context["dag_run"]).isoformat()
+            for asset in self.outlets:
+                context["outlet_events"][asset].extra = {"business_date": bd}
+        return met

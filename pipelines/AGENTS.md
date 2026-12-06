@@ -46,11 +46,32 @@ Root `AGENTS.md` applies too.
   "__main__":` block imports the module by its real name and calls `main()` from there. Workers
   find modules through `PYTHONPATH` (the Makefile and the test `spark` fixture set it).
 
+## Airflow (P06, ADR 0006)
+- **Airflow orchestrates, it does not compute.** A DAG task runs ONE job module through
+  `common.spark_task.JobOperator` / `spark_task()` in Tessera's own venv; no business logic,
+  pandas or Spark in DAG files. Top-level DAG code is parsed every minute: no DB, HTTP or Spark at
+  import time (reading a few repo YAML files is fine).
+- **Exit codes are the failure class:** 0 success; **2 = data failure** (gate block, published-date
+  guard, contract) → `AirflowFailException`, never retried; anything else is transient → 3 retries
+  with exponential backoff. A job that knows the data is wrong must `sys.exit(2)`.
+- **Quality gates never retry** (`retries=0`) and write `meta.dq_results` before deciding. Severity:
+  BLOCK when continuing would produce a wrong official number, WARN when a human should look.
+  New checks go in `pipelines/quality/checks.yaml` (suite, SQL or contract), never inline in a DAG.
+- **Incidents:** SEV1 NAV at risk, SEV2 SLO / file late, SEV3 warning digest. Always through
+  `spark_jobs.common.incidents.raise_incident` (deterministic id + outbox row in one transaction);
+  never insert into `ops.incidents` or produce to `ops.incidents.v1` directly.
+- **Business date** comes from `common.business_date` (conf > logical date > run_after, in the
+  schedule's time zone), never `datetime.now()`. Dates that depend on each other run in order
+  (`max_active_runs=1`, no `.expand()` over dates).
+- Sensors use `mode="reschedule"` and a cut-off computed from the business date; `conf.replay`
+  skips the wall-clock cut-off for history, `conf.cutoff_at` sets it for drills.
+
 ## Commands
 `make hello-iceberg` · `make create-tables` · `make ingest SOURCE=fred.sofr DATE=2026-03-16` ·
 `make conform DATE=…` · `make kafka-trades` · `make nport DATE=2025-12-31` ·
 `make filings DATE=2026-03-16` · `make conform-trades [CUTOFF=…]` · `make maintenance` ·
-`make test` (sets JAVA_HOME for the Spark specs) · `uv run mypy libs`
+`make test` (sets JAVA_HOME for the Spark specs) · `uv run mypy libs` · `make dag-test` (DAG specs,
+throwaway Airflow env) · `make gate GATE=GATE_1 DATE=…` · `make incident-relay ONCE=1`
 
 ## Definition of done
 Root definition, plus: the job is re-run for the same date in a test and produces identical

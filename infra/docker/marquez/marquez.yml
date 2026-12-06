@@ -1,0 +1,30 @@
+# Marquez API config (P06 step 15). The image's marquez.dev.yml hard-codes the password `marquez`
+# and expects an OpenSearch cluster; this one takes the password from the environment (.env) and
+# turns search off (Marquez still stores and serves lineage from Postgres; the search box is off).
+server:
+  applicationConnectors:
+  - type: http
+    port: ${MARQUEZ_PORT:-5000}
+    httpCompliance: RFC7230_LEGACY
+  adminConnectors:
+  - type: http
+    port: ${MARQUEZ_ADMIN_PORT:-5001}
+
+db:
+  driverClass: org.postgresql.Driver
+  url: jdbc:postgresql://${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/marquez
+  user: marquez
+  password: ${POSTGRES_PASSWORD}
+
+migrateOnStartup: true
+
+graphql:
+  enabled: true
+
+logging:
+  level: INFO
+  appenders:
+    - type: console
+
+search:
+  enabled: false
