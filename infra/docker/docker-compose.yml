@@ -438,6 +438,61 @@ services:
       marquez: {condition: service_healthy}
     mem_limit: 256m
 
+  # --- Obs profile (P12): Prometheus (rules from infra/prometheus/rules), Alertmanager (routes in
+  # infra/alertmanager), a webhook catcher standing in for Slack/PagerDuty/email, and Grafana
+  # (provisioned data source + dashboards from infra/grafana). Small limits: ~700 MB together.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["obs"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ../prometheus:/etc/prometheus:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["9090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 10s
+      retries: 12
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: ["obs"]
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ../alertmanager:/etc/alertmanager:ro
+    ports: ["9093:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9093/-/ready"]
+      interval: 10s
+      retries: 12
+    deploy: { resources: { limits: { memory: 64m } } }
+
+  webhook-catcher:
+    image: python:3.12-slim
+    profiles: ["obs"]
+    command: ["python", "-u", "/app/catcher.py"]
+    volumes:
+      - ../webhook-catcher:/app:ro
+    ports: ["8099:8080"]
+    deploy: { resources: { limits: { memory: 64m } } }
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    profiles: ["obs"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${TESSERA_GRAFANA_ADMIN_PASSWORD}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ops-control-tower.json
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 10s
+      retries: 12
+    deploy: { resources: { limits: { memory: 256m } } }
+
   # --- Edge profile (P11 session 1): Trino, the query engine every governed read goes through.
   # Users may SELECT only iceberg.agent_views (rules.json); the views filter rows by the one
   # entitlement table in the ops database. Unauthenticated locally (laptop only): any client can

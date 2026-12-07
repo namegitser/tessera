@@ -122,6 +122,9 @@ pg-vector: ## enable pgvector in the ops database on an existing volume (fresh v
 index-docs: ## chunk bronze.documents into agent_knowledge.doc_chunks and index ES + pgvector (idempotent; P11 step 14)
 	uv run python -m tessera_agents.indexer.build
 
+sli-exporter: ## business SLIs as Prometheus gauges on :9108 (P12); Prometheus/Grafana: PROFILES=core,obs
+	uv run --quiet tessera-sli-exporter
+
 sync-roles: ## copy Keycloak realm-role memberships into security.user_roles (P11 step 3)
 	uv run python -m tessera_mcp.sync_roles
 
