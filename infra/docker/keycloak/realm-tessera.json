@@ -1,0 +1,195 @@
+{
+  "realm": "tessera",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "risk_analyst",
+        "description": "Risk: every book of TSR-MASTER"
+      },
+      {
+        "name": "usls_pm",
+        "description": "Portfolio manager, US long/short book"
+      },
+      {
+        "name": "credit_ops",
+        "description": "Operations analyst, private credit book"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "read:data",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
+    },
+    {
+      "name": "query:data",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
+    },
+    {
+      "name": "read:documents",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
+    },
+    {
+      "name": "tessera-mcp-audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "aud tessera-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "tessera-mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tessera-identity",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "tessera-mcp",
+      "name": "Tessera MCP server (resource server: tokens name it in aud)",
+      "enabled": true,
+      "bearerOnly": true
+    },
+    {
+      "clientId": "tessera-cli",
+      "name": "MCP clients and local testing (public client, PKCE; password grant for dev only)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:*",
+        "http://127.0.0.1:*"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "tessera-mcp-audience",
+        "tessera-identity",
+        "read:data"
+      ],
+      "optionalClientScopes": [
+        "query:data",
+        "read:documents"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "meera",
+      "enabled": true,
+      "email": "meera@tessera.example",
+      "firstName": "Meera",
+      "lastName": "Analyst",
+      "emailVerified": true,
+      "realmRoles": [
+        "risk_analyst"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TESSERA_KC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sara",
+      "enabled": true,
+      "email": "sara@tessera.example",
+      "firstName": "Sara",
+      "lastName": "PM",
+      "emailVerified": true,
+      "realmRoles": [
+        "usls_pm"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TESSERA_KC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "daniel",
+      "enabled": true,
+      "email": "daniel@tessera.example",
+      "firstName": "Daniel",
+      "lastName": "Ops",
+      "emailVerified": true,
+      "realmRoles": [
+        "credit_ops"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TESSERA_KC_DEMO_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

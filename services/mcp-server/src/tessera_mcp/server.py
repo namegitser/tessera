@@ -5,9 +5,11 @@ agents and the console use. Around every call: a rate-limit check (per user and 
 entitlement errors turned into isError results the model can explain, and one audit row
 (caller, tool, redacted params, row count, latency, status).
 
-Run (stdio, one user per process; the dev identity comes from TESSERA_MCP_USER):
-    TESSERA_MCP_USER=meera uv run tessera-mcp
-Streamable HTTP with OAuth bearer tokens comes with Keycloak (P11 session 1).
+Run:
+    TESSERA_MCP_USER=meera uv run tessera-mcp   # stdio: one dev user per process
+    uv run tessera-mcp --http                   # Streamable HTTP on :8000/mcp, stateless,
+                                                # Keycloak bearer tokens (aud, iss, exp, scopes)
+TESSERA_MCP_BACKEND=trino reads through Trino as the user (agent_views); default: Iceberg direct.
 """
 
 import json
@@ -22,6 +24,8 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, TypeVar
 
 import yaml
+from mcp.server.auth.provider import AccessToken, TokenVerifier
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
@@ -43,6 +47,9 @@ RATE_PER_MIN = {
     "heavy": 2,
 }  # design addition, starting values
 GLOSSARY = yaml.safe_load(Path(__file__).with_name("glossary.yaml").read_text())
+TOOL_SCOPE = {"query_data": "query:data", "search_documents": "read:documents"}  # else read:data
+# Who is calling, per request: (caller, the backend to read with, token scopes or None for stdio).
+Identity = Callable[[], tuple[Caller, "Backend", frozenset[str] | None]]
 
 
 class Limiter(Protocol):
@@ -87,15 +94,26 @@ def _redact(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def build(
-    caller: Caller,
-    backend: Backend,
+    caller: Caller | None,
+    backend: Backend | None,
     limiter: Limiter | None = None,
     audit: Auditor | None = None,
     lineage: Callable[[str], dict[str, Any]] | None = None,
     transport: str = "stdio",
+    identity: Identity | None = None,
+    auth: tuple[TokenVerifier, AuthSettings] | None = None,
 ) -> MCPServer:
+    """stdio: a fixed caller and backend. HTTP: `identity` resolves them from each request's
+    token."""
     limiter = limiter or MemoryLimiter()
     audit = audit or MemoryAuditor()
+
+    def who() -> tuple[Caller, Backend, frozenset[str] | None]:
+        if identity is not None:
+            return identity()
+        assert caller is not None and backend is not None  # noqa: S101 (stdio wiring invariant)
+        return caller, backend, None
+
     mcp = MCPServer(
         name="tessera",
         instructions=(
@@ -105,29 +123,39 @@ def build(
             "guess. Money is returned as strings in USD (base) unless a field says local. Quote "
             "numbers exactly as returned and always state a NAV's status."
         ),
+        token_verifier=auth[0] if auth else None,
+        auth=auth[1] if auth else None,
     )
 
     def call(
-        tool: str, rate_class: str, params: dict[str, Any], fn: Callable[[], dict[str, Any]]
+        tool: str,
+        rate_class: str,
+        params: dict[str, Any],
+        fn: Callable[[Caller, Backend], dict[str, Any]],
     ) -> dict[str, Any]:
         started = time.perf_counter()
+        c, b, scopes = who()
         row: dict[str, Any] = {
             "call_id": str(uuid.uuid4()),
-            "user_sub": caller.sub,
+            "user_sub": c.sub,
             "transport": transport,
             "tool": tool,
             "params_redacted": _redact(params),
             "row_count": 0,
         }
         try:
-            wait = limiter.retry_after(caller.sub, rate_class)
+            needed = TOOL_SCOPE.get(tool, "read:data")
+            if scopes is not None and needed not in scopes:
+                row |= {"status": "ERROR", "error_code": "INSUFFICIENT_SCOPE"}
+                raise ToolError(f"the token lacks scope {needed}, which {tool} requires")
+            wait = limiter.retry_after(c.sub, rate_class)
             if wait is not None:
                 row |= {"status": "ERROR", "error_code": "RATE_LIMITED"}
                 raise ToolError(
                     f"rate limit for {rate_class} tools ({RATE_PER_MIN[rate_class]}/min) reached; "
                     f"retry after {wait} s"
                 )
-            result = fn()
+            result = fn(c, b)
             row |= {"status": "OK", "row_count": _row_count(result)}
             return result
         except (
@@ -168,7 +196,7 @@ def build(
             "get_nav",
             "lookup",
             p,
-            lambda: queries.get_nav(caller, backend, fund_id, start_date, end_date, share_class),
+            lambda c, b: queries.get_nav(c, b, fund_id, start_date, end_date, share_class),
         )
 
     @tool("Positions of a book")
@@ -184,21 +212,20 @@ def build(
             "get_positions",
             "lookup",
             p,
-            lambda: queries.get_positions(caller, backend, book_id, business_date),
+            lambda c, b: queries.get_positions(c, b, book_id, business_date),
         )
 
     @tool("Explain P&L")
     def explain_pnl(business_date: date, book_id: str | None = None) -> dict[str, Any]:
         """P&L attribution for a date: totals per component (e.g. price, fx, income, fees), the
-        total
-        (USD) and the top five security contributors. Omit book_id for the whole fund (needs a
+        total (USD) and the top five security contributors. Omit book_id for the whole fund (needs a
         fund-level entitlement). Example: explain_pnl("2026-03-16")."""
         p = {"business_date": business_date, "book_id": book_id}
         return call(
             "explain_pnl",
             "lookup",
             p,
-            lambda: queries.explain_pnl(caller, backend, business_date, book_id),
+            lambda c, b: queries.explain_pnl(c, b, business_date, book_id),
         )
 
     @tool("Risk metrics")
@@ -214,7 +241,7 @@ def build(
             "get_risk",
             "lookup",
             p,
-            lambda: queries.get_risk(caller, backend, book_id, business_date, metric),
+            lambda c, b: queries.get_risk(c, b, book_id, business_date, metric),
         )
 
     @tool("Stress test")
@@ -230,7 +257,7 @@ def build(
             "run_stress_test",
             "heavy",
             p,
-            lambda: queries.run_stress_test(caller, backend, book_id, business_date, scenario_id),
+            lambda c, b: queries.run_stress_test(c, b, book_id, business_date, scenario_id),
         )
 
     @tool("Reconciliation breaks")
@@ -260,9 +287,9 @@ def build(
             "list_breaks",
             "lookup",
             p,
-            lambda: queries.list_breaks(
-                caller,
-                backend,
+            lambda c, b: queries.list_breaks(
+                c,
+                b,
                 business_date,
                 status,
                 book_id,
@@ -282,7 +309,7 @@ def build(
             "get_loan",
             "lookup",
             {"loan_id": loan_id},
-            lambda: queries.get_loan(caller, backend, loan_id),
+            lambda c, b: queries.get_loan(c, b, loan_id),
         )
 
     @tool("Search documents")
@@ -293,7 +320,7 @@ def build(
         available yet: the document index is built in the next release; this tool returns an error
         saying so. Example: search_documents("rate reset notice for L1")."""
 
-        def unavailable() -> dict[str, Any]:
+        def unavailable(c: Caller, b: Backend) -> dict[str, Any]:
             raise LookupError(
                 "document search is not available yet (the index is built in P11 session 3)"
             )
@@ -313,7 +340,7 @@ def build(
         holds only rows you are entitled to. At most 1,000 rows; returns rows, row_count, truncated
         and the SQL used. Example: query_data("SELECT book_id, count(*) AS n FROM agent_views.breaks
         GROUP BY book_id")."""
-        return call("query_data", "query", {"sql": sql}, lambda: query_data(caller, backend, sql))
+        return call("query_data", "query", {"sql": sql}, lambda c, b: query_data(c, b, sql))
 
     @tool("Data lineage")
     def get_lineage(dataset: str) -> dict[str, Any]:
@@ -321,7 +348,7 @@ def build(
         (OpenLineage/Marquez), with the jobs that write each one. Returns an error if the lineage
         service is not running. Example: get_lineage("ops_mart.fact_nav_daily")."""
 
-        def fetch() -> dict[str, Any]:
+        def fetch(c: Caller, b: Backend) -> dict[str, Any]:
             if lineage is None:
                 raise LookupError("lineage service not configured")
             return lineage(dataset)
@@ -335,12 +362,13 @@ def build(
         mime_type="application/json",
     )
     def funds() -> str:
-        books = [b for b, f in queries.BOOKS.items() if caller.allows(f, b)]
+        me, _, _ = who()
+        books = [b for b, f in queries.BOOKS.items() if me.allows(f, b)]
         return json.dumps(
             {
-                "user": caller.sub,
-                "funds": sorted({f for f, _ in caller.grants}),
-                "fund_level_access": caller.allows(queries.FUND),
+                "user": me.sub,
+                "funds": sorted({f for f, _ in me.grants}),
+                "fund_level_access": me.allows(queries.FUND),
                 "books": books,
             }
         )
@@ -479,6 +507,44 @@ def marquez_lineage(
     return fetch
 
 
+class KeycloakVerifier:
+    """Validates a Keycloak access token (blueprint §12.1; P11 deep dive §7): RS256 signature
+    against the realm's JWKS (keys cached, refetched on an unknown kid), issuer, expiry, and an
+    audience that names THIS server (tessera-mcp): a token minted for another API is refused.
+    The user's token is never passed on downstream (no confused deputy): Trino gets the username."""
+
+    def __init__(self, issuer: str, audience: str = "tessera-mcp") -> None:
+        import jwt
+
+        self.issuer, self.audience = issuer, audience
+        self.jwks = jwt.PyJWKClient(f"{issuer}/protocol/openid-connect/certs", cache_keys=True)
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        import jwt
+
+        try:
+            key = self.jwks.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=self.audience,
+                issuer=self.issuer,
+                options={"require": ["exp", "iss", "aud", "sub"]},
+            )
+        except jwt.PyJWTError:
+            return None  # the middleware answers 401 with WWW-Authenticate
+        return AccessToken(
+            token=token,
+            client_id=claims.get("azp", ""),
+            scopes=claims.get("scope", "").split(),
+            expires_at=claims["exp"],
+            resource=self.audience,
+            subject=claims["sub"],
+            claims=claims,
+        )
+
+
 def _ops_dsn() -> str:
     if "TESSERA_OPS_DSN" in os.environ:
         return os.environ["TESSERA_OPS_DSN"]
@@ -492,24 +558,58 @@ def _ops_dsn() -> str:
 
 def main() -> None:  # pragma: no cover (process entry point)
     import psycopg
+    from mcp.server.auth.middleware.auth_context import get_access_token
 
     from tessera_core import entitlements
-    from tessera_core.queries.backend import IcebergBackend
+    from tessera_core.queries.backend import IcebergBackend, TrinoBackend
 
     os.chdir(REPO)  # Settings reads .env from the working directory
     conn = psycopg.connect(_ops_dsn(), autocommit=True)
     entitlements.seed(conn)
-    caller = entitlements.load(conn, os.environ.get("TESSERA_MCP_USER", "meera"))
-    if not caller.grants:
-        raise SystemExit(f"user {caller.sub} has no entitlements")
-    server = build(
-        caller,
-        IcebergBackend(),
-        RedisLimiter(os.environ.get("TESSERA_REDIS_URL", "redis://localhost:6379/0")),
-        PgAuditor(conn),
-        marquez_lineage(os.environ.get("TESSERA_MARQUEZ_URL", "http://localhost:5000")),
+    trino = os.environ.get("TESSERA_MCP_BACKEND", "iceberg") == "trino"
+    shared: Backend | None = None if trino else IcebergBackend()
+
+    def backend_for(user: str) -> Backend:
+        return TrinoBackend(user) if trino else shared  # type: ignore[return-value]
+
+    limiter = RedisLimiter(os.environ.get("TESSERA_REDIS_URL", "redis://localhost:6379/0"))
+    lineage = marquez_lineage(os.environ.get("TESSERA_MARQUEZ_URL", "http://localhost:5000"))
+    if "--http" not in sys.argv:
+        caller = entitlements.load(conn, os.environ.get("TESSERA_MCP_USER", "meera"))
+        if not caller.grants:
+            raise SystemExit(f"user {caller.sub} has no entitlements")
+        build(caller, backend_for(caller.sub), limiter, PgAuditor(conn), lineage).run("stdio")
+        return
+
+    issuer = os.environ.get("TESSERA_OIDC_ISSUER", "http://localhost:8180/realms/tessera")
+    url = os.environ.get("TESSERA_MCP_URL", "http://localhost:8000/mcp")
+
+    def identity() -> tuple[Caller, Backend, frozenset[str] | None]:
+        token = get_access_token()  # set by the SDK's bearer middleware after KeycloakVerifier
+        if token is None or token.claims is None:
+            raise NotEntitledError("no authenticated user")
+        user = token.claims["preferred_username"]  # the key in security.user_roles and in Trino
+        return entitlements.load(conn, user), backend_for(user), frozenset(token.scopes)
+
+    auth = AuthSettings(
+        issuer_url=issuer,
+        resource_server_url=url,
+        required_scopes=["read:data"],
+        validate_token_resource=False,
     )
-    server.run(transport="stdio")
+    server = build(
+        None,
+        None,
+        limiter,
+        PgAuditor(conn),
+        lineage,
+        "http",
+        identity,
+        (KeycloakVerifier(issuer), auth),
+    )
+    server.run(
+        "streamable-http", host="127.0.0.1", port=8000, stateless_http=True, json_response=True
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

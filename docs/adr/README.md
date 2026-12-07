@@ -30,5 +30,6 @@ blueprint's planned ADRs stay reserved.
 | [0018](0018-float64-in-the-risk-engine.md) | float64 inside the risk engine, Decimal at its boundaries | Accepted | P07 |
 | [0019](0019-feast-in-its-own-environment.md) | Feast in its own environment, a Parquet offline store, the feature server as the read path | Accepted | P09 |
 | [0020](0020-custom-fastapi-onnx-model-server.md) | A custom FastAPI + ONNX Runtime model server, over BentoML and KServe | Accepted | P09 |
+| [0021](0021-entitlements-in-trino-definer-views.md) | Entitlements enforced in Trino by definer views over one grants table; Keycloak for identity | Accepted | P11 |
 
-Next free number: **0019**.
+Next free number: **0022**.

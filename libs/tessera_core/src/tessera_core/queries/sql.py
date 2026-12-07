@@ -35,9 +35,9 @@ class SqlRejectedError(ValueError):
     pass
 
 
-def guard(sql: str) -> tuple[str, list[str]]:
+def guard(sql: str, dialect: str = "duckdb") -> tuple[str, list[str]]:
     try:
-        stmts = [s for s in sqlglot.parse(sql, read="duckdb") if s is not None]
+        stmts = [s for s in sqlglot.parse(sql, read=dialect) if s is not None]
     except sqlglot.errors.ParseError as e:
         raise SqlRejectedError(f"not valid SQL: {str(e).splitlines()[0]}") from e
     if len(stmts) != 1:
@@ -56,11 +56,16 @@ def guard(sql: str) -> tuple[str, list[str]]:
                 f"{name} is not an allow-listed view; use one of {', '.join(sorted(VIEWS))}"
             )
         used.add(name)
-    inner = stmt.sql(dialect="duckdb")  # re-rendered from the parsed tree, never the raw text
+    inner = stmt.sql(dialect=dialect)  # re-rendered from the parsed tree, never the raw text
     return f"SELECT * FROM ({inner}) AS q LIMIT {MAX_ROWS + 1}", sorted(used)  # noqa: S608
 
 
 def query_data(caller: Caller, b: Backend, sql: str) -> dict[str, Any]:
+    if hasattr(b, "select"):  # TrinoBackend: the SQL runs in Trino as the user, over the real views
+        wrapped, views = guard(sql, "trino")
+        cols, raw = b.select(wrapped)
+        rows = [dict(zip(cols, (jsonable(v) for v in r), strict=True)) for r in raw]
+        return _out(rows, sql, views)
     wrapped, views = guard(sql)
     con = duckdb.connect(":memory:")
     try:
@@ -79,6 +84,10 @@ def query_data(caller: Caller, b: Backend, sql: str) -> dict[str, Any]:
         rows = [dict(zip(cols, (jsonable(v) for v in r), strict=True)) for r in cur.fetchall()]
     finally:
         con.close()
+    return _out(rows, sql, views)
+
+
+def _out(rows: list[dict[str, Any]], sql: str, views: list[str]) -> dict[str, Any]:
     return {
         "rows": rows[:MAX_ROWS],
         "row_count": min(len(rows), MAX_ROWS),

@@ -419,6 +419,58 @@ services:
       marquez: {condition: service_healthy}
     mem_limit: 256m
 
+  # --- Edge profile (P11 session 1): Trino, the query engine every governed read goes through.
+  # Users may SELECT only iceberg.agent_views (rules.json); the views filter rows by the one
+  # entitlement table in the ops database. Unauthenticated locally (laptop only): any client can
+  # claim any user. AWS uses Athena + Lake Formation (Phase 14).
+  trino:
+    image: trinodb/trino:479
+    profiles: ["edge"]
+    depends_on:
+      iceberg-rest: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    environment:
+      TESSERA_S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
+      TESSERA_S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}
+      TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
+    volumes:
+      - ./trino/catalog:/etc/trino/catalog:ro
+      - ./trino/config.properties:/etc/trino/config.properties:ro
+      - ./trino/jvm.config:/etc/trino/jvm.config:ro
+      - ./trino/access-control.properties:/etc/trino/access-control.properties:ro
+      - ./trino/rules.json:/etc/trino/rules.json:ro
+      - ./trino/agent_views.sql:/etc/trino/agent_views.sql:ro
+    ports: ["8085:8080"]  # host 8080 is Airflow's
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 1536m } } }
+
+  # --- Edge profile (P11 session 1): Keycloak, the identity provider (OAuth 2.1 / OIDC). Realm
+  # `tessera` is imported at start (users meera/sara/daniel, roles, scopes, the tessera-mcp audience
+  # mapper); passwords come from .env through the import file's ${...} placeholders. Dev mode with
+  # its embedded H2 store: the realm file is the source of truth, re-imported on a fresh container.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    profiles: ["edge"]
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${TESSERA_KC_ADMIN_PASSWORD}
+      TESSERA_KC_DEMO_PASSWORD: ${TESSERA_KC_DEMO_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8180  # the issuer (iss) every client and the MCP server agree on
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx448m"
+    volumes:
+      - ./keycloak/realm-tessera.json:/opt/keycloak/data/import/realm-tessera.json:ro
+    ports: ["8180:8080"]
+    healthcheck:  # the image has no curl: speak HTTP over bash's /dev/tcp to the management port
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 768m } } }
+
 volumes:
   s3-data:
   pg-data:
