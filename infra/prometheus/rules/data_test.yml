@@ -1,0 +1,31 @@
+# promtool test rules data_test.yml (P12 step 20 drill, offline): a truncated price file.
+rule_files: [data.yml]
+evaluation_interval: 1m
+tests:
+  - name: 98 rows against a 150-row median (34.67% below) -> volume alert
+    interval: 1m
+    input_series:
+      - series: 'tessera_dataset_rows_latest{dataset="bronze.vendor_prices_us"}'
+        values: '98x3'
+      - series: 'tessera_dataset_rows_baseline{dataset="bronze.vendor_prices_us"}'
+        values: '150x3'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DatasetVolumeDrop
+        exp_alerts:
+          - exp_labels: {severity: sev2, level: data, service: ingestion, dataset: bronze.vendor_prices_us}
+            exp_annotations:
+              summary: "bronze.vendor_prices_us loaded 98 rows, more than 20% below its 20-day median"
+              runbook_url: docs/runbooks/05-price-anomaly-spike.md
+              dashboard_url: grafana/d/ops-control-tower?viewPanel=data-health
+  - name: 125 rows (16.7% below) -> no alert
+    interval: 1m
+    input_series:
+      - series: 'tessera_dataset_rows_latest{dataset="bronze.vendor_prices_us"}'
+        values: '125x3'
+      - series: 'tessera_dataset_rows_baseline{dataset="bronze.vendor_prices_us"}'
+        values: '150x3'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DatasetVolumeDrop
+        exp_alerts: []

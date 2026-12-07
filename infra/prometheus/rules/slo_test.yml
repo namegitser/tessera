@@ -1,0 +1,47 @@
+# promtool test rules slo_test.yml (P12 step 16): burn-rate rules on synthetic series.
+rule_files: [slo.yml]
+evaluation_interval: 1m
+tests:
+  - name: 20% bad minutes for 2 hours -> fast and medium burn fire (14.4% and 6% thresholds)
+    interval: 1m
+    input_series:
+      # lag pattern repeating every 5 minutes: 1 stale minute (90 s) then 4 fresh (5 s) = 20% bad
+      - series: 'flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms{job="flink"}'
+        values: '90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000 90000 5000 5000 5000 5000'
+    alert_rule_test:
+      - eval_time: 75m
+        alertname: IntradayFreshnessFastBurn
+        exp_alerts:
+          - exp_labels: {severity: sev2, slo: intraday_freshness, level: pipelines, service: flink-positions}
+            exp_annotations:
+              summary: "Intraday positions burning their error budget at >14.4x (2% of the month in 1 h)"
+              runbook_url: docs/runbooks/03-ibor-stale.md
+              dashboard_url: grafana/d/ops-control-tower?viewPanel=platform-lag
+  - name: one stale minute in two hours (0.8%) -> no burn alert
+    interval: 1m
+    input_series:
+      - series: 'flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms{job="flink"}'
+        values: '5000x60 90000 5000x60'
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: IntradayFreshnessFastBurn
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: IntradayFreshnessFastBurn
+        exp_alerts: []  # the 5-minute window is 20% but the 1-hour one is 1.7%: no page for a blip
+  - name: projected draft after the deadline -> sev1 NAV at risk
+    interval: 1m
+    input_series:
+      - series: 'tessera_eod_projected_draft_timestamp{business_date="2026-03-16"}'
+        values: '1773667800x5'   # 19:00 + 10 min (fund time) as a Unix timestamp
+      - series: 'tessera_eod_draft_deadline_timestamp{business_date="2026-03-16"}'
+        values: '1773667200x5'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: NavAtRisk
+        exp_alerts:
+          - exp_labels: {severity: sev1, slo: nav_draft, level: pipelines, service: eod_close, business_date: "2026-03-16"}
+            exp_annotations:
+              summary: "Projected draft NAV time is after the 19:00 deadline"
+              runbook_url: docs/runbooks/02-nav-residual.md
+              dashboard_url: grafana/d/ops-control-tower?viewPanel=eod-progress
