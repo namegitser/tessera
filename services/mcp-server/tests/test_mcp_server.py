@@ -339,3 +339,25 @@ def test_resources_and_prompts() -> None:
     assert {"nav", "nav_status", "nav_per_share"} <= cols
     assert sorted(p.name for p in prompts.prompts) == ["daily_nav_review", "loan_summary"]
     assert "get_nav" in review.messages[0].content.text
+
+
+def test_natural_language_query_without_a_model_says_what_to_do() -> None:
+    r = call(MEERA, "query_data", {"sql": "How many breaks are open today?"})
+    assert r.is_error and "Pass a SELECT" in r.content[0].text
+
+
+def test_natural_language_query_goes_to_the_copilot() -> None:
+    seen: list[str] = []
+
+    def copilot(c: Caller, b: Any, q: str) -> dict[str, Any]:
+        seen.append(f"{c.sub}:{q}")
+        return {
+            "answer": "3 open breaks",
+            "status": "ANSWERED",
+            "sources": [{"type": "sql"}],
+            "row_count": 1,
+        }
+
+    r = call(SARA, "query_data", {"sql": "How many breaks are open?"}, copilot=copilot)
+    assert not r.is_error and r.structured_content["answer"] == "3 open breaks"
+    assert seen == ["sara:How many breaks are open?"]
