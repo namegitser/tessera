@@ -1,0 +1,28 @@
+# Gold: document chunks for retrieval (blueprint §5.4, §5.8; P11 deep dive §5). Owner agents;
+# consumers search_documents (MCP), the analyst copilot. Source of truth for both indexes:
+# Elasticsearch (BM25) and Postgres pgvector (agent_knowledge.chunk_embeddings) hold the same
+# chunk_ids, reconciled by count and id set. Embedding vectors live in pgvector only.
+# chunk_id = sha256(document_id | chunk_index | chunker_version): re-chunking is idempotent.
+table: tessera.agent_knowledge.doc_chunks
+layer: gold
+schema_version: "1.0"
+partitioned_by: [doc_family]
+columns:
+  - {name: chunk_id, type: string, nullable: false}
+  - {name: document_id, type: string, nullable: false, doc: "SHA-256 of the source bytes"}
+  - {name: chunk_index, type: int, nullable: false}
+  - {name: doc_family, type: string, nullable: false, doc: "loan_notice, filing_8k, incident_note"}
+  - {name: fund_id, type: string, nullable: false}
+  - {name: book_id, type: string, doc: "null = fund-level document"}
+  - {name: loan_id, type: string}
+  - {name: counterparty_id, type: string}
+  - {name: doc_type, type: string, doc: "RATE_RESET, DRAWDOWN, REPAYMENT, FEE, PIK, ..."}
+  - {name: doc_date, type: date}
+  - {name: page_from, type: int, nullable: false}
+  - {name: page_to, type: int, nullable: false}
+  - {name: header, type: string, nullable: false, doc: "[Loan L1 · AGENT-ONE · RATE_RESET · 2026-03-16 · p.1]"}
+  - {name: text, type: string, nullable: false}
+  - {name: token_count, type: int, nullable: false, doc: "whitespace tokens"}
+  - {name: chunker_version, type: string, nullable: false}
+  - {name: embedding_model, type: string, nullable: false}
+  - {name: indexed_at, type: timestamp, nullable: false}

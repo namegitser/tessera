@@ -115,6 +115,12 @@ mcp-http: ## MCP server on Streamable HTTP :8000/mcp (Keycloak bearer tokens, Tr
 trino-views: ## (re)create the entitlement-filtered agent_views in Trino (views on missing tables are skipped)
 	docker exec tessera-trino-1 trino --user admin --ignore-errors -f /etc/trino/agent_views.sql 2>&1 | grep -E "failed|CREATE" || true
 
+pg-vector: ## enable pgvector in the ops database on an existing volume (fresh volumes get it from init.sh)
+	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d ops -c "CREATE EXTENSION IF NOT EXISTS vector;"'
+
+index-docs: ## chunk bronze.documents into agent_knowledge.doc_chunks and index ES + pgvector (idempotent; P11 step 14)
+	uv run python -m tessera_agents.indexer.build
+
 sync-roles: ## copy Keycloak realm-role memberships into security.user_roles (P11 step 3)
 	uv run python -m tessera_mcp.sync_roles
 

@@ -1,0 +1,112 @@
+# Semantic catalog entry for agent_views.breaks (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.breaks
+base_table: recon.breaks
+description: Reconciliation breaks between the fund's books and counterparties (prime broker, custodian),
+  one row per break per business date.
+grain: business_date x break_id
+caveats:
+- diff_base and abs_diff_base are USD; *_local amounts are in the row's currency.
+- age_bd counts business days since first seen; status OPEN/INVESTIGATING/PROPOSED_FIX are unresolved.
+- predicted_cause comes from the break classifier; rule_cause_hint from deterministic rules.
+synonyms:
+- recon break
+- mismatch
+- exception
+- discrepancy
+- reconciliation difference
+example_questions:
+- Which open breaks above USD 10,000 are older than 2 days?
+- How many breaks per book today?
+columns:
+  business_date:
+    meaning: Recon date
+  break_id:
+    meaning: Stable id of the break across days
+  natural_key:
+    meaning: recon_type|counterparty|account|instrument|currency
+  recon_type:
+    meaning: POSITION, CASH_BALANCE, CASH_MOVEMENT or TRANSACTION
+  break_type:
+    meaning: QUANTITY, PRICE, MARKET_VALUE, AMOUNT, INTERNAL_ONLY, EXTERNAL_ONLY
+  counterparty_id:
+    meaning: Prime broker or custodian, e.g. PB-ALPHA
+  account_id:
+    meaning: Account at the counterparty
+  book_id:
+    meaning: 'Book: TSR-USLS, TSR-INEQ or TSR-PCRD'
+  security_id:
+    meaning: Instrument; null for cash breaks
+  currency:
+    meaning: ISO currency of the local amounts
+  internal_qty:
+    meaning: Our quantity
+    unit: quantity
+  external_qty:
+    meaning: Counterparty's quantity
+    unit: quantity
+  internal_price:
+    meaning: Our price
+    unit: money
+    currency_basis: local
+  external_price:
+    meaning: Counterparty's price
+    unit: money
+    currency_basis: local
+  internal_amount_local:
+    meaning: Our amount
+    unit: money
+    currency_basis: local
+  external_amount_local:
+    meaning: Counterparty's amount
+    unit: money
+    currency_basis: local
+  diff_local:
+    meaning: Difference, ours minus theirs
+    unit: money
+    currency_basis: local
+  qty_effect_local:
+    meaning: Part of the difference due to quantity
+    unit: money
+    currency_basis: local
+  price_effect_local:
+    meaning: Part of the difference due to price
+    unit: money
+    currency_basis: local
+  fx_rate:
+    meaning: Local units per USD (fund fixing for the date)
+    unit: fx_rate
+  diff_base:
+    meaning: Difference in USD, ours minus theirs
+    unit: money
+    currency_basis: base
+  abs_diff_base:
+    meaning: Absolute difference in USD
+    unit: money
+    currency_basis: base
+  materiality_bp:
+    meaning: abs_diff_base / fund NAV x 10,000
+    unit: basis_points
+  status:
+    meaning: OPEN, INVESTIGATING, PROPOSED_FIX, RESOLVED, CLEARED, WRITTEN_OFF
+  first_seen_date:
+    meaning: First recon date the break appeared
+  age_bd:
+    meaning: Business days since first seen
+  reopened_from:
+    meaning: Earlier break this one reopens
+  rule_cause_hint:
+    meaning: TIMING or MISSED_CORP_ACTION when a rule proves it
+  rule_evidence:
+    meaning: JSON evidence for the rule hint
+  predicted_cause:
+    meaning: Classifier's most likely cause
+  predicted_cause_proba:
+    meaning: Classifier probability of predicted_cause
+    unit: probability
+  run_id:
+    meaning: Recon run
+  engine_version:
+    meaning: Recon engine version
+  tolerance_config_version:
+    meaning: Tolerance config used

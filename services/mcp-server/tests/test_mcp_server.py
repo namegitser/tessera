@@ -296,8 +296,7 @@ def test_daniel_sees_his_loan_and_not_the_fund_pnl() -> None:
 
 def test_search_documents_and_lineage_fail_honestly() -> None:
     assert (
-        "not available yet"
-        in call(MEERA, "search_documents", {"query": "rate reset"}).content[0].text
+        "not configured" in call(MEERA, "search_documents", {"query": "rate reset"}).content[0].text
     )
     assert (
         "not configured"

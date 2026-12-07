@@ -46,7 +46,8 @@ services:
 
   # --- Transactional database: catalog pointers, security master, fault log
   postgres:
-    image: postgres:16.16
+    build: ./postgres
+    image: tessera/postgres:16.16-pgvector0.8.7
     profiles: ["core"]
     command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
     environment:
@@ -350,6 +351,24 @@ services:
   # its metadata in the core Postgres (database `marquez`). Spark jobs emit lineage to it when
   # TESSERA_OPENLINEAGE_URL is set; Airflow when TESSERA_OPENLINEAGE_DISABLED=false. Emission is
   # fire-and-forget: if Marquez is down, jobs still run and only that run's lineage is missing.
+  # --- Elasticsearch (P11; `ai` profile): BM25 keyword index of document chunks. Single node, one
+  # shard, no replicas, 512 MB heap. Security is off LOCALLY ONLY (bound to localhost); entitlement
+  # filters are applied by tessera_core.search on every query, never left to the caller.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.8
+    profiles: ["ai"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    ports: ["127.0.0.1:9200:9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 1024m } } }
+
   # --- ML tracking and model registry (P08; `ai` profile). Host port 5050: Marquez owns 5000.
   mlflow:
     build: ./mlflow
