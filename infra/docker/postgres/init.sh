@@ -9,6 +9,7 @@
 #   airflow          Airflow metadata (P06)
 #   marquez          OpenLineage lineage store (P06, obs profile)
 #   mlflow           MLflow tracking + model registry (P08, ai profile)
+#   superset         Superset dashboards, charts, users (P12, edge profile)
 set -euo pipefail
 
 create_db() {
@@ -28,6 +29,7 @@ create_db ops ops "$TESSERA_PG_OPS_PASSWORD"
 create_db airflow airflow "$TESSERA_PG_AIRFLOW_PASSWORD"
 create_db marquez marquez "$TESSERA_PG_MARQUEZ_PASSWORD"
 create_db mlflow mlflow "$TESSERA_PG_MLFLOW_PASSWORD"
+create_db superset superset "$TESSERA_PG_SUPERSET_PASSWORD"  # P12: Superset metadata
 
 # Evaluations read the fault log (P05): a login role with CONNECT on `sim` only. Its SELECT grant is
 # given by the sim migrations (V2), which own the table.

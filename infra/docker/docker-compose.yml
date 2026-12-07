@@ -55,6 +55,7 @@ services:
       POSTGRES_PASSWORD: ${TESSERA_PG_SUPERUSER_PASSWORD}
       TESSERA_PG_ICEBERG_PASSWORD: ${TESSERA_PG_ICEBERG_PASSWORD}
       TESSERA_PG_SECMASTER_PASSWORD: ${TESSERA_PG_SECMASTER_PASSWORD}
+      TESSERA_PG_SUPERSET_PASSWORD: ${TESSERA_PG_SUPERSET_PASSWORD}
       TESSERA_PG_SIM_PASSWORD: ${TESSERA_PG_SIM_PASSWORD}
       TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
       TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
@@ -540,6 +541,30 @@ services:
       interval: 10s
       retries: 30
     deploy: { resources: { limits: { memory: 1536m } } }
+
+  # --- Edge profile (P12 session 1b): Superset, the default BI tool. Reads Trino impersonating the
+  # logged-in user (dashboards obey the same entitlement views as MCP); metadata in Postgres
+  # `superset`, cache in Redis db 2; no Celery locally. `make superset-init` creates the schema,
+  # the admin and the demo users, the Trino connection and the dashboards (idempotent).
+  superset:
+    build: ./superset
+    image: tessera/superset:5.0.0-trino
+    profiles: ["edge"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      SUPERSET_CONFIG_PATH: /app/tessera/superset_config.py
+      SUPERSET_SECRET_KEY: ${TESSERA_SUPERSET_SECRET_KEY}
+      TESSERA_PG_SUPERSET_PASSWORD: ${TESSERA_PG_SUPERSET_PASSWORD}
+    volumes:
+      - ../../analytics/superset:/app/tessera:ro
+    ports: ["8088:8088"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8088/health"]
+      interval: 15s
+      retries: 20
+    deploy: { resources: { limits: { memory: 1024m } } }
 
   # --- Edge profile (P11 session 1): Keycloak, the identity provider (OAuth 2.1 / OIDC). Realm
   # `tessera` is imported at start (users meera/sara/daniel, roles, scopes, the tessera-mcp audience

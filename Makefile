@@ -125,6 +125,12 @@ index-docs: ## chunk bronze.documents into agent_knowledge.doc_chunks and index 
 sli-exporter: ## business SLIs as Prometheus gauges on :9108 (P12); Prometheus/Grafana: PROFILES=core,obs
 	uv run --quiet tessera-sli-exporter
 
+superset-init: ## Superset schema, admin, demo users, Trino connection and dashboards (idempotent; PROFILES=core,edge)
+	docker exec tessera-superset-1 superset db upgrade
+	docker exec -e ADMIN_PW="$$(grep ^TESSERA_SUPERSET_ADMIN_PASSWORD .env | cut -d= -f2)" tessera-superset-1 sh -c 'superset fab create-admin --username admin --firstname Tessera --lastname Admin --email admin@tessera.example --password "$$ADMIN_PW"'
+	docker exec tessera-superset-1 superset init
+	uv run python analytics/superset/bootstrap.py
+
 sync-roles: ## copy Keycloak realm-role memberships into security.user_roles (P11 step 3)
 	uv run python -m tessera_mcp.sync_roles
 
