@@ -34,6 +34,7 @@ from tessera_core import queries, semantic
 from tessera_core.entitlements import Caller, NotEntitledError
 from tessera_core.queries.backend import Backend
 from tessera_core.queries.sql import VIEWS, SqlRejectedError, query_data
+from tessera_core.telemetry import trace_id_hex, tracer
 
 F = TypeVar("F", bound=Callable[..., Any])
 REPO = Path(__file__).resolve().parents[4]
@@ -155,8 +156,20 @@ def build(
         params: dict[str, Any],
         fn: Callable[[Caller, Backend], dict[str, Any]],
     ) -> dict[str, Any]:
+        with tracer.start_as_current_span(f"mcp.tool.{tool}") as span:
+            span.set_attribute("tessera.tool", tool)
+            return _call(span, tool, rate_class, params, fn)
+
+    def _call(
+        span: Any,
+        tool: str,
+        rate_class: str,
+        params: dict[str, Any],
+        fn: Callable[[Caller, Backend], dict[str, Any]],
+    ) -> dict[str, Any]:
         started = time.perf_counter()
         c, b, scopes = who()
+        span.set_attribute("tessera.caller", c.sub)  # a user id, never a name
         row: dict[str, Any] = {
             "call_id": str(uuid.uuid4()),
             "user_sub": c.sub,
@@ -194,6 +207,8 @@ def build(
             raise ToolError(str(e)) from e
         finally:
             row["latency_ms"] = int((time.perf_counter() - started) * 1000)
+            row["trace_id"] = trace_id_hex()
+            span.set_attribute("tessera.status", row.get("status", "OK"))
             audit.record(row)
 
     def tool(title: str, name: str | None = None) -> Callable[[F], F]:
@@ -497,8 +512,8 @@ class PgAuditor:  # pragma: no cover (live Postgres)
     def record(self, row: dict[str, Any]) -> None:
         self.conn.execute(
             "INSERT INTO audit.mcp_calls (call_id, user_sub, transport, tool, params_redacted, "
-            "row_count, latency_ms, status, error_code) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, "
-            "%s)",
+            "row_count, latency_ms, status, error_code, trace_id) VALUES (%s, %s, %s, %s, %s, %s, "
+            "%s, %s, %s, %s)",
             (
                 row["call_id"],
                 row["user_sub"],
@@ -509,6 +524,7 @@ class PgAuditor:  # pragma: no cover (live Postgres)
                 row["latency_ms"],
                 row["status"],
                 row.get("error_code"),
+                row.get("trace_id"),
             ),
         )
 
@@ -643,6 +659,9 @@ def main() -> None:  # pragma: no cover (process entry point)
     from tessera_core.queries.backend import IcebergBackend, TrinoBackend
 
     os.chdir(REPO)  # Settings reads .env from the working directory
+    from tessera_core import telemetry
+
+    telemetry.setup("tessera-mcp")
     conn = psycopg.connect(_ops_dsn(), autocommit=True)
     entitlements.seed(conn)
     trino = os.environ.get("TESSERA_MCP_BACKEND", "iceberg") == "trino"

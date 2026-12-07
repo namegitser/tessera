@@ -15,6 +15,7 @@ from typing import Any
 
 from tessera_core.entitlements import Caller, NotEntitledError
 from tessera_core.queries.backend import Backend
+from tessera_core.telemetry import traced
 
 FUND = "TSR-MASTER"
 BOOKS = {"TSR-USLS": FUND, "TSR-INEQ": FUND, "TSR-PCRD": FUND}  # book -> fund (reference data)
@@ -58,6 +59,7 @@ def _result(caller: Caller, rows: list[dict[str, Any]], **extra: Any) -> dict[st
     } | extra
 
 
+@traced("queries.get_nav")
 def get_nav(
     caller: Caller,
     b: Backend,
@@ -93,6 +95,7 @@ def get_nav(
     )
 
 
+@traced("queries.get_positions")
 def get_positions(caller: Caller, b: Backend, book_id: str, business_date: date) -> dict[str, Any]:
     require_book(caller, book_id)
     rows = b.scan("risk_mart.exposures_daily", book_id=book_id, business_date=business_date)
@@ -122,6 +125,7 @@ def get_positions(caller: Caller, b: Backend, book_id: str, business_date: date)
     )
 
 
+@traced("queries.explain_pnl")
 def explain_pnl(
     caller: Caller, b: Backend, business_date: date, book_id: str | None = None
 ) -> dict[str, Any]:
@@ -154,6 +158,7 @@ def explain_pnl(
     }
 
 
+@traced("queries.get_risk")
 def get_risk(
     caller: Caller, b: Backend, book_id: str, business_date: date, metric: str
 ) -> dict[str, Any]:
@@ -194,6 +199,7 @@ def get_risk(
     )
 
 
+@traced("queries.run_stress_test")
 def run_stress_test(
     caller: Caller, b: Backend, book_id: str, business_date: date, scenario_id: str | None = None
 ) -> dict[str, Any]:
@@ -216,6 +222,7 @@ def run_stress_test(
     return out
 
 
+@traced("queries.list_breaks")
 def list_breaks(
     caller: Caller,
     b: Backend,
@@ -267,6 +274,7 @@ def list_breaks(
     return _result(caller, rows, base_currency="USD")
 
 
+@traced("queries.get_loan")
 def get_loan(caller: Caller, b: Backend, loan_id: str) -> dict[str, Any]:
     caller.require(FUND, "TSR-PCRD")  # every loan sits in the private credit book
     exposure = [

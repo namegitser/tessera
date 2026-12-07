@@ -19,6 +19,7 @@ from sqlglot import exp
 from tessera_core.entitlements import Caller
 from tessera_core.queries import jsonable, row_allowed
 from tessera_core.queries.backend import Backend
+from tessera_core.telemetry import traced
 
 MAX_ROWS = 1000
 VIEWS = {  # agent_views name -> base table (the semantic catalog describes each)
@@ -60,6 +61,7 @@ def guard(sql: str, dialect: str = "duckdb") -> tuple[str, list[str]]:
     return f"SELECT * FROM ({inner}) AS q LIMIT {MAX_ROWS + 1}", sorted(used)  # noqa: S608
 
 
+@traced("queries.query_data")
 def query_data(caller: Caller, b: Backend, sql: str) -> dict[str, Any]:
     if hasattr(b, "select"):  # TrinoBackend: the SQL runs in Trino as the user, over the real views
         wrapped, views = guard(sql, "trino")
