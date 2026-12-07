@@ -459,6 +459,7 @@ services:
       - ./trino/access-control.properties:/etc/trino/access-control.properties:ro
       - ./trino/rules.json:/etc/trino/rules.json:ro
       - ./trino/agent_views.sql:/etc/trino/agent_views.sql:ro
+      - ../../analytics/views/dashboard_views.sql:/etc/trino/dashboard_views.sql:ro
     ports: ["8085:8080"]  # host 8080 is Airflow's
     healthcheck:
       test: ["CMD", "/usr/lib/trino/bin/health-check"]

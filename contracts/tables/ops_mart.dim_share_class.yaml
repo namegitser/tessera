@@ -1,0 +1,9 @@
+# Gold conformed dimension: one row per share class (P12 design addition), from the engine config.
+table: tessera.ops_mart.dim_share_class
+layer: gold
+schema_version: "1.0"
+columns:
+  - {name: share_class_id, type: string, nullable: false}
+  - {name: fund_id, type: string, nullable: false}
+  - {name: mgmt_fee_rate, type: "decimal(38,10)", nullable: false, doc: "annual, fraction"}
+  - {name: perf_fee_rate, type: "decimal(38,10)", nullable: false, doc: "fraction of gains over HWM"}
