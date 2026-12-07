@@ -69,17 +69,23 @@ async def _verify(t: str) -> AccessToken | None:
 
 
 @pytest.mark.parametrize(
-    ("tok", "ok"),
+    ("over", "ok"),
     [
-        (token(), True),
-        (token(aud="account"), False),  # minted for another API
-        (token(iss="http://evil/realms/tessera"), False),
-        (token(exp=int(time.time()) - 10), False),
-        (token(key=OTHER), False),  # signed by someone else's key
+        ({}, True),
+        ({"aud": "account"}, False),  # minted for another API
+        ({"iss": "http://evil/realms/tessera"}, False),
+        ({"exp": -10}, False),  # expired (seconds relative to now)
+        ({"key": OTHER}, False),  # signed by someone else's key
     ],
 )
-def test_keycloak_verifier(tok: str, ok: bool) -> None:
+def test_keycloak_verifier(over: dict[str, Any], ok: bool) -> None:
+    """Tokens are minted inside the test: minted at import, a 5-minute token expires before a
+    20-minute suite reaches it (that was CI's failure)."""
     import asyncio
+
+    if "exp" in over:
+        over = over | {"exp": int(time.time()) + over["exp"]}
+    tok = token(**over)
 
     got = asyncio.run(_verify(tok))
     assert (got is not None) == ok
