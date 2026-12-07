@@ -13,8 +13,10 @@ tests:
       - eval_time: 105s
         alertname: IborPositionsStale
         exp_alerts:
-          - exp_labels: {severity: page, runbook: docs/runbooks/03-ibor-stale.md}
-            exp_annotations: {summary: "Live positions are more than 60 s behind the trade stream"}
+          - exp_labels: {severity: sev2, level: pipelines, service: flink-positions}
+            exp_annotations:
+              summary: "Live positions are more than 60 s behind the trade stream"
+              runbook_url: docs/runbooks/03-ibor-stale.md
   - name: idle market (no unread trades) -> no alert however old the last trade
     interval: 15s
     input_series:

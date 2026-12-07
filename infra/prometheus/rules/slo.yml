@@ -1,0 +1,90 @@
+# Business SLOs as multi-window, multi-burn-rate alerts (P12 §9; blueprint §14.3, §8.7.10).
+# Each alert needs BOTH a long window (significant) and a short one, 1/12 of it (still happening),
+# above the same burn rate. Burn rate = bad fraction / error budget (1 - SLO). With a 30-day SLO
+# window T = 720 h: fast 14.4x over 1 h spends 2% of the budget; medium 6x over 6 h, 5%; slow 1x
+# over 3 d, 10%. Once-a-day SLOs (draft NAV by 19:00) cannot burn per hour: they are alerted
+# PREDICTIVELY from the eod_close stages instead (sev1 "NAV at risk").
+groups:
+  - name: slo-intraday-freshness  # positions < 60 s behind the trade stream, 99% of minutes
+    interval: 1m
+    rules:
+      - record: sli:positions_stale:bad_minute
+        expr: max(flink_taskmanager_job_task_operator_tessera_ibor_trade_lag_ms) > bool 60000
+      - record: sli:positions_stale:ratio_5m
+        expr: avg_over_time(sli:positions_stale:bad_minute[5m])
+      - record: sli:positions_stale:ratio_30m
+        expr: avg_over_time(sli:positions_stale:bad_minute[30m])
+      - record: sli:positions_stale:ratio_1h
+        expr: avg_over_time(sli:positions_stale:bad_minute[1h])
+      - record: sli:positions_stale:ratio_6h
+        expr: avg_over_time(sli:positions_stale:bad_minute[6h])
+      - record: sli:positions_stale:ratio_3d
+        expr: avg_over_time(sli:positions_stale:bad_minute[3d])
+      - alert: IntradayFreshnessFastBurn
+        expr: sli:positions_stale:ratio_1h > (14.4 * 0.01) and sli:positions_stale:ratio_5m > (14.4 * 0.01)
+        labels: {severity: sev2, slo: intraday_freshness, level: pipelines, service: flink-positions}
+        annotations:
+          summary: "Intraday positions burning their error budget at >14.4x (2% of the month in 1 h)"
+          runbook_url: docs/runbooks/03-ibor-stale.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=platform-lag
+      - alert: IntradayFreshnessMediumBurn
+        expr: sli:positions_stale:ratio_6h > (6 * 0.01) and sli:positions_stale:ratio_30m > (6 * 0.01)
+        labels: {severity: sev2, slo: intraday_freshness, level: pipelines, service: flink-positions}
+        annotations:
+          summary: "Intraday positions burning their error budget at >6x (5% of the month in 6 h)"
+          runbook_url: docs/runbooks/03-ibor-stale.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=platform-lag
+      - alert: IntradayFreshnessSlowBurn
+        expr: sli:positions_stale:ratio_3d > 0.01 and sli:positions_stale:ratio_6h > 0.01
+        labels: {severity: sev3, slo: intraday_freshness, level: pipelines, service: flink-positions}
+        annotations:
+          summary: "Intraday positions using more than their error budget over 3 days"
+          runbook_url: docs/runbooks/03-ibor-stale.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=platform-lag
+
+  - name: slo-model-serving  # break-classifier predict p99 < 50 ms for 99% of minutes; fallback < 0.5%
+    interval: 1m
+    rules:
+      - record: sli:classifier_slow:bad_minute
+        expr: |
+          histogram_quantile(0.99, sum by (le) (rate(model_server_stage_seconds_bucket{model="break_classifier", stage="predict"}[1m]))) > bool 0.05
+      - record: sli:classifier_slow:ratio_5m
+        expr: avg_over_time(sli:classifier_slow:bad_minute[5m])
+      - record: sli:classifier_slow:ratio_1h
+        expr: avg_over_time(sli:classifier_slow:bad_minute[1h])
+      - alert: ClassifierLatencyFastBurn
+        expr: sli:classifier_slow:ratio_1h > (14.4 * 0.01) and sli:classifier_slow:ratio_5m > (14.4 * 0.01)
+        labels: {severity: sev2, slo: classifier_p99, level: ml_ai, service: model-server}
+        annotations:
+          summary: "Break-classifier p99 above 50 ms in more than 14.4% of minutes"
+          runbook_url: docs/runbooks/09-model-serving-latency.md
+          dashboard_url: grafana/d/model-serving
+      - alert: ModelServerFallbackRateHigh
+        expr: |
+          sum(rate(model_server_requests_total{served_by="fallback"}[1h]))
+            / sum(rate(model_server_requests_total[1h])) > 0.005
+        for: 10m
+        labels: {severity: sev2, slo: fallback_rate, level: ml_ai, service: model-server}
+        annotations:
+          summary: "More than 0.5% of predictions served by the fallback in the last hour"
+          runbook_url: docs/runbooks/09-model-serving-latency.md
+          dashboard_url: grafana/d/model-serving
+
+  - name: slo-nav-predictive  # draft NAV by 19:00 fund time on 99% of business days
+    rules:
+      - alert: EodStageLate
+        expr: |
+          (time() > tessera_eod_stage_expected_timestamp)
+            unless on (stage, business_date) tessera_eod_stage_finished_timestamp
+        labels: {severity: sev2, slo: nav_draft, level: pipelines, service: eod_close}
+        annotations:
+          summary: "eod_close stage {{ $labels.stage }} has not finished by its expected time"
+          runbook_url: docs/runbooks/01-broker-file-missing.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=eod-progress
+      - alert: NavAtRisk
+        expr: tessera_eod_projected_draft_timestamp > tessera_eod_draft_deadline_timestamp
+        labels: {severity: sev1, slo: nav_draft, level: pipelines, service: eod_close}
+        annotations:
+          summary: "Projected draft NAV time is after the 19:00 deadline"
+          runbook_url: docs/runbooks/02-nav-residual.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=eod-progress
