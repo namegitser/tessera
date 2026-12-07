@@ -24,6 +24,7 @@ members = [
     "tessera-pipelines",
     "tessera-risk",
     "tessera-seed-builder",
+    "tessera-sli-exporter",
     "tessera-tick-replayer",
 ]
 
@@ -3297,6 +3298,7 @@ dependencies = [
     { name = "tessera-pipelines" },
     { name = "tessera-risk" },
     { name = "tessera-seed-builder" },
+    { name = "tessera-sli-exporter" },
     { name = "tessera-tick-replayer" },
 ]
 
@@ -3332,6 +3334,7 @@ requires-dist = [
     { name = "tessera-pipelines", virtual = "pipelines" },
     { name = "tessera-risk", editable = "ml/risk" },
     { name = "tessera-seed-builder", editable = "simulators/trade-generator/seed" },
+    { name = "tessera-sli-exporter", editable = "services/sli-exporter" },
     { name = "tessera-tick-replayer", editable = "simulators/tick-replayer" },
 ]
 
@@ -3703,6 +3706,21 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "tessera-core", editable = "libs/tessera_core" },
     { name = "tessera-tick-replayer", editable = "simulators/tick-replayer" },
+]
+
+[[package]]
+name = "tessera-sli-exporter"
+version = "0.1.0"
+source = { editable = "services/sli-exporter" }
+dependencies = [
+    { name = "prometheus-client" },
+    { name = "tessera-core", extra = ["queries"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "prometheus-client" },
+    { name = "tessera-core", extras = ["queries"], editable = "libs/tessera_core" },
 ]
 
 [[package]]

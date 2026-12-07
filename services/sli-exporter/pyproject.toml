@@ -1,0 +1,19 @@
+[project]
+name = "tessera-sli-exporter"
+version = "0.1.0"
+description = "Business SLIs from gold and meta tables as Prometheus gauges (P12 design addition)"
+requires-python = "==3.12.*"
+dependencies = ["tessera-core[queries]", "prometheus-client"]
+
+[project.scripts]
+tessera-sli-exporter = "tessera_sli.exporter:main"
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "tessera_sli"

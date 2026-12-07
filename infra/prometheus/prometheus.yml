@@ -1,0 +1,23 @@
+# Prometheus (P12 §5; obs profile). Pull model: Prometheus scrapes each target every 15 s.
+# Host processes (the SLI exporter, the model server, the MCP server run with uv on the laptop)
+# are reached through host.docker.internal.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:  # explicit list: the *_test.yml files are promtool fixtures, not rules
+  - rules/slo.yml
+  - rules/pipelines.yml
+  - rules/data.yml
+  - rules/ml_ai.yml
+  - rules/ibor.yml
+alerting:
+  alertmanagers:
+    - static_configs: [{targets: ["alertmanager:9093"]}]
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]
+  - job_name: sli-exporter
+    scrape_interval: 60s
+    static_configs: [{targets: ["host.docker.internal:9108"]}]
+  - job_name: model-server
+    static_configs: [{targets: ["host.docker.internal:8001"]}]
