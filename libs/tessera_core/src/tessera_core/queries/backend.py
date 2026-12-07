@@ -78,7 +78,7 @@ VIEW_OF = {
 }
 
 
-class TrinoBackend:  # pragma: no cover (live Trino; exercised by the live entitlement check)
+class TrinoBackend:  # live Trino; select() is specced with a fake connection
     """Reads as the calling user, through agent_views only. Trino enforces twice on its own:
     rules.json lets users SELECT only agent_views, and each view keeps only the rows the user's
     entitlements allow. Locally Trino is unauthenticated (laptop only), so `user` is trusted."""
@@ -98,10 +98,17 @@ class TrinoBackend:  # pragma: no cover (live Trino; exercised by the live entit
     def select(
         self, sql: str, params: list[Any] | None = None
     ) -> tuple[list[str], list[tuple[Any, ...]]]:
-        cur = self.conn.cursor()
-        cur.execute(sql, params or [])
-        rows = cur.fetchall()
-        return [d[0] for d in cur.description], rows
+        """Run as the user; the span records Trino's query_id, the SQL carries the trace id."""
+        from tessera_core.telemetry import tag_sql, tracer
+
+        with tracer.start_as_current_span("trino.query") as span:
+            span.set_attribute("db.system", "trino")
+            cur = self.conn.cursor()
+            cur.execute(tag_sql(sql), params or [])
+            rows = cur.fetchall()
+            span.set_attribute("trino.query_id", str(cur.query_id))
+            span.set_attribute("db.rows", len(rows))
+            return [d[0] for d in cur.description], rows
 
     def scan(self, table: str, **equals: Any) -> list[dict[str, Any]]:
         from trino.exceptions import TrinoUserError

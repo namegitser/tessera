@@ -7,7 +7,7 @@ dependencies = ["pydantic", "pydantic-settings"]
 
 [project.optional-dependencies]
 # the read path (tessera_core.queries): only services that serve data install it
-queries = ["pyarrow", "duckdb", "sqlglot", "pyiceberg[pyarrow]", "trino"]
+queries = ["pyarrow", "duckdb", "sqlglot", "pyiceberg[pyarrow]", "trino", "opentelemetry-api"]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
