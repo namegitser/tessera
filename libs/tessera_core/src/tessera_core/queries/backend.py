@@ -63,3 +63,61 @@ class IcebergBackend:  # pragma: no cover (live catalog; exercised by `make mcp-
 
     def arrow(self, table: str) -> pa.Table:
         return self.catalog.load_table(table).scan().to_arrow()
+
+
+# base table -> the agent_views view a user may read instead (infra/docker/trino/agent_views.sql)
+VIEW_OF = {
+    "ops_mart.fact_nav_daily": "nav_daily",
+    "recon.breaks": "breaks",
+    "risk_mart.exposures_daily": "positions_daily",
+    "accounting.pnl_attribution": "pnl_attribution",
+    "risk_mart.var_results": "var_results",
+    "risk_mart.stress_results": "stress_results",
+    "credit.loan_events": "loan_events",
+    "credit.rate_resets": "rate_resets",
+}
+
+
+class TrinoBackend:  # pragma: no cover (live Trino; exercised by the live entitlement check)
+    """Reads as the calling user, through agent_views only. Trino enforces twice on its own:
+    rules.json lets users SELECT only agent_views, and each view keeps only the rows the user's
+    entitlements allow. Locally Trino is unauthenticated (laptop only), so `user` is trusted."""
+
+    def __init__(self, user: str, host: str = "localhost", port: int = 8085) -> None:
+        import trino
+
+        self.conn = trino.dbapi.connect(  # type: ignore[no-untyped-call]
+            host=host,
+            port=port,
+            user=user,
+            catalog="iceberg",
+            schema="agent_views",
+            session_properties={"query_max_execution_time": "30s"},
+        )
+
+    def select(
+        self, sql: str, params: list[Any] | None = None
+    ) -> tuple[list[str], list[tuple[Any, ...]]]:
+        cur = self.conn.cursor()
+        cur.execute(sql, params or [])
+        rows = cur.fetchall()
+        return [d[0] for d in cur.description], rows
+
+    def scan(self, table: str, **equals: Any) -> list[dict[str, Any]]:
+        from trino.exceptions import TrinoUserError
+
+        view = VIEW_OF[table]
+        where = " AND ".join(f"{k} = ?" for k in equals) or "TRUE"
+        try:
+            cols, rows = self.select(
+                f"SELECT * FROM agent_views.{view} WHERE {where}",  # noqa: S608
+                list(equals.values()),
+            )
+        except TrinoUserError as e:
+            if e.error_name == "TABLE_NOT_FOUND":
+                return []  # base table not created yet, so its view was not either: no rows
+            raise
+        return [dict(zip(cols, r, strict=True)) for r in rows]
+
+    def arrow(self, table: str) -> pa.Table:
+        raise NotImplementedError("query_data runs its SQL in Trino directly (TrinoBackend.select)")

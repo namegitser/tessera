@@ -3,7 +3,7 @@ name = "tessera-mcp-server"
 version = "0.1.0"
 description = "Tessera MCP server (Phase 11): ten read-only tools, resources and prompts over tessera_core.queries"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core[queries]", "mcp", "redis", "psycopg[binary]"]
+dependencies = ["tessera-core[queries]", "mcp", "redis", "psycopg[binary]", "pyjwt[crypto]"]
 
 [project.scripts]
 tessera-mcp = "tessera_mcp.server:main"

@@ -109,6 +109,15 @@ mcp-test: ## MCP server protocol specs (P11): in-process SDK client, golden-day 
 mcp-stdio: ## run the Tessera MCP server on stdio as U=<user> (meera | sara | daniel); Claude Code reads .mcp.json
 	TESSERA_MCP_USER=$(or $(U),meera) uv run --quiet tessera-mcp
 
+mcp-http: ## MCP server on Streamable HTTP :8000/mcp (Keycloak bearer tokens, Trino backend); needs PROFILES=core,edge
+	TESSERA_MCP_BACKEND=trino uv run --quiet tessera-mcp --http
+
+trino-views: ## (re)create the entitlement-filtered agent_views in Trino (views on missing tables are skipped)
+	docker exec tessera-trino-1 trino --user admin --ignore-errors -f /etc/trino/agent_views.sql 2>&1 | grep -E "failed|CREATE" || true
+
+sync-roles: ## copy Keycloak realm-role memberships into security.user_roles (P11 step 3)
+	uv run python -m tessera_mcp.sync_roles
+
 ml-test: ## ML feature, label and model specs (no containers, no Spark)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/features ml/models
 
