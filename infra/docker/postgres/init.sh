@@ -36,3 +36,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
 CREATE ROLE sim_eval LOGIN PASSWORD :'password';
 GRANT CONNECT ON DATABASE sim TO sim_eval;
 SQL
+
+# pgvector for agent_knowledge.chunk_embeddings (P11). Creating an extension needs a superuser;
+# on an existing volume run once: make pg-vector
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname ops -c "CREATE EXTENSION IF NOT EXISTS vector;"

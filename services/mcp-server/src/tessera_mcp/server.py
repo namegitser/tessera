@@ -30,7 +30,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from tessera_core import queries
+from tessera_core import queries, semantic
 from tessera_core.entitlements import Caller, NotEntitledError
 from tessera_core.queries.backend import Backend
 from tessera_core.queries.sql import VIEWS, SqlRejectedError, query_data
@@ -102,6 +102,7 @@ def build(
     transport: str = "stdio",
     identity: Identity | None = None,
     auth: tuple[TokenVerifier, AuthSettings] | None = None,
+    search: Callable[[Caller, str, dict[str, str]], dict[str, Any]] | None = None,
 ) -> MCPServer:
     """stdio: a fixed caller and backend. HTTP: `identity` resolves them from each request's
     token."""
@@ -314,22 +315,28 @@ def build(
 
     @tool("Search documents")
     def search_documents(
-        query: str, doc_type: str | None = None, loan_id: str | None = None
+        query: str,
+        doc_type: Literal["RATE_RESET", "DRAWDOWN", "REPAYMENT", "FEE", "PIK"] | None = None,
+        loan_id: str | None = None,
     ) -> dict[str, Any]:
-        """Hybrid keyword + semantic search over loan notices and filings, with citations. Not
-        available yet: the document index is built in the next release; this tool returns an error
-        saying so. Example: search_documents("rate reset notice for L1")."""
+        """Hybrid search over agent-bank loan notices (keyword BM25 + semantic vectors, fused by
+        reciprocal rank): up to 10 passages, each with document_id, page range, a header like
+        [Loan LN-PCRD-021 · AGENT-ONE · RATE_RESET · 2026-03-16 · p.1], a quote and which
+        retrievers matched. Pass loan_id (e.g. "LN-PCRD-021") when the question names a loan:
+        semantic search alone ranks other loans' similar notices highly. Only documents of books
+        you are entitled to are searched. Cite the document_id and page when you use a passage.
+        Example: search_documents("rate reset SOFR March 2026", loan_id="LN-PCRD-021")."""
 
-        def unavailable(c: Caller, b: Backend) -> dict[str, Any]:
-            raise LookupError(
-                "document search is not available yet (the index is built in P11 session 3)"
-            )
+        def run(c: Caller, b: Backend) -> dict[str, Any]:
+            if search is None:
+                raise LookupError("document search is not configured (start the ai profile)")
+            return search(c, query, {"doc_type": doc_type or "", "loan_id": loan_id or ""})
 
         return call(
             "search_documents",
             "search",
             {"query": query, "doc_type": doc_type, "loan_id": loan_id},
-            unavailable,
+            run,
         )
 
     @tool("Query data (SQL)", name="query_data")
@@ -386,20 +393,14 @@ def build(
         "tessera://catalog",
         name="catalog",
         mime_type="application/json",
-        description="Semantic catalog of the allow-listed views: columns, types and meaning",
+        description=(
+            "Semantic catalog of the allow-listed views: grain, caveats, synonyms, and each "
+            "column's meaning, unit and currency basis"
+        ),
     )
     def catalog() -> str:
-        out = {}
-        for view, table in VIEWS.items():
-            contract = yaml.safe_load((REPO / "contracts" / "tables" / f"{table}.yaml").read_text())
-            out[view] = {
-                "base_table": table,
-                "columns": [
-                    {k: c[k] for k in ("name", "type", "doc") if k in c}
-                    for c in contract["columns"]
-                ],
-            }
-        return json.dumps(out)
+        """Meaning, units and currency basis per column (analytics/semantic + contracts)."""
+        return json.dumps(semantic.public(semantic.load(), set(VIEWS)))
 
     @mcp.prompt(name="daily_nav_review", description="Review a day's NAV with P&L and breaks")
     def daily_nav_review(business_date: str, book_id: str = "FUND") -> str:
@@ -545,15 +546,33 @@ class KeycloakVerifier:
         )
 
 
-def _ops_dsn() -> str:
-    if "TESSERA_OPS_DSN" in os.environ:
-        return os.environ["TESSERA_OPS_DSN"]
-    from dotenv import dotenv_values
+def hybrid_search(
+    conn: Any,
+) -> Callable[[Caller, str, dict[str, str]], dict[str, Any]]:  # pragma: no cover
+    """Elasticsearch + pgvector + the local embedding model, created on the first search."""
+    parts: dict[str, Any] = {}
 
-    pw = os.environ.get("TESSERA_PG_OPS_PASSWORD") or dotenv_values(REPO / ".env").get(
-        "TESSERA_PG_OPS_PASSWORD"
-    )
-    return f"postgresql://ops:{pw}@localhost:5432/ops"
+    def run(caller: Caller, query: str, filters: dict[str, str]) -> dict[str, Any]:
+        import httpx
+
+        from tessera_core.search import hybrid
+        from tessera_core.search.embed import FastEmbedder
+        from tessera_core.search.stores import ElasticStore, VectorStore
+
+        if not parts:
+            parts.update(es=ElasticStore(), vec=VectorStore(conn), embed=FastEmbedder())
+        try:
+            return hybrid.search(caller, query, parts["es"], parts["vec"], parts["embed"], filters)
+        except httpx.HTTPError as e:
+            raise LookupError("document search unavailable: Elasticsearch not reachable") from e
+
+    return run
+
+
+def _ops_dsn() -> str:
+    from tessera_core import ops_db
+
+    return ops_db.dsn()
 
 
 def main() -> None:  # pragma: no cover (process entry point)
@@ -578,7 +597,14 @@ def main() -> None:  # pragma: no cover (process entry point)
         caller = entitlements.load(conn, os.environ.get("TESSERA_MCP_USER", "meera"))
         if not caller.grants:
             raise SystemExit(f"user {caller.sub} has no entitlements")
-        build(caller, backend_for(caller.sub), limiter, PgAuditor(conn), lineage).run("stdio")
+        build(
+            caller,
+            backend_for(caller.sub),
+            limiter,
+            PgAuditor(conn),
+            lineage,
+            search=hybrid_search(conn),
+        ).run("stdio")
         return
 
     issuer = os.environ.get("TESSERA_OIDC_ISSUER", "http://localhost:8180/realms/tessera")
@@ -606,6 +632,7 @@ def main() -> None:  # pragma: no cover (process entry point)
         "http",
         identity,
         (KeycloakVerifier(issuer), auth),
+        hybrid_search(conn),
     )
     server.run(
         "streamable-http", host="127.0.0.1", port=8000, stateless_http=True, json_response=True

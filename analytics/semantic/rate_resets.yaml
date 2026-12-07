@@ -1,0 +1,65 @@
+# Semantic catalog entry for agent_views.rate_resets (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.rate_resets
+base_table: credit.rate_resets
+description: Floating-rate resets per loan and interest period, with the agent's and the fund's interest
+  figures.
+grain: loan_id x period_start x known_from
+caveats:
+- Rates are decimal fractions (0.0530 = 5.30%).
+- period_end is exclusive.
+- stated_interest is the agent bank's figure; computed_interest is ours.
+synonyms:
+- rate fixing
+- interest determination
+- SOFR reset
+- coupon reset
+example_questions:
+- What all-in rate does L1 pay this period?
+columns:
+  loan_id:
+    meaning: Loan id
+  fixing_date:
+    meaning: Reference rate fixing date
+  period_start:
+    meaning: Interest period start
+  period_end:
+    meaning: Interest period end (exclusive)
+  ref_rate_name:
+    meaning: e.g. Term SOFR 3M
+  ref_rate:
+    meaning: Reference rate, decimal fraction
+    unit: rate
+  spread:
+    meaning: Margin, decimal fraction
+    unit: rate
+  floor:
+    meaning: Rate floor, decimal fraction
+    unit: rate
+  all_in_rate:
+    meaning: max(ref_rate, floor) + spread
+    unit: rate
+  day_count:
+    meaning: ACT/360, ACT/365F, 30/360
+  stated_interest:
+    meaning: Interest per the agent bank's notice
+    unit: money
+    currency_basis: local
+  computed_interest:
+    meaning: Interest computed from the terms
+    unit: money
+    currency_basis: local
+  source_document_id:
+    meaning: Notice id
+  known_from:
+    meaning: When this version became known (UTC); bitemporal
+  known_to:
+    meaning: When it was superseded (UTC); open = current
+  valid_from:
+    meaning: Business date from which the fact holds
+  valid_to:
+    meaning: Business date it stops holding (exclusive); null = open
+  is_current:
+    meaning: True for the latest known version
+  _ingest_id:
+    meaning: The posting run that wrote the row
