@@ -100,8 +100,8 @@ ml-cards: ## regenerate MODEL_CARD.md from the registry (P08 step 21)
 ml-gate: ## break-classifier CI gate on the fixed fixture (exit 1 = this change makes it worse)
 	cd ml/models && OMP_NUM_THREADS=2 uv run python -m ml_gate.break_classifier_gate
 
-eval: ## agent eval gate (P10): make eval AGENT=extraction [N=300]; exit 1 below thresholds.yaml
-	uv run python -m tessera_agents.evals.runner --n $(or $(N),300)
+eval: ## agent eval gate: make eval AGENT=extraction [N=300] | AGENT=copilot [MODEL=mock|gateway]; exit 1 below thresholds.yaml
+	$(if $(filter copilot,$(AGENT)),uv run python -m tessera_agents.evals.copilot,uv run python -m tessera_agents.evals.runner --n $(or $(N),300))
 
 mcp-test: ## MCP server protocol specs (P11): in-process SDK client, golden-day fixture, no containers
 	uv run pytest -q services/mcp-server

@@ -47,6 +47,26 @@ RATE_PER_MIN = {
     "heavy": 2,
 }  # design addition, starting values
 GLOSSARY = yaml.safe_load(Path(__file__).with_name("glossary.yaml").read_text())
+SQL_VERBS = {
+    "SELECT",
+    "WITH",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "MERGE",
+    "DROP",
+    "CREATE",
+    "ALTER",
+    "TRUNCATE",
+    "CALL",
+    "GRANT",
+    "REVOKE",
+    "SHOW",
+    "DESCRIBE",
+    "EXPLAIN",
+    "USE",
+    "SET",
+}
 TOOL_SCOPE = {"query_data": "query:data", "search_documents": "read:documents"}  # else read:data
 # Who is calling, per request: (caller, the backend to read with, token scopes or None for stdio).
 Identity = Callable[[], tuple[Caller, "Backend", frozenset[str] | None]]
@@ -103,6 +123,7 @@ def build(
     identity: Identity | None = None,
     auth: tuple[TokenVerifier, AuthSettings] | None = None,
     search: Callable[[Caller, str, dict[str, str]], dict[str, Any]] | None = None,
+    copilot: Callable[[Caller, Backend, str], dict[str, Any]] | None = None,
 ) -> MCPServer:
     """stdio: a fixed caller and backend. HTTP: `identity` resolves them from each request's
     token."""
@@ -345,9 +366,22 @@ def build(
         columns): agent_views.nav_daily, agent_views.breaks, agent_views.positions_daily,
         agent_views.pnl_attribution, agent_views.var_results, agent_views.stress_results. Each view
         holds only rows you are entitled to. At most 1,000 rows; returns rows, row_count, truncated
-        and the SQL used. Example: query_data("SELECT book_id, count(*) AS n FROM agent_views.breaks
-        GROUP BY book_id")."""
-        return call("query_data", "query", {"sql": sql}, lambda c, b: query_data(c, b, sql))
+        and the SQL used. A plain-English question instead of SQL goes to Tessera's analyst copilot
+        (it writes the SQL from the semantic catalog and answers with sources). Example:
+        query_data("SELECT book_id, count(*) AS n FROM agent_views.breaks GROUP BY book_id")."""
+
+        def run(c: Caller, b: Backend) -> dict[str, Any]:
+            first = (sql.split() or [""])[0].upper()
+            if first in SQL_VERBS:  # any SQL (even DELETE) goes to the guard, which rejects it
+                return query_data(c, b, sql)
+            if copilot is None:
+                raise LookupError(
+                    "natural-language questions need the copilot model (not configured: no API "
+                    "key). Pass a SELECT over the views in tessera://catalog instead."
+                )
+            return copilot(c, b, sql)
+
+        return call("query_data", "query", {"sql": sql}, run)
 
     @tool("Data lineage")
     def get_lineage(dataset: str) -> dict[str, Any]:
@@ -569,6 +603,32 @@ def hybrid_search(
     return run
 
 
+def copilot_from_env(
+    search: Callable[[Caller, str, dict[str, str]], dict[str, Any]],
+) -> Callable[[Caller, Backend, str], dict[str, Any]] | None:  # pragma: no cover (needs a key)
+    """Agent 4 behind query_data, only when a model key is configured (two LLMs in one request:
+    the client's model calls the tool; Tessera's copilot model writes the SQL inside it)."""
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        return None
+
+    def ask(caller: Caller, backend: Backend, question: str) -> dict[str, Any]:
+        from tessera_agents.graphs.copilot import GatewayCopilot, build
+
+        graph = build(caller, backend, GatewayCopilot(), semantic.load(), search)
+        out = graph.invoke({"question": question})
+        result = out.get("result") or {}
+        return {
+            "answer": out["answer"],
+            "status": out["status"],
+            "sources": out["sources"],
+            "rows": result.get("rows", []),
+            "row_count": result.get("row_count", 0),
+            "sql": result.get("sql"),
+        }
+
+    return ask
+
+
 def _ops_dsn() -> str:
     from tessera_core import ops_db
 
@@ -595,6 +655,7 @@ def main() -> None:  # pragma: no cover (process entry point)
     lineage = marquez_lineage(os.environ.get("TESSERA_MARQUEZ_URL", "http://localhost:5000"))
     if "--http" not in sys.argv:
         caller = entitlements.load(conn, os.environ.get("TESSERA_MCP_USER", "meera"))
+        searcher = hybrid_search(conn)
         if not caller.grants:
             raise SystemExit(f"user {caller.sub} has no entitlements")
         build(
@@ -603,7 +664,8 @@ def main() -> None:  # pragma: no cover (process entry point)
             limiter,
             PgAuditor(conn),
             lineage,
-            search=hybrid_search(conn),
+            search=searcher,
+            copilot=copilot_from_env(searcher),
         ).run("stdio")
         return
 
@@ -633,6 +695,7 @@ def main() -> None:  # pragma: no cover (process entry point)
         identity,
         (KeycloakVerifier(issuer), auth),
         hybrid_search(conn),
+        copilot_from_env(hybrid_search(conn)),
     )
     server.run(
         "streamable-http", host="127.0.0.1", port=8000, stateless_http=True, json_response=True

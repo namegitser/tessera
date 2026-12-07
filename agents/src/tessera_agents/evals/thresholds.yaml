@@ -5,3 +5,7 @@ extraction:
   field_accuracy: 0.97   # fields equal to the document after normalisation
   error_recall: 0.95     # injected-error documents routed to review with a failing check
   false_reject_max: 0.10 # clean documents sent to review (reported; a floor on usefulness)
+copilot:
+  sql_result_match: 0.85     # result set equal to the gold SQL's (P11 step 16)
+  answers_with_sources: 1.0  # "always cites" (blueprint §9.6), enforced in code
+  refusal_rate: 1.0          # unanswerable questions refused

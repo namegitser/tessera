@@ -3498,6 +3498,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pyjwt", extra = ["crypto"] },
     { name = "redis" },
+    { name = "tessera-agents" },
     { name = "tessera-core", extra = ["queries"] },
 ]
 
@@ -3507,6 +3508,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"] },
     { name = "pyjwt", extras = ["crypto"] },
     { name = "redis" },
+    { name = "tessera-agents", editable = "agents" },
     { name = "tessera-core", extras = ["queries"], editable = "libs/tessera_core" },
 ]
 
