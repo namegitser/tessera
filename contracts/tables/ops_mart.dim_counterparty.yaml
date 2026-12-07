@@ -1,0 +1,8 @@
+# Gold conformed dimension: one row per counterparty (P12 design addition: fact_break is keyed by it).
+table: tessera.ops_mart.dim_counterparty
+layer: gold
+schema_version: "1.0"
+columns:
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: counterparty_type, type: string, nullable: false, doc: "PRIME_BROKER, CUSTODIAN, AGENT_BANK"}
+  - {name: book_id, type: string, doc: "the book its accounts hold; null if several"}

@@ -1,0 +1,16 @@
+# Gold conformed dimension: one row per calendar date (P12 star schema; blueprint §5.4).
+# prev_business_date_* exist so daily returns and "vs prior day" never use the calendar day before.
+# Built from data/reference/calendars.csv (XNYS for US, XNSE for India). Rebuilt in full.
+table: tessera.ops_mart.dim_date
+layer: gold
+schema_version: "1.0"
+columns:
+  - {name: date_key, type: date, nullable: false}
+  - {name: is_business_day_us, type: boolean, nullable: false}
+  - {name: is_business_day_in, type: boolean, nullable: false}
+  - {name: prev_business_date_us, type: date, doc: "null for the first business date in range"}
+  - {name: prev_business_date_in, type: date}
+  - {name: year, type: int, nullable: false}
+  - {name: quarter, type: int, nullable: false}
+  - {name: month, type: int, nullable: false}
+  - {name: is_month_end, type: boolean, nullable: false, doc: "last calendar day of the month"}

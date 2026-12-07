@@ -112,8 +112,9 @@ mcp-stdio: ## run the Tessera MCP server on stdio as U=<user> (meera | sara | da
 mcp-http: ## MCP server on Streamable HTTP :8000/mcp (Keycloak bearer tokens, Trino backend); needs PROFILES=core,edge
 	TESSERA_MCP_BACKEND=trino uv run --quiet tessera-mcp --http
 
-trino-views: ## (re)create the entitlement-filtered agent_views in Trino (views on missing tables are skipped)
+trino-views: ## (re)create the entitlement-filtered agent_views and dashboard v_* views in Trino (views on missing tables are skipped)
 	docker exec tessera-trino-1 trino --user admin --ignore-errors -f /etc/trino/agent_views.sql 2>&1 | grep -E "failed|CREATE" || true
+	docker exec tessera-trino-1 trino --user admin --ignore-errors -f /etc/trino/dashboard_views.sql 2>&1 | grep -E "failed|CREATE" || true
 
 pg-vector: ## enable pgvector in the ops database on an existing volume (fresh volumes get it from init.sh)
 	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d ops -c "CREATE EXTENSION IF NOT EXISTS vector;"'
@@ -157,6 +158,9 @@ feast-parity: ## online == offline for every entity of a day (exit 1 on any mism
 
 risk-test: ## risk engine specs (no containers, no Spark; OMP_NUM_THREADS=2 leaves cores to Docker)
 	OMP_NUM_THREADS=2 uv run pytest -q ml/risk
+
+dims: env-check ## rebuild the conformed ops_mart dimensions (date, book, fund, share class, counterparty; P12)
+	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.build_dims
 
 fact-break: env-check ## recon.breaks -> ops_mart.fact_break for a date: make fact-break DATE=2026-03-17
 	set -a && . ./.env && set +a && JAVA_HOME=$(SPARK_JAVA_HOME) PYTHONPATH=pipelines uv run python -m spark_jobs.marts.fact_break --date $(DATE)
