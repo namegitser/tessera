@@ -38,6 +38,7 @@ class RequestState(TypedDict, total=False):
     alerts: list[str]
     events: list[dict[str, Any]]
     masking: str  # the caller's column-masking profile (part of the cache scope)
+    escalated: bool  # a small-model answer failed its self-check and was re-run large
     asked_on: date
 
 
@@ -56,6 +57,8 @@ def build(
     scan: Any = output_guard.scan,
     resolve: Callable[[str], Caller] | None = None,
     cache: Any = None,  # tessera_agents.cache.semantic.SemanticCache, or None = no caching
+    router: Any = None,  # tessera_agents.router.Router once ACCEPTED (evals.router_acceptance)
+    self_check_failed: Callable[[dict[str, Any]], bool] | None = None,
 ) -> Any:
     def cache_context(state: RequestState) -> Any:
         return cache.context(state["caller"].grants, state.get("masking", "default"))
@@ -116,14 +119,20 @@ def build(
         return out
 
     def route(state: RequestState) -> RequestState:
-        return {"steps": step(state, "route"), "model_alias": "tessera-large"}
+        alias = router.route(state["question"]) if router else "tessera-large"
+        return {"steps": step(state, "route"), "model_alias": alias}
 
     def run_agent(state: RequestState) -> RequestState:
-        out = agent(state["caller"], state["question"], state["model_alias"])
+        alias = state["model_alias"]
+        out = agent(state["caller"], state["question"], alias)
+        escalated = alias != "tessera-large" and bool(self_check_failed and self_check_failed(out))
+        if escalated:  # the user sees one answer; the trace shows both attempts
+            out = agent(state["caller"], state["question"], "tessera-large")
         return {
             "steps": step(state, "run_agent"),
             "answer": out["answer"],
             "sources": out.get("sources", []),
+            "escalated": escalated,
         }
 
     def guard_out(state: RequestState) -> RequestState:

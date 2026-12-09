@@ -229,8 +229,19 @@ def build(
     return g.compile()
 
 
+def self_check_failed(out: dict[str, Any]) -> bool:
+    """A routed small-model answer to re-run on the large model (P13 §6): numbers without a
+    source (WITHHELD), or a refusal that was not about scope (its SQL failed even after repair)."""
+    status = out.get("status")
+    return status == "WITHHELD" or (status == "REFUSED" and out.get("intent") != "OUT_OF_SCOPE")
+
+
 class GatewayCopilot:  # pragma: no cover (needs an API key; the eval runs it with MODEL=gateway)
-    """The real model calls through the one LLM gateway (aliases, never provider model ids)."""
+    """The real model calls through the one LLM gateway (aliases, never provider model ids).
+    `alias` serves the SQL and the answer (the router's choice); intent is always the small one."""
+
+    def __init__(self, alias: str = "tessera-large") -> None:
+        self.alias = alias
 
     def intent(self, question: str) -> Intent:
         from tessera_agents.gateway.client import complete
@@ -264,7 +275,7 @@ class GatewayCopilot:  # pragma: no cover (needs an API key; the eval runs it wi
                 question=question,
             )
         )
-        return complete("tessera-large", [{"role": "user", "content": prompt}]).strip().strip("`")
+        return complete(self.alias, [{"role": "user", "content": prompt}]).strip().strip("`")
 
     def answer(
         self, question: str, rows: list[dict[str, Any]], passages: list[dict[str, Any]]
@@ -280,4 +291,4 @@ class GatewayCopilot:  # pragma: no cover (needs an API key; the eval runs it wi
                 passages=json.dumps([{k: p[k] for k in ("header", "quote")} for p in passages]),
             )
         )
-        return complete("tessera-large", [{"role": "user", "content": prompt}]).strip()
+        return complete(self.alias, [{"role": "user", "content": prompt}]).strip()
