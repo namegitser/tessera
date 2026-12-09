@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block body %}
+<h2>Break fixes proposed by the agent</h2>
+<p>Each cause is proven in code (quantities, settle dates, split ratios); approving queues the action once. Only an ops analyst can decide.</p>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<table><tr><th>Break</th><th>Date</th><th>Cause</th><th>Proposed action</th><th>Evidence</th><th>Status</th><th>Decision</th></tr>
+{% for r in rows %}<tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td>
+<td><pre>{{ r[3].proposal | tojson(indent=1) }}</pre></td><td><pre>{{ r[3].evidence | tojson(indent=1) }}</pre></td><td>{{ r[4] }}{% if r[5] %} by {{ r[5] }}{% endif %}{% if r[6] %}: {{ r[6] }}{% endif %}</td>
+<td>{% if r[4] == 'PROPOSED_FIX' %}<form class="inline" method="post"><input type="hidden" name="break_id" value="{{ r[0] }}"><button name="action" value="APPROVE">Approve</button> <input name="reason" placeholder="reason (needed to reject)" size="20"> <button name="action" value="REJECT">Reject</button></form>{% endif %}</td></tr>{% endfor %}</table>
+{% endblock %}

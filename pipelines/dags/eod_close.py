@@ -155,6 +155,19 @@ with DAG(
         features >> score_breaks
         [score_prices, score_breaks, score_credit] >> monitoring
 
+    # P10 steps 21-22: proposals for the day's breaks, each paused for an analyst. A leaf, like
+    # the NAV review: gate 2 never waits for it, and a failure only skips it (exit 4).
+    investigate_breaks = JobOperator(
+        task_id="investigate_breaks",
+        module="tessera_agents.break_investigation_job",
+        args=["--date", BD],
+        skip_exit_code=4,
+        retries=0,
+        pool="default_pool",
+        execution_timeout=timedelta(minutes=20),
+        trigger_rule="all_done",  # no scores: recon's rule hints still give hypotheses
+    )
+
     gate_2 = gate("gate_2_books", "GATE_2")
 
     with TaskGroup("nav_and_attribution") as nav_and_attribution:
@@ -197,6 +210,7 @@ with DAG(
     wait_for_inputs >> land_broker_files >> gate_1 >> conform >> corp_actions >> build_books
     build_books >> [reconcile, features]
     reconcile >> score_breaks
+    score_breaks >> investigate_breaks  # the classifier's top-2 hypotheses exist by then
     # Not `ml_scoring >> gate_2`: monitoring is a leaf of that group and must not hold up gate 2.
     [reconcile, score_prices, score_breaks, score_credit] >> gate_2 >> nav_and_attribution
     nav_and_attribution >> [refresh_risk_mart, nav_review_agent, await_signoff]

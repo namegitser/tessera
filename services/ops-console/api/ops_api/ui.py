@@ -197,3 +197,32 @@ def runs_page(request: Request, user: UiUser) -> HTMLResponse:
         except psycopg.errors.UndefinedTable:
             rows = []
     return _page(request, "runs.html", user=user, rows=rows, langfuse=LANGFUSE_UI)
+
+
+@router.get("/breaks", response_class=HTMLResponse)
+def breaks_page(request: Request, user: UiUser, error: str | None = None) -> HTMLResponse:
+    for conn in _conn():
+        rows = conn.execute(
+            "SELECT break_id, business_date, cause, proposal, status, decided_by, reason"
+            " FROM ops.break_proposals ORDER BY status <> 'PROPOSED_FIX', created_at DESC LIMIT 100"
+        ).fetchall()
+    return _page(request, "breaks.html", user=user, rows=rows, error=error)
+
+
+@router.post("/breaks")
+def breaks_decide(
+    user: UiUser,
+    break_id: Annotated[str, Form()],
+    action: Annotated[str, Form()],
+    reason: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    from ops_api.main import BreakDecision, break_decision
+
+    try:
+        for conn in _conn():
+            break_decision(
+                break_id, BreakDecision(action=action, reason=reason or None), conn, user
+            )
+    except HTTPException as e:
+        return RedirectResponse(f"/ui/breaks?error={e.detail}", status_code=303)
+    return RedirectResponse("/ui/breaks", status_code=303)

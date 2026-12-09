@@ -11,6 +11,6 @@
  pre{background:#f1f5f9;padding:10px;overflow:auto} form.inline{display:inline}
  button{padding:5px 12px;font-weight:600;cursor:pointer} input,select,textarea{font:inherit}
 </style></head><body>
-<nav><a href="/ui">Home</a><a href="/ui/review">Review queue</a><a href="/ui/nav">NAV sign-off</a><a href="/ui/runs">Agent runs</a><a href="/ui/audit">Audit</a>
+<nav><a href="/ui">Home</a><a href="/ui/review">Review queue</a><a href="/ui/nav">NAV sign-off</a><a href="/ui/breaks">Break fixes</a><a href="/ui/runs">Agent runs</a><a href="/ui/audit">Audit</a>
 {% if user %}<span class="who">{{ user.sub }} · {{ user.roles|join(', ') }} · <a href="/ui/login">switch</a></span>{% endif %}</nav>
 <main>{% block body %}{% endblock %}</main></body></html>
