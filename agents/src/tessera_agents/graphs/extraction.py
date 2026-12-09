@@ -18,8 +18,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from tessera_agents.documents.parse import parse
+from tessera_core.credit.normalise import normalise
 from tessera_core.credit.schemas import SCHEMAS, Notice
-from tessera_core.credit.validation import CheckResult, LoanContext, confidence, validate
+from tessera_core.credit.validation import (
+    CheckResult,
+    LoanContext,
+    confidence,
+    resolve_loan,
+    validate,
+)
 
 PROMPT = Path(__file__).resolve().parents[3] / "prompts" / "extract_notice.md"
 
@@ -27,6 +34,15 @@ PROMPT = Path(__file__).resolve().parents[3] / "prompts" / "extract_notice.md"
 class Extractor(Protocol):
     def classify(self, text: str) -> str: ...
     def extract(self, doc_type: str, text: str) -> dict[str, Any]: ...
+
+
+def _strip_fences(reply: str) -> str:
+    """Models sometimes wrap JSON in ``` fences even in JSON mode; the payload is what's inside."""
+    text = reply.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
 
 
 class GatewayExtractor:
@@ -51,9 +67,16 @@ class GatewayExtractor:
     def extract(self, doc_type: str, text: str) -> dict[str, Any]:
         from tessera_agents.gateway.client import complete
 
-        prompt = PROMPT.read_text().format(doc_type=doc_type, text=text)
-        reply = complete("tessera-large", [{"role": "user", "content": prompt}])
-        parsed: dict[str, Any] = json.loads(reply, parse_float=Decimal)  # never a float for money
+        schema = json.dumps(SCHEMAS[doc_type].model_json_schema())  # the contract, not a guess
+        prompt = PROMPT.read_text().format(doc_type=doc_type, text=text, schema=schema)
+        reply = complete(
+            "tessera-large",
+            [{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},  # provider JSON mode where supported
+        )
+        parsed: dict[str, Any] = json.loads(
+            _strip_fences(reply), parse_float=Decimal
+        )  # Decimal money
         return parsed
 
 
@@ -102,7 +125,8 @@ def build(
         return {"doc_type": extractor.classify(state["text"])}
 
     def extract_node(state: State) -> State:
-        return {"notice": extractor.extract(state["doc_type"], state["text"])}
+        raw = extractor.extract(state["doc_type"], state["text"])
+        return {"notice": normalise(state["doc_type"], raw)}  # code parses formats, not the model
 
     def validate_node(state: State) -> State:
         schema = SCHEMAS[state["doc_type"]]
@@ -111,9 +135,7 @@ def build(
         except Exception as exc:  # noqa: BLE001 (a malformed extraction is a failed check, not a crash)
             bad = CheckResult("SCHEMA", False, "BLOCK", str(exc).splitlines()[0])
             return {"checks": [bad.__dict__], "confidence": "LOW"}
-        ctx = next(
-            (c for c in loans.values() if notice.loan_reference in ({c.loan_id} | c.aliases)), None
-        )
+        ctx = resolve_loan(notice.loan_reference, loans.values())
         checks = validate(notice, state["text"], ctx)
         corrected = set(state.get("corrected", []))
         if corrected:  # a human typed these values: no quote exists, and the audit row records them
@@ -134,9 +156,8 @@ def build(
         basis = state.get("basis", "VALIDATED_AUTO")
         if poster is not None:
             notice = SCHEMAS[state["doc_type"]].model_validate(state["notice"])
-            ctx = next(
-                c for c in loans.values() if notice.loan_reference in ({c.loan_id} | c.aliases)
-            )
+            ctx = resolve_loan(notice.loan_reference, loans.values())
+            assert ctx is not None  # noqa: S101 (posting only happens after V1 passed)
             poster(notice, ctx.loan_id, basis)
         return {"status": "AUTO_POST" if basis == "VALIDATED_AUTO" else basis}
 

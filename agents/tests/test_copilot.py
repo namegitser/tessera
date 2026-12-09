@@ -91,3 +91,30 @@ def test_eval_meets_thresholds_with_the_oracle() -> None:
         and s["answers_with_sources"] == 1.0
         and s["refusal_rate"] == 1.0
     )
+
+
+def test_relaxed_execution_match() -> None:
+    from tessera_agents.evals.copilot import _contains_gold
+
+    gold = [{"break_id": "B1"}, {"break_id": "B2"}]
+    assert _contains_gold(
+        [{"break_id": "B2", "book_id": "X"}, {"break_id": "B1", "book_id": "X"}], gold
+    )
+    assert not _contains_gold([{"break_id": "B1"}], gold)  # a missing row
+    assert not _contains_gold(
+        [{"break_id": "B1"}, {"break_id": "B2"}, {"break_id": "B3"}], gold
+    )  # extra row
+    assert not _contains_gold([{"break_id": "B1"}, {"break_id": "B9"}], gold)  # wrong value
+
+
+def test_engine_error_gets_one_repair_not_a_crash() -> None:
+    model = Scripted(
+        [
+            "SELECT no_such_column FROM agent_views.nav_daily",
+            "SELECT nav FROM agent_views.nav_daily",
+        ],
+        "300054.47",
+    )
+    out = ask(model)
+    assert out["status"] == "ANSWERED" and out["attempts"] == 2
+    assert "query failed" in str(model.errors[1])

@@ -12,10 +12,11 @@ MODEL=mock is a faithful extractor built from each document's stated values: it 
 everything after the model (validation, routing). MODEL=gateway uses the real LLM (needs a key).
 """
 
+import os
 import sys
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
@@ -143,8 +144,16 @@ class FaithfulMock:
         return out
 
 
-def run(n: int) -> dict[str, float]:
-    from tessera_agents.graphs.extraction import build
+def _same(got: Any, expected: Any) -> bool:
+    """Equal as values: 92000.00 == 92000 and 5.30 == 5.3000 (the schema types), else as text."""
+    try:
+        return Decimal(str(got)) == Decimal(str(expected))
+    except (InvalidOperation, ValueError):
+        return str(got) == str(expected)
+
+
+def run(n: int, model: str = "mock") -> dict[str, float]:
+    from tessera_agents.graphs.extraction import GatewayExtractor, build
 
     book = {
         ln.loan_id: LoanContext(ln.loan_id, "USD", ln.principal)
@@ -154,13 +163,14 @@ def run(n: int) -> dict[str, float]:
     }
     fields = correct = faulted = caught = clean = rejected = 0
     for i, case in enumerate(dataset(n)):
-        state = build(FaithfulMock(case), book).invoke(
+        extractor = GatewayExtractor() if model == "gateway" else FaithfulMock(case)
+        state = build(extractor, book).invoke(
             {"data": case.pdf}, {"configurable": {"thread_id": f"eval:{i}"}}
         )
         expected = FaithfulMock(case).extract(DOC_TYPE[case.notice.notice_type], "")
         for name in FIELDS[DOC_TYPE[case.notice.notice_type]]:
             fields += 1
-            correct += str(state["notice"].get(name)) == str(expected[name])
+            correct += _same(state["notice"].get(name), expected[name])
         in_review = "__interrupt__" in state and any(not c["passed"] for c in state["checks"])
         if case.notice.fault:
             faulted, caught = faulted + 1, caught + in_review
@@ -178,7 +188,7 @@ def run(n: int) -> dict[str, float]:
 def main() -> None:  # pragma: no cover (the CLI; scores are specced in agents/tests)
     n = int(sys.argv[sys.argv.index("--n") + 1]) if "--n" in sys.argv else 300
     t = yaml.safe_load(THRESHOLDS.read_text())["extraction"]
-    s = run(n)
+    s = run(n, os.environ.get("MODEL", "mock"))
     ok = (
         s["field_accuracy"] >= t["field_accuracy"]
         and s["error_recall"] >= t["error_recall"]

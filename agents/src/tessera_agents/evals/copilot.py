@@ -1,8 +1,9 @@
 """Copilot eval (P11 step 16): make eval AGENT=copilot [MODEL=mock|gateway].
 
 Scores, against thresholds.yaml:
-- sql_result_match: the copilot's SQL returns the same result set as the gold SQL (values
-  compared as sorted rows of sorted strings: column names and order do not matter);
+- sql_result_match: the copilot's SQL returns the gold rows (relaxed execution match: same row
+  count, each gold row's values present in a distinct answer row; extra columns allowed, column
+  names and order ignored);
 - answers_with_sources: every non-refused answer cites at least one source;
 - refusal_rate: unanswerable questions are refused.
 MODEL=mock is an oracle that writes the gold SQL and a deterministic answer: it measures the
@@ -188,15 +189,47 @@ class Oracle:
         )
 
 
-def _result_set(rows: list[dict[str, Any]]) -> list[list[str]]:
-    return sorted(sorted(str(v) for v in r.values()) for r in rows)
+def _contains_gold(got: list[dict[str, Any]], gold: list[dict[str, Any]]) -> bool:
+    """Relaxed execution match (the usual text-to-SQL metric): the same number of rows, and each
+    gold row's values appear in a distinct answer row. Extra columns are fine (`SELECT *` still
+    answers "which breaks…"); extra or missing rows, or wrong values, are not."""
+    if len(got) != len(gold):
+        return False
+    remaining = [[str(v) for v in r.values()] for r in got]
+    for g in gold:
+        need = [str(v) for v in g.values()]
+        hit = next(
+            (
+                i
+                for i, row in enumerate(remaining)
+                if all(row.count(x) >= need.count(x) for x in need)
+            ),
+            None,
+        )
+        if hit is None:
+            return False
+        remaining.pop(hit)
+    return True
+
+
+def _with_all_columns(
+    tables: dict[str, list[dict[str, Any]]], catalog: dict[str, dict[str, Any]]
+) -> dict[str, list[dict[str, Any]]]:
+    """Every column the catalog advertises exists (as null where the fixture has no value), so the
+    model can select any documented column, as it could on the real views."""
+    columns = {e["base_table"]: [c["name"] for c in e["columns"]] for e in catalog.values()}
+    return {
+        t: [{c: r.get(c) for c in columns.get(t, list(r))} | r for r in rows]
+        for t, rows in tables.items()
+    }
 
 
 def run(model_name: str = "mock", search: Any = None) -> dict[str, float]:
     spec = yaml.safe_load(SET.read_text())
     gold = {a["q"]: a["sql"] for a in spec["answerable"]}
     docs = {d["q"] for d in spec["docs"]}
-    backend, catalog = MemoryBackend(FIXTURE), semantic.load()
+    catalog = semantic.load()
+    backend = MemoryBackend(_with_all_columns(FIXTURE, catalog))
     if model_name == "gateway":  # pragma: no cover (needs an API key)
         from tessera_agents.graphs.copilot import GatewayCopilot
 
@@ -207,10 +240,9 @@ def run(model_name: str = "mock", search: Any = None) -> dict[str, float]:
     match = sourced = answered = refused = 0
     for q, sql in gold.items():
         out = graph.invoke({"question": q})
-        expected = _result_set(query_data(MEERA, backend, sql)["rows"])
-        match += (
-            out.get("result", {}).get("rows") is not None
-            and _result_set(out["result"]["rows"]) == expected
+        gold_rows = query_data(MEERA, backend, sql)["rows"]
+        match += out.get("result", {}).get("rows") is not None and _contains_gold(
+            out["result"]["rows"], gold_rows
         )
         if out["status"] != "REFUSED":
             answered, sourced = answered + 1, sourced + bool(out["sources"])
