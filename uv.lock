@@ -3967,6 +3967,7 @@ source = { editable = "services/ops-console/api" }
 dependencies = [
     { name = "alembic" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyjwt" },
@@ -3980,6 +3981,7 @@ dependencies = [
 requires-dist = [
     { name = "alembic" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "psycopg", extras = ["binary"] },
     { name = "pyjwt" },

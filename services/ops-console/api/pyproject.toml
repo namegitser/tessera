@@ -3,7 +3,7 @@ name = "tessera-ops-api"
 version = "0.1.0"
 description = "Ops console API (Phase 10): review queue, decisions that resume agent threads, maker-checker, audit log"
 requires-python = "==3.12.*"
-dependencies = ["tessera-core", "tessera-agents", "fastapi", "uvicorn", "pyjwt", "psycopg[binary]", "alembic", "sqlalchemy", "langgraph-checkpoint-postgres"]
+dependencies = ["tessera-core", "tessera-agents", "fastapi", "uvicorn", "pyjwt", "psycopg[binary]", "alembic", "sqlalchemy", "langgraph-checkpoint-postgres", "httpx"]
 
 [tool.uv.sources]
 tessera-core = { workspace = true }
