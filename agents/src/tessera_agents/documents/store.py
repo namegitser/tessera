@@ -87,7 +87,7 @@ class MemoryDocumentStore:
     """For specs: the same contract, a dict instead of a bucket (and no deletes at all)."""
 
     def __init__(self) -> None:
-        self.bucket = BUCKET
+        self.bucket = "memory-documents"  # never mistaken for the real bucket in s3_uri
         self.objects: dict[str, bytes] = {}
 
     def ensure_bucket(self) -> None:

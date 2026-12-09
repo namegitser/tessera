@@ -17,4 +17,5 @@ UV_CACHE_DIR=/opt/uv-cache uv pip install --python /opt/feast-venv/bin/python \
 
 airflow pools set spark 2 "Spark jobs in local mode: at most two at once on the laptop"
 airflow pools set maintenance 1 "Iceberg maintenance: one table at a time"
+airflow pools set llm 2 "LLM jobs (extraction backfill): two at once protects the rate limit and the budget"
 airflow pools list
