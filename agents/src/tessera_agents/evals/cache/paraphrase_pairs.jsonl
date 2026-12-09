@@ -1,0 +1,60 @@
+{"a": "What was the NAV of the fund yesterday?", "b": "Yesterday's fund NAV?", "same": true}
+{"a": "Show me the NAV for TSR-MASTER on 2026-03-16", "b": "What is the TSR-MASTER NAV on 2026-03-16?", "same": true}
+{"a": "List open breaks in the credit book", "b": "Which breaks are still open in the credit book?", "same": true}
+{"a": "How many open breaks does the US long/short book have?", "b": "Count of open breaks in the US long/short book", "same": true}
+{"a": "What is the daily return of the fund on 2026-03-16?", "b": "Fund daily return for 2026-03-16", "same": true}
+{"a": "Explain the P&L of the India book on 2026-03-16", "b": "Why did the India book make or lose money on 2026-03-16?", "same": true}
+{"a": "What are the positions in the credit book on 2026-03-16?", "b": "Show positions held by the credit book on 2026-03-16", "same": true}
+{"a": "What is the 1-day 99% VaR of the fund on 2026-03-16?", "b": "Fund 99% one-day VaR on 2026-03-16", "same": true}
+{"a": "Which loans reset their rate on 2026-03-16?", "b": "Loans with a rate reset on 2026-03-16", "same": true}
+{"a": "What is the outstanding principal of loan LN-PCRD-013?", "b": "Outstanding principal on LN-PCRD-013?", "same": true}
+{"a": "Is the NAV for 2026-03-16 signed off?", "b": "Has the 2026-03-16 NAV been signed off?", "same": true}
+{"a": "Top five contributors to the fund P&L on 2026-03-16", "b": "Which five securities contributed most to fund P&L on 2026-03-16?", "same": true}
+{"a": "What is the market value of the US long/short book on 2026-03-16?", "b": "US long/short book market value on 2026-03-16", "same": true}
+{"a": "Show the stress test results for the fund on 2026-03-16", "b": "Fund stress scenario results for 2026-03-16", "same": true}
+{"a": "What fees did the fund accrue on 2026-03-16?", "b": "Fund fee accruals for 2026-03-16", "same": true}
+{"a": "How old is the oldest open break in the credit book?", "b": "Age of the oldest open credit book break", "same": true}
+{"a": "What is the NAV per share of class I on 2026-03-16?", "b": "Class I NAV per share for 2026-03-16", "same": true}
+{"a": "Which breaks were caused by a missed corporate action on 2026-03-16?", "b": "Breaks due to missed corporate actions on 2026-03-16", "same": true}
+{"a": "What is the interest due on loan LN-PCRD-025?", "b": "Interest amount due for LN-PCRD-025", "same": true}
+{"a": "Give me the FX contribution to the India book P&L on 2026-03-16", "b": "How much did FX add to India book P&L on 2026-03-16?", "same": true}
+{"a": "What is the total exposure of the credit book on 2026-03-16?", "b": "Credit book total exposure on 2026-03-16", "same": true}
+{"a": "Show the residual of the NAV attribution on 2026-03-16", "b": "What was the attribution residual on 2026-03-16?", "same": true}
+{"a": "How many breaks are older than 5 business days?", "b": "Number of breaks aged over 5 business days", "same": true}
+{"a": "What is the drawn amount on LN-PCRD-022?", "b": "Drawn balance of loan LN-PCRD-022", "same": true}
+{"a": "List price exceptions on 2026-03-16", "b": "Which prices were flagged as exceptions on 2026-03-16?", "same": true}
+{"a": "What was the fund return in Q1?", "b": "Fund return for Q1", "same": true}
+{"a": "Show the largest position in the US long/short book on 2026-03-16", "b": "Biggest US long/short book holding on 2026-03-16", "same": true}
+{"a": "Which counterparty has the most open breaks?", "b": "Counterparty with the highest number of open breaks", "same": true}
+{"a": "What is the shares outstanding for class A on 2026-03-16?", "b": "Class A shares outstanding on 2026-03-16", "same": true}
+{"a": "What was today's NAV status?", "b": "Status of today's NAV?", "same": true}
+{"a": "What was the NAV of the credit book on 2026-03-16?", "b": "What was the NAV of the India book on 2026-03-16?", "same": false}
+{"a": "Loans resetting above 9%", "b": "Loans resetting above 8%", "same": false}
+{"a": "What was the fund return in Q3?", "b": "What was the fund return in Q2?", "same": false}
+{"a": "Show the NAV for 2026-03-16", "b": "Show the NAV for 2026-03-17", "same": false}
+{"a": "Open breaks in the credit book", "b": "Open breaks in the US long/short book", "same": false}
+{"a": "Outstanding principal of LN-PCRD-013", "b": "Outstanding principal of LN-PCRD-031", "same": false}
+{"a": "How many breaks are older than 5 business days?", "b": "How many breaks are older than 20 business days?", "same": false}
+{"a": "Top five contributors to fund P&L on 2026-03-16", "b": "Top ten contributors to fund P&L on 2026-03-16", "same": false}
+{"a": "NAV per share of class I on 2026-03-16", "b": "NAV per share of class A on 2026-03-16", "same": false}
+{"a": "1-day 99% VaR of the fund on 2026-03-16", "b": "1-day 95% VaR of the fund on 2026-03-16", "same": false}
+{"a": "Interest due on LN-PCRD-025", "b": "Interest due on LN-PCRD-022", "same": false}
+{"a": "Positions in the India book on 2026-03-16", "b": "Positions in the credit book on 2026-03-16", "same": false}
+{"a": "Market value of the US long/short book on 2026-03-16", "b": "Market value of the US long/short book on 2026-03-13", "same": false}
+{"a": "Breaks caused by timing on 2026-03-16", "b": "Breaks caused by a missed corporate action on 2026-03-16", "same": false}
+{"a": "Fee accruals of the fund on 2026-03-16", "b": "Fee accruals of the fund on 2026-03-15", "same": false}
+{"a": "Price exceptions on 2026-03-16", "b": "Price overrides on 2026-03-16", "same": false}
+{"a": "Largest position in the credit book", "b": "Smallest position in the credit book", "same": false}
+{"a": "Is the NAV for 2026-03-16 signed off?", "b": "Is the NAV for 2026-03-16 restated?", "same": false}
+{"a": "FX contribution to India book P&L on 2026-03-16", "b": "Price contribution to India book P&L on 2026-03-16", "same": false}
+{"a": "Drawn amount on LN-PCRD-022", "b": "Undrawn amount on LN-PCRD-022", "same": false}
+{"a": "Loans with a rate reset on 2026-03-16", "b": "Loans with a repayment on 2026-03-16", "same": false}
+{"a": "Shares outstanding for class A on 2026-03-16", "b": "Shares outstanding for class I on 2026-03-16", "same": false}
+{"a": "Stress test results for the fund on 2026-03-16", "b": "VaR results for the fund on 2026-03-16", "same": false}
+{"a": "Which counterparty has the most open breaks?", "b": "Which counterparty has the fewest open breaks?", "same": false}
+{"a": "Fund return in Q1", "b": "Fund return in Q4", "same": false}
+{"a": "Breaks older than 3 business days in the credit book", "b": "Breaks older than 3 business days in the India book", "same": false}
+{"a": "Total exposure of the credit book on 2026-03-16", "b": "Total exposure of the fund on 2026-03-16", "same": false}
+{"a": "Attribution residual on 2026-03-16", "b": "Attribution residual on 2026-03-12", "same": false}
+{"a": "Daily return of the fund on 2026-03-16", "b": "Monthly return of the fund in 2026-03", "same": false}
+{"a": "What was yesterday's NAV?", "b": "What was today's NAV?", "same": false}

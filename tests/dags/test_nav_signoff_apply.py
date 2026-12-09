@@ -17,5 +17,8 @@ def test_nav_signoff_apply_shape() -> None:
     assert apply.downstream_task_ids == {"refresh_fact_nav_daily"}
     assert "APPLY" in apply.args and "{{ params.checker }}" in apply.args
     assert mart.args[-2:] == ["--step", "ops_mart"]
+    invalidate = dag.get_task("invalidate_answers")
+    assert invalidate.upstream_task_ids == {"refresh_fact_nav_daily"}
+    assert "NAV_SIGNED_OFF" in invalidate.args
     for user in ("maker", "checker"):  # user ids reach SQL in the job: the param pattern + USER_ID
         assert dag.params.get_param(user).schema["pattern"] == r"^[A-Za-z0-9._-]{1,64}$"

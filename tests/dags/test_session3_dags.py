@@ -65,6 +65,8 @@ def test_restatement_is_triggered_and_sequential(dagbag: DagBag) -> None:
     assert restate.task_id in claim.downstream_task_ids
     assert finish.task_id in restate.downstream_task_ids
     assert restate.pool == "spark"
+    invalidate = dag.get_task("invalidate_answers")  # P13 §5: cached answers die with the data
+    assert invalidate.upstream_task_ids == {"restate"} and "NAV_RESTATED" in invalidate.args
 
 
 def test_maintenance_runs_weekly_one_table_at_a_time(dagbag: DagBag) -> None:

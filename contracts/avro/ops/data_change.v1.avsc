@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "DataChange",
+  "namespace": "io.tessera.ops",
+  "doc": "Data an answer may have been based on changed (P13 deep dive §5): the semantic cache bumps the data version of every affected (fund, business date) and deletes those entries. Key = fund_id.",
+  "fields": [
+    {"name": "change_type", "type": {"type": "enum", "name": "ChangeType", "symbols": ["NAV_RESTATED", "NAV_SIGNED_OFF", "LATE_TRADE", "BREAK_RESOLVED"]}},
+    {"name": "fund_id", "type": "string"},
+    {"name": "from_date", "type": {"type": "int", "logicalType": "date"}},
+    {"name": "to_date", "type": ["null", {"type": "int", "logicalType": "date"}], "default": null, "doc": "null = every later date too (a restatement rolls forward)"},
+    {"name": "source", "type": "string", "doc": "the DAG run or service that published it"},
+    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+  ]
+}

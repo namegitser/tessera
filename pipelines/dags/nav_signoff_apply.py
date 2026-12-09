@@ -3,15 +3,16 @@
 Triggered by the ops console API after a SIGNED_OFF commits (run id signoff__<date>__<book>__v<n>,
 so a repeated trigger is refused by Airflow). ops.nav_signoffs stays the workflow's source of
 truth; this DAG moves accounting.nav to SIGNED_OFF (APPLY is idempotent and refuses a stale NAV
-version), then rebuilds ops_mart.fact_nav_daily. eod_close's await_signoff sensor sees the new
-status and emits the NAV_SIGNED_OFF asset, so the asset has one producer.
+version), then rebuilds ops_mart.fact_nav_daily, then publishes NAV_SIGNED_OFF on
+ops.data_changes.v1 (cached answers quoting the DRAFT status are dropped, P13 §5). eod_close's
+await_signoff sensor sees the new status and emits the NAV_SIGNED_OFF asset (one producer).
 """
 
 import pendulum
 from airflow.sdk import DAG, Param
 from common.business_date import FUND_TZ
 from common.callbacks import incident_on_failure
-from common.spark_task import spark_task
+from common.spark_task import JobOperator, spark_task
 
 D = "{{ params.business_date }}"
 
@@ -54,4 +55,22 @@ with DAG(
         "--step",
         "ops_mart",
     )
-    apply >> ops_mart
+    invalidate = JobOperator(
+        task_id="invalidate_answers",
+        module="tessera_agents.cache.invalidation",
+        args=[
+            "publish",
+            "--type",
+            "NAV_SIGNED_OFF",
+            "--fund",
+            "{{ params.book_id }}",
+            "--from",
+            D,
+            "--to",
+            D,
+            "--source",
+            "nav_signoff_apply/{{ run_id }}",
+        ],
+        pool="default_pool",
+    )
+    apply >> ops_mart >> invalidate

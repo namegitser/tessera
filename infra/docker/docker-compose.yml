@@ -75,7 +75,7 @@ services:
 
   # --- In-memory key/value store: latest prices and positions (Phase 04 onwards)
   redis:
-    image: redis:7.4.12
+    image: redis:8.2.3  # P13 S2: 8.x ships the query engine (FT.*) used by the semantic cache
     profiles: ["core"]
     command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     ports: ["6379:6379"]
@@ -388,7 +388,7 @@ services:
     deploy: { resources: { limits: { memory: 1024m } } }
 
   langfuse-redis:
-    image: redis:7.4.12
+    image: redis:8.2.3  # P13 S2: 8.x ships the query engine (FT.*) used by the semantic cache
     profiles: ["ai"]
     command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
     healthcheck:
