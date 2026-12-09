@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block body %}
+<h2>{{ doc_type }} · {{ document_id[:16] }}… · {{ status }}</h2>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<h3>Validation checks</h3>
+<table><tr><th>Check</th><th>Result</th><th>Detail</th></tr>
+{% for c in checks %}<tr><td>{{ c.id }}</td><td class="{{ 'ok' if c.passed else 'bad' }}">{{ 'pass' if c.passed else 'FAIL (' ~ c.severity ~ ')' }}</td><td>{{ c.detail }}</td></tr>{% endfor %}</table>
+<h3>Extracted notice (with evidence quotes)</h3><pre>{{ notice }}</pre>
+{% if status == 'IN_REVIEW' %}
+<h3>Your decision</h3>
+<form method="post">
+ <p><label><input type="radio" name="action" value="APPROVE" required> Approve as extracted</label>
+ <label><input type="radio" name="action" value="CORRECT"> Correct values</label>
+ <label><input type="radio" name="action" value="REJECT"> Reject</label></p>
+ <p>Corrections (one per line, <code>field=value</code>):<br><textarea name="corrections" rows="3" cols="60"></textarea></p>
+ <p>Reason (recorded in the audit log):<br><input name="reason" size="70"></p>
+ <button>Submit decision</button></form>{% endif %}
+{% endblock %}

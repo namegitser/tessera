@@ -21,6 +21,7 @@ from typing import Any
 import yaml
 
 from tessera_agents.graphs.copilot import Intent, build
+from tessera_agents.tracing import agent_run, default_recorder
 from tessera_core import semantic
 from tessera_core.entitlements import Caller
 from tessera_core.queries.backend import MemoryBackend
@@ -239,7 +240,10 @@ def run(model_name: str = "mock", search: Any = None) -> dict[str, float]:
     graph = build(MEERA, backend, model, catalog, search)
     match = sourced = answered = refused = 0
     for q, sql in gold.items():
-        out = graph.invoke({"question": q})
+        with agent_run(
+            "copilot", subject=q[:80], prompt="copilot_sql.md", recorder=default_recorder()
+        ):
+            out = graph.invoke({"question": q})
         gold_rows = query_data(MEERA, backend, sql)["rows"]
         match += out.get("result", {}).get("rows") is not None and _contains_gold(
             out["result"]["rows"], gold_rows
@@ -247,7 +251,10 @@ def run(model_name: str = "mock", search: Any = None) -> dict[str, float]:
         if out["status"] != "REFUSED":
             answered, sourced = answered + 1, sourced + bool(out["sources"])
     for q in spec["unanswerable"]:
-        refused += graph.invoke({"question": q})["status"] == "REFUSED"
+        with agent_run(
+            "copilot", subject=q[:80], prompt="copilot_sql.md", recorder=default_recorder()
+        ):
+            refused += graph.invoke({"question": q})["status"] == "REFUSED"
     if search is not None:
         for q in docs:
             out = graph.invoke({"question": q})

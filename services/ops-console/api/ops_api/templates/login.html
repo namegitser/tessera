@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block body %}
+<h2>Sign in (local dev identities)</h2>
+<p>Keycloak replaces this in production. Maker–checker means two different people: sign in as one to review, another to approve.</p>
+<form method="post" action="/ui/login"><select name="sub">{% for u, roles in users.items() %}<option value="{{ u }}">{{ u }} ({{ roles|join(', ') }})</option>{% endfor %}</select> <button>Sign in</button></form>
+{% endblock %}

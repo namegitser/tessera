@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tessera ops console</title>
+<style>
+ body{font:15px/1.45 system-ui,sans-serif;margin:0;color:#0f172a}
+ nav{background:#0f172a;padding:10px 20px} nav a{color:#fff;margin-right:18px;text-decoration:none;font-weight:600}
+ nav .who{float:right;color:#cbd5e1}
+ main{padding:20px;max-width:1200px}
+ table{border-collapse:collapse;width:100%} th,td{border:1px solid #334155;padding:6px 8px;text-align:left;vertical-align:top}
+ th{background:#e2e8f0} .bad{color:#b91c1c;font-weight:600} .ok{color:#15803d;font-weight:600}
+ .err{background:#fee2e2;border:1px solid #b91c1c;padding:8px;margin:10px 0}
+ pre{background:#f1f5f9;padding:10px;overflow:auto} form.inline{display:inline}
+ button{padding:5px 12px;font-weight:600;cursor:pointer} input,select,textarea{font:inherit}
+</style></head><body>
+<nav><a href="/ui">Home</a><a href="/ui/review">Review queue</a><a href="/ui/nav">NAV sign-off</a><a href="/ui/runs">Agent runs</a><a href="/ui/audit">Audit</a>
+{% if user %}<span class="who">{{ user.sub }} · {{ user.roles|join(', ') }} · <a href="/ui/login">switch</a></span>{% endif %}</nav>
+<main>{% block body %}{% endblock %}</main></body></html>

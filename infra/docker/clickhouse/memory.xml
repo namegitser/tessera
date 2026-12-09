@@ -1,0 +1,5 @@
+<!-- Cap ClickHouse (Langfuse v3 trace store) on an 8-11 GB laptop: ~700 MB server memory. -->
+<clickhouse>
+  <max_server_memory_usage>700000000</max_server_memory_usage>
+  <logger><level>warning</level></logger>
+</clickhouse>

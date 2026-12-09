@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h2>Today</h2>
+<table><tr><th>Documents waiting for review</th><td><a href="/ui/review">{{ counts.review }}</a></td></tr>
+<tr><th>NAVs not yet signed off</th><td><a href="/ui/nav">{{ counts.nav_pending }}</a></td></tr>
+<tr><th>Agent runs in the last 24 h</th><td><a href="/ui/runs">{{ counts.runs_24h }}</a></td></tr></table>
+<p>Agents read, explain and propose; every change to the books is a human decision recorded in the audit log.</p>
+{% endblock %}

@@ -287,3 +287,8 @@ def nav_signoff(
         reason=s.override_reason,
     )
     return {"status": "SIGNED_OFF"}  # the nav_signoff_apply DAG then MERGEs nav_status (next step)
+
+
+from ops_api import ui  # noqa: E402 (the UI imports endpoint functions defined above)
+
+app.include_router(ui.router)
