@@ -11,7 +11,7 @@ Read-only; `compute` is a pure function of rows (specced without a catalog).
 import statistics
 import time
 from collections import defaultdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 Metric = tuple[str, dict[str, str], float]
@@ -121,6 +121,26 @@ def eod_stages(runs: list[dict[str, Any]]) -> list[Metric]:
     ]
 
 
+def eval_health(records: list[dict[str, Any]]) -> list[Metric]:
+    """From ai.eval_records (oldest first): the latest score per suite, and for canary suites the
+    drop below the median of the previous 7 days' canary runs (positive = worse)."""
+    by_suite: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in records:
+        by_suite[r["suite"]].append(r)
+    out: list[Metric] = []
+    for suite, rows in sorted(by_suite.items()):
+        latest = rows[-1]
+        out.append(("tessera_eval_score", {"suite": suite}, float(latest["score"])))
+        out.append(("tessera_eval_passed", {"suite": suite}, float(bool(latest["passed"]))))
+        if suite.startswith("canary:") and len(rows) > 1:
+            window = latest["run_at"] - timedelta(days=7)
+            week = [float(r["score"]) for r in rows[:-1] if r["run_at"] > window]
+            if week:
+                drop = statistics.median(week) - float(latest["score"])
+                out.append(("tessera_eval_canary_drop", {"suite": suite}, drop))
+    return out
+
+
 def compute(tables: dict[str, list[dict[str, Any]]]) -> list[Metric]:
     return (
         dataset_volume(tables.get("meta.ingestion_manifest", []))
@@ -128,7 +148,26 @@ def compute(tables: dict[str, list[dict[str, Any]]]) -> list[Metric]:
         + breaks_open(tables.get("recon.breaks", []))
         + nav_health(tables.get("ops_mart.fact_nav_daily", []))
         + eod_stages(tables.get("meta.job_runs", []))
+        + eval_health(tables.get("ai.eval_records", []))
     )
+
+
+def eval_records() -> list[dict[str, Any]]:  # pragma: no cover (live Postgres)
+    """ai.eval_records from the ops DB (last 30 days); empty when the table doesn't exist yet."""
+    import psycopg
+
+    from tessera_core.ops_db import dsn
+
+    try:
+        with psycopg.connect(dsn()) as conn:
+            cur = conn.execute(
+                "SELECT suite, score, passed, run_at FROM ai.eval_records"
+                " WHERE run_at > now() - interval '30 days' ORDER BY run_at"
+            )
+            keys = ("suite", "score", "passed", "run_at")
+            return [dict(zip(keys, r, strict=True)) for r in cur.fetchall()]
+    except psycopg.Error:
+        return []
 
 
 def main() -> None:  # pragma: no cover (live catalog + HTTP server)
@@ -157,6 +196,7 @@ def main() -> None:  # pragma: no cover (live catalog + HTTP server)
                         "meta.job_runs",
                     )
                 }
+                tables["ai.eval_records"] = eval_records()
                 cache.update(at=time.time(), metrics=compute(tables))
             families: dict[str, GaugeMetricFamily] = {}
             for name, labels, value in cache["metrics"]:

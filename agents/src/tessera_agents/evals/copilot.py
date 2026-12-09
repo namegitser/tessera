@@ -284,6 +284,16 @@ def main() -> None:  # pragma: no cover (the CLI; scores are specced in agents/t
         f" | answers with sources {s['answers_with_sources']:.3f} (>= {t['answers_with_sources']})"
         f" | refusals {s['refusal_rate']:.3f} (>= {t['refusal_rate']}) | {'PASS' if ok else 'FAIL'}"
     )
+    from tessera_agents.evals.records import record_from_cli
+
+    record_from_cli(
+        "copilot",
+        os.environ.get("MODEL", "mock"),
+        s["sql_result_match"],
+        t["sql_result_match"],
+        ok,
+        {**s, "thresholds": t},
+    )
     sys.exit(0 if ok else 1)
 
 

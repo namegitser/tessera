@@ -1,0 +1,27 @@
+# promtool test rules ml_ai_test.yml (P13 §11): canary drop and failing release eval.
+rule_files: [ml_ai.yml]
+evaluation_interval: 1m
+tests:
+  - name: canary 7 points below its median -> sev2
+    interval: 1m
+    input_series:
+      - series: 'tessera_eval_canary_drop{suite="canary:copilot"}'
+        values: '0.07x3'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AgentCanaryScoreDrop
+        exp_alerts:
+          - exp_labels: {severity: sev2, level: ml_ai, service: agents, suite: "canary:copilot"}
+            exp_annotations:
+              summary: "Daily canary for canary:copilot is more than 5 points below its 7-day median"
+              runbook_url: docs/runbooks/10-agent-canary-drop.md
+              dashboard_url: grafana/d/ops-control-tower?viewPanel=ai-health
+  - name: 3 points below -> noise, no alert
+    interval: 1m
+    input_series:
+      - series: 'tessera_eval_canary_drop{suite="canary:copilot"}'
+        values: '0.03x3'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AgentCanaryScoreDrop
+        exp_alerts: []

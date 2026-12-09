@@ -208,6 +208,16 @@ def main() -> None:  # pragma: no cover (the CLI; scores are specced in agents/t
         f" | false-reject {s['false_reject']:.3f} (<= {t['false_reject_max']})"
         f" | {'PASS' if ok else 'FAIL'}"
     )
+    from tessera_agents.evals.records import record_from_cli
+
+    record_from_cli(
+        "extraction",
+        os.environ.get("MODEL", "mock"),
+        s["field_accuracy"],
+        t["field_accuracy"],
+        ok,
+        {**s, "thresholds": t},
+    )
     sys.exit(0 if ok else 1)
 
 

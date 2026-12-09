@@ -74,3 +74,19 @@ def test_volume_against_the_median_of_previous_days_and_other_gauges() -> None:
         ]
         == T0.timestamp()
     )
+
+
+def test_eval_health_scores_and_canary_drop() -> None:
+    from tessera_sli.exporter import eval_health
+
+    day = timedelta(days=1)
+    rows = [
+        {"suite": "canary:copilot", "score": s, "passed": True, "run_at": T0 + i * day}
+        for i, s in enumerate([0.92, 0.90, 0.91, 0.84])
+    ]
+    rows.append({"suite": "copilot", "score": 0.885, "passed": True, "run_at": T0})
+    m = {(n, tuple(sorted(lab.items()))): v for n, lab, v in eval_health(rows)}
+    assert m[("tessera_eval_score", (("suite", "copilot"),))] == 0.885
+    assert (
+        abs(m[("tessera_eval_canary_drop", (("suite", "canary:copilot"),))] - 0.07) < 1e-9
+    )  # median 0.91 - 0.84
