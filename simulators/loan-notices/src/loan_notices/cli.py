@@ -96,12 +96,28 @@ def generate(
     return docs
 
 
+def mail(docs: list[Document], host: str = "localhost", port: int = 1025) -> int:
+    """Deliver the email notices to the fund's mailbox (Mailpit locally) over SMTP; the PDFs stay
+    files for the object drop. The same bytes as on disk, so the content hash matches."""
+    import smtplib
+    from email import message_from_bytes
+
+    emails = [x for x in docs if x.channel == "MAILBOX"]
+    with smtplib.SMTP(host, port) as smtp:
+        for x in emails:
+            raw = x.path.read_bytes()
+            msg = message_from_bytes(raw)
+            smtp.sendmail(str(msg["From"]), [str(msg["To"])], raw)
+    return len(emails)
+
+
 def main() -> None:  # pragma: no cover (writes files and, with the sim DSN, the fault log)
     import argparse
     import os
 
     parser = argparse.ArgumentParser(description="simulated agent-bank loan notices")
     parser.add_argument("--date", type=date.fromisoformat, required=True)
+    parser.add_argument("--mail", action="store_true", help="also send the emails to Mailpit SMTP")
     args = parser.parse_args()
     dsn = os.environ.get("TESSERA_SIM_DSN")
     log = FaultLog(dsn, load_config(REPO / "config" / "sim" / "faults.yaml").seed) if dsn else None
@@ -117,6 +133,8 @@ def main() -> None:  # pragma: no cover (writes files and, with the sim DSN, the
         f"emails {sum(x.channel == 'MAILBOX' for x in docs)}; "
         f"faults {sum(x.fault is not None for x in docs)}"
     )
+    if args.mail:
+        print(f"mailed {mail(docs, os.environ.get('TESSERA_SMTP_HOST', 'localhost'))} emails")
 
 
 if __name__ == "__main__":

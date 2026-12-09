@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS docs.documents (
     status       text NOT NULL DEFAULT 'RECEIVED',
     received_at  timestamptz NOT NULL DEFAULT now()
 );
+-- L3c: the worker's failure count; three failures dead-letter the document (FAILED_TO_PARSE)
+ALTER TABLE docs.documents ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0;
 """
 
 
@@ -67,6 +69,19 @@ def ingest(conn: Any, data: bytes, file_name: str, s3_uri: str | None = None) ->
         meta,
     )
     return Intake(meta["document_id"], cur.rowcount == 1)
+
+
+def drop(conn: Any, store: Any, queue: Any, data: bytes, file_name: str) -> Intake:
+    """The one way in (object drop and mailbox alike): store the bytes write-once, register them,
+    then announce them. Re-dropping the same bytes stores, registers and announces nothing new."""
+    from tessera_agents.documents.queue import event
+
+    stored = store.put(data, file_name)
+    result = ingest(conn, data, file_name, f"s3://{stored.bucket}/{stored.key}")
+    if result.inserted:
+        meta = describe(data, file_name)
+        queue.publish(event(stored, len(data), meta["content_type"], meta["channel"], file_name))
+    return result
 
 
 def main() -> None:  # pragma: no cover (needs the ops database)
