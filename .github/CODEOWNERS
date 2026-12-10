@@ -1,0 +1,6 @@
+# Changes that alter what the AI does need the owner's review (P13 §10, the human half of the
+# unskippable eval gate; the automatic half is the CI eval job + the runtime ai.eval_records check).
+/agents/llm_config.yaml                       @namegitser
+/agents/prompts/                              @namegitser
+/agents/src/tessera_agents/evals/thresholds.yaml @namegitser
+/agents/src/tessera_agents/evals/             @namegitser

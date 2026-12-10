@@ -620,12 +620,17 @@ def hybrid_search(
 
 
 def copilot_from_env(
-    search: Callable[[Caller, str, dict[str, str]], dict[str, Any]],
+    search: Callable[[Caller, str, dict[str, str]], dict[str, Any]], conn: Any
 ) -> Callable[[Caller, Backend, str], dict[str, Any]] | None:  # pragma: no cover (needs a key)
     """Agent 4 behind query_data, only when a model key is configured (two LLMs in one request:
-    the client's model calls the tool; Tessera's copilot model writes the SQL inside it)."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    the client's model calls the tool; Tessera's copilot model writes the SQL inside it).
+    Unskippable gate (P13 §10): with a key, the server refuses to start unless the copilot suite
+    passed with the configured models, prompts and code (ai.eval_records)."""
+    if not any(os.environ.get(k) for k in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY")):
         return None
+    from tessera_agents.evals.records import assert_passing
+
+    assert_passing(conn, ["copilot"])
 
     def ask(caller: Caller, backend: Backend, question: str) -> dict[str, Any]:
         from tessera_agents.graphs.copilot import GatewayCopilot, build
@@ -684,7 +689,7 @@ def main() -> None:  # pragma: no cover (process entry point)
             PgAuditor(conn),
             lineage,
             search=searcher,
-            copilot=copilot_from_env(searcher),
+            copilot=copilot_from_env(searcher, conn),
         ).run("stdio")
         return
 
@@ -714,7 +719,7 @@ def main() -> None:  # pragma: no cover (process entry point)
         identity,
         (KeycloakVerifier(issuer), auth),
         hybrid_search(conn),
-        copilot_from_env(hybrid_search(conn)),
+        copilot_from_env(hybrid_search(conn), conn),
     )
     server.run(
         "streamable-http", host="127.0.0.1", port=8000, stateless_http=True, json_response=True

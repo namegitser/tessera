@@ -18,3 +18,18 @@ groups:
           summary: "NAV is signed off but the investor share still shows an older date"
           runbook_url: docs/runbooks/08-client-share-stale.md
           dashboard_url: grafana/d/ops-control-tower?viewPanel=nav
+      - alert: AgentCanaryScoreDrop
+        expr: tessera_eval_canary_drop > 0.05
+        labels: {severity: sev2, level: ml_ai, service: agents}
+        annotations:
+          summary: "Daily canary for {{ $labels.suite }} is more than 5 points below its 7-day median"
+          runbook_url: docs/runbooks/10-agent-canary-drop.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=ai-health
+      - alert: AgentEvalFailing
+        expr: tessera_eval_passed{suite!~"canary:.*"} == 0
+        for: 1h
+        labels: {severity: sev3, level: ml_ai, service: agents}
+        annotations:
+          summary: "The latest {{ $labels.suite }} release eval failed; the runtime gate will refuse that version"
+          runbook_url: docs/runbooks/10-agent-canary-drop.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=ai-health

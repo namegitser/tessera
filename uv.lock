@@ -4090,12 +4090,14 @@ version = "0.1.0"
 source = { editable = "services/sli-exporter" }
 dependencies = [
     { name = "prometheus-client" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "tessera-core", extra = ["queries"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "prometheus-client" },
+    { name = "psycopg", extras = ["binary"] },
     { name = "tessera-core", extras = ["queries"], editable = "libs/tessera_core" },
 ]
 
