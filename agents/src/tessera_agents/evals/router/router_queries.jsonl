@@ -1,0 +1,300 @@
+{"q": "Is the VaR increase in the credit book on 2026-03-17 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Which positions in the fund are both large and had stale prices on yesterday, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Is the VaR increase in TSR-USLS on 2026-03-13 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Give me the P&L of the fund on 2026-03-13", "label": "simple", "template": "s23"}
+{"q": "Interest due on LN-PCRD-025?", "label": "simple", "template": "s10"}
+{"q": "Is the VaR increase in the US long/short book on today explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Reconcile the cash movements of TSR-PCRD on yesterday with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Should the NAV for 2026-03-13 be signed off? Consider breaks, price exceptions and the residual", "label": "complex", "template": "c14"}
+{"q": "NAV status for 2026-03-17?", "label": "simple", "template": "s2"}
+{"q": "NAV status for 2026-03-16?", "label": "simple", "template": "s2"}
+{"q": "Rank the top contributors to the fund's P&L on 2026-03-13 and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Market value of the credit book on 2026-03-16", "label": "simple", "template": "s11"}
+{"q": "Total exposure of TSR-PCRD on last Friday", "label": "simple", "template": "s20"}
+{"q": "Why did the NAV of the US long/short book fall on 2026-03-13, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "Why is the attribution residual large on 2026-03-13, and what should I check first?", "label": "complex", "template": "c7"}
+{"q": "Show the attribution residual on 2026-03-16", "label": "simple", "template": "s21"}
+{"q": "Show stress test results for the fund on 2026-03-17", "label": "simple", "template": "s16"}
+{"q": "Which positions in the credit book are both large and had stale prices on yesterday, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Why is the attribution residual large on today, and what should I check first?", "label": "complex", "template": "c7"}
+{"q": "Rank the top contributors to TSR-PCRD's P&L on 2026-03-13 and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Summarise the risk of TSR-PCRD on last Friday and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Show the NAV per share for class I on last Friday", "label": "simple", "template": "s1"}
+{"q": "How many open breaks does TSR-USLS have?", "label": "simple", "template": "s4"}
+{"q": "Show positions of the fund on today", "label": "simple", "template": "s6"}
+{"q": "Oldest open break in TSR-PCRD?", "label": "simple", "template": "s19"}
+{"q": "Total exposure of the fund on 2026-03-17", "label": "simple", "template": "s20"}
+{"q": "Is the VaR increase in TSR-PCRD on yesterday explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Summarise the risk of the US long/short book on 2026-03-17 and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Analyse the stress test results for the credit book on today: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Which breaks in TSR-USLS could affect NAV on yesterday, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Explain why LN-PCRD-025's interest changed and which notices support it", "label": "complex", "template": "c2"}
+{"q": "List open breaks in the credit book", "label": "simple", "template": "s3"}
+{"q": "What is the 1-day 99% VaR of TSR-USLS on last Friday?", "label": "simple", "template": "s7"}
+{"q": "Summarise the risk of the credit book on 2026-03-16 and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "How many open breaks does the credit book have?", "label": "simple", "template": "s4"}
+{"q": "Compare the P&L attribution of the fund on last Friday with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Is the VaR increase in the fund on 2026-03-13 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "What is the outstanding principal of L2?", "label": "simple", "template": "s5"}
+{"q": "Daily return of the fund on 2026-03-17", "label": "simple", "template": "s8"}
+{"q": "Compare exposure and VaR across the three books on 2026-03-16 and explain the concentration", "label": "complex", "template": "c19"}
+{"q": "Which positions in TSR-USLS are both large and had stale prices on last Friday, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Give me the P&L of the fund on today", "label": "simple", "template": "s23"}
+{"q": "Market value of TSR-USLS on last Friday", "label": "simple", "template": "s11"}
+{"q": "Rate on LN-PCRD-022?", "label": "simple", "template": "s24"}
+{"q": "Trace how a missed corporate action on 2026-03-13 flowed into breaks and the NAV", "label": "complex", "template": "c16"}
+{"q": "Total exposure of the US long/short book on 2026-03-13", "label": "simple", "template": "s20"}
+{"q": "Explain why L1's interest changed and which notices support it", "label": "complex", "template": "c2"}
+{"q": "What was the NAV of the India book on yesterday?", "label": "simple", "template": "s0"}
+{"q": "Which positions in the US long/short book are both large and had stale prices on 2026-03-17, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Analyse the stress test results for TSR-PCRD on today: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Show positions of the fund on 2026-03-17", "label": "simple", "template": "s6"}
+{"q": "Reconcile the cash movements of the India book on yesterday with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Compare the P&L attribution of the India book on 2026-03-17 with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "What is the 1-day 99% VaR of the India book on yesterday?", "label": "simple", "template": "s7"}
+{"q": "Shares outstanding for class A on 2026-03-17", "label": "simple", "template": "s15"}
+{"q": "Top 5 positions in TSR-PCRD", "label": "simple", "template": "s12"}
+{"q": "Fees accrued by the fund on last Friday", "label": "simple", "template": "s14"}
+{"q": "Explain the trend in open breaks for TSR-PCRD over the last month and its likely causes", "label": "complex", "template": "c17"}
+{"q": "Rank the top contributors to the credit book's P&L on 2026-03-16 and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Which positions in the fund are both large and had stale prices on last Friday, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Which loans reset on 2026-03-17?", "label": "simple", "template": "s9"}
+{"q": "Analyse the stress test results for the US long/short book on 2026-03-13: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Interest due on LN-PCRD-013?", "label": "simple", "template": "s10"}
+{"q": "Analyse the stress test results for the fund on yesterday: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Walk me through the drivers of the fund's return on last Friday: price, FX and fees", "label": "complex", "template": "c4"}
+{"q": "Which positions in TSR-PCRD are both large and had stale prices on today, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Oldest open break in the India book?", "label": "simple", "template": "s19"}
+{"q": "Why is the attribution residual large on 2026-03-17, and what should I check first?", "label": "complex", "template": "c7"}
+{"q": "Compare exposure and VaR across the three books on yesterday and explain the concentration", "label": "complex", "template": "c19"}
+{"q": "Rank the top contributors to the fund's P&L on last Friday and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "What changed between the draft and the restated NAV for 2026-03-16, and which trades caused it?", "label": "complex", "template": "c11"}
+{"q": "Show stress test results for the US long/short book on yesterday", "label": "simple", "template": "s16"}
+{"q": "Explain why L2's interest changed and which notices support it", "label": "complex", "template": "c2"}
+{"q": "Explain why LN-PCRD-013's interest changed and which notices support it", "label": "complex", "template": "c2"}
+{"q": "Compare the P&L attribution of the fund on yesterday with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "What is the 1-day 99% VaR of TSR-PCRD on last Friday?", "label": "simple", "template": "s7"}
+{"q": "Daily return of the fund on 2026-03-13", "label": "simple", "template": "s8"}
+{"q": "Show the attribution residual on 2026-03-17", "label": "simple", "template": "s21"}
+{"q": "For LN-PCRD-025, compare the notice's interest with our computed interest and explain any difference", "label": "complex", "template": "c12"}
+{"q": "Is the VaR increase in the credit book on 2026-03-13 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "What is the 1-day 99% VaR of the fund on yesterday?", "label": "simple", "template": "s7"}
+{"q": "Should the NAV for yesterday be signed off? Consider breaks, price exceptions and the residual", "label": "complex", "template": "c14"}
+{"q": "Which counterparty has the most open breaks?", "label": "simple", "template": "s22"}
+{"q": "Which loans reset on today?", "label": "simple", "template": "s9"}
+{"q": "Rank the top contributors to the India book's P&L on 2026-03-16 and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Compare exposure and VaR across the three books on today and explain the concentration", "label": "complex", "template": "c19"}
+{"q": "Total exposure of the credit book on yesterday", "label": "simple", "template": "s20"}
+{"q": "Which positions in the fund are both large and had stale prices on 2026-03-13, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "NAV status for today?", "label": "simple", "template": "s2"}
+{"q": "Summarise the risk of the credit book on 2026-03-17 and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Summarise the risk of the India book on last Friday and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Is the NAV for 2026-03-16 signed off?", "label": "simple", "template": "s13"}
+{"q": "What is the outstanding principal of L1?", "label": "simple", "template": "s5"}
+{"q": "Market value of the India book on yesterday", "label": "simple", "template": "s11"}
+{"q": "What is the 1-day 99% VaR of TSR-PCRD on yesterday?", "label": "simple", "template": "s7"}
+{"q": "Explain the trend in open breaks for the credit book over the last month and its likely causes", "label": "complex", "template": "c17"}
+{"q": "Why is the attribution residual large on yesterday, and what should I check first?", "label": "complex", "template": "c7"}
+{"q": "Reconcile the cash movements of the India book on today with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "List price exceptions on 2026-03-17", "label": "simple", "template": "s17"}
+{"q": "What is the 1-day 99% VaR of the US long/short book on last Friday?", "label": "simple", "template": "s7"}
+{"q": "Top 5 positions in TSR-USLS", "label": "simple", "template": "s12"}
+{"q": "Walk me through the drivers of the fund's return on 2026-03-16: price, FX and fees", "label": "complex", "template": "c4"}
+{"q": "Summarise the risk of the fund on last Friday and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Explain why LN-PCRD-022's interest changed and which notices support it", "label": "complex", "template": "c2"}
+{"q": "Shares outstanding for class A on last Friday", "label": "simple", "template": "s15"}
+{"q": "Why is the attribution residual large on 2026-03-16, and what should I check first?", "label": "complex", "template": "c7"}
+{"q": "What changed between the draft and the restated NAV for today, and which trades caused it?", "label": "complex", "template": "c11"}
+{"q": "List open breaks in TSR-PCRD", "label": "simple", "template": "s3"}
+{"q": "Summarise the risk of TSR-USLS on 2026-03-13 and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Compare the P&L attribution of TSR-PCRD on yesterday with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Is the VaR increase in the India book on today explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Top 5 positions in the credit book", "label": "simple", "template": "s12"}
+{"q": "Fees accrued by the fund on 2026-03-13", "label": "simple", "template": "s14"}
+{"q": "Rank the top contributors to TSR-PCRD's P&L on 2026-03-17 and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Compare the P&L attribution of the US long/short book on 2026-03-16 with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Trace how a missed corporate action on 2026-03-17 flowed into breaks and the NAV", "label": "complex", "template": "c16"}
+{"q": "What was the NAV of TSR-PCRD on 2026-03-16?", "label": "simple", "template": "s0"}
+{"q": "Why did the NAV of the US long/short book fall on yesterday, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "List price exceptions on 2026-03-13", "label": "simple", "template": "s17"}
+{"q": "Which positions in the US long/short book are both large and had stale prices on 2026-03-13, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "What is the outstanding principal of LN-PCRD-013?", "label": "simple", "template": "s5"}
+{"q": "Compare the P&L attribution of the credit book on today with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Give me the P&L of TSR-USLS on 2026-03-17", "label": "simple", "template": "s23"}
+{"q": "Daily return of the fund on 2026-03-16", "label": "simple", "template": "s8"}
+{"q": "What is the drawn amount on L2?", "label": "simple", "template": "s18"}
+{"q": "Rate on LN-PCRD-025?", "label": "simple", "template": "s24"}
+{"q": "Which breaks in the US long/short book could affect NAV on 2026-03-13, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Give me the P&L of TSR-PCRD on today", "label": "simple", "template": "s23"}
+{"q": "What was the NAV of TSR-USLS on yesterday?", "label": "simple", "template": "s0"}
+{"q": "Summarise the risk of the US long/short book on last Friday and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Is the VaR increase in the US long/short book on 2026-03-16 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "What was the NAV of the India book on 2026-03-17?", "label": "simple", "template": "s0"}
+{"q": "What was the NAV of the India book on today?", "label": "simple", "template": "s0"}
+{"q": "Show positions of TSR-USLS on last Friday", "label": "simple", "template": "s6"}
+{"q": "Show stress test results for TSR-USLS on last Friday", "label": "simple", "template": "s16"}
+{"q": "Shares outstanding for class A on 2026-03-13", "label": "simple", "template": "s15"}
+{"q": "Fees accrued by the fund on yesterday", "label": "simple", "template": "s14"}
+{"q": "What was the NAV of the credit book on last Friday?", "label": "simple", "template": "s0"}
+{"q": "Show stress test results for the India book on yesterday", "label": "simple", "template": "s16"}
+{"q": "Rank the top contributors to the US long/short book's P&L on 2026-03-16 and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Compare the P&L attribution of the India book on last Friday with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Market value of the credit book on 2026-03-13", "label": "simple", "template": "s11"}
+{"q": "Compare the P&L attribution of the credit book on 2026-03-13 with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Which loans reset on last Friday?", "label": "simple", "template": "s9"}
+{"q": "Rate on LN-PCRD-013?", "label": "simple", "template": "s24"}
+{"q": "Rate on L1?", "label": "simple", "template": "s24"}
+{"q": "What is the drawn amount on LN-PCRD-022?", "label": "simple", "template": "s18"}
+{"q": "Reconcile the cash movements of the India book on 2026-03-16 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Explain the trend in open breaks for TSR-USLS over the last month and its likely causes", "label": "complex", "template": "c17"}
+{"q": "Analyse the stress test results for TSR-PCRD on 2026-03-16: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Explain the trend in open breaks for the India book over the last month and its likely causes", "label": "complex", "template": "c17"}
+{"q": "Show the NAV per share for class I on 2026-03-17", "label": "simple", "template": "s1"}
+{"q": "Show stress test results for TSR-USLS on today", "label": "simple", "template": "s16"}
+{"q": "Compare the P&L attribution of the India book on today with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Is the NAV for last Friday signed off?", "label": "simple", "template": "s13"}
+{"q": "Rank the top contributors to the US long/short book's P&L on last Friday and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Show positions of TSR-PCRD on today", "label": "simple", "template": "s6"}
+{"q": "Which breaks in TSR-PCRD could affect NAV on yesterday, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Which breaks in TSR-PCRD could affect NAV on 2026-03-17, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Compare the P&L attribution of the fund on 2026-03-13 with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Why did the NAV of TSR-PCRD fall on yesterday, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "Reconcile the cash movements of TSR-USLS on 2026-03-16 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Is the NAV for yesterday signed off?", "label": "simple", "template": "s13"}
+{"q": "Reconcile the cash movements of TSR-USLS on today with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Oldest open break in TSR-USLS?", "label": "simple", "template": "s19"}
+{"q": "Is the NAV for today signed off?", "label": "simple", "template": "s13"}
+{"q": "Which breaks in the credit book could affect NAV on last Friday, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Total exposure of the US long/short book on 2026-03-17", "label": "simple", "template": "s20"}
+{"q": "NAV status for 2026-03-13?", "label": "simple", "template": "s2"}
+{"q": "Shares outstanding for class A on 2026-03-16", "label": "simple", "template": "s15"}
+{"q": "Why did the NAV of TSR-USLS fall on yesterday, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "Compare the P&L attribution of the India book on yesterday with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Analyse the stress test results for TSR-USLS on yesterday: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Top 5 positions in the fund", "label": "simple", "template": "s12"}
+{"q": "Why did the NAV of the US long/short book fall on today, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "Show the attribution residual on 2026-03-13", "label": "simple", "template": "s21"}
+{"q": "Fees accrued by the fund on today", "label": "simple", "template": "s14"}
+{"q": "What is the drawn amount on L1?", "label": "simple", "template": "s18"}
+{"q": "Summarise the risk of TSR-USLS on last Friday and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Which breaks in TSR-USLS could affect NAV on 2026-03-13, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Which positions in the India book are both large and had stale prices on 2026-03-16, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Shares outstanding for class A on yesterday", "label": "simple", "template": "s15"}
+{"q": "What was the NAV of the credit book on 2026-03-16?", "label": "simple", "template": "s0"}
+{"q": "Oldest open break in the credit book?", "label": "simple", "template": "s19"}
+{"q": "Show positions of TSR-USLS on 2026-03-16", "label": "simple", "template": "s6"}
+{"q": "Show the attribution residual on last Friday", "label": "simple", "template": "s21"}
+{"q": "Trace how a missed corporate action on 2026-03-16 flowed into breaks and the NAV", "label": "complex", "template": "c16"}
+{"q": "What is the outstanding principal of LN-PCRD-025?", "label": "simple", "template": "s5"}
+{"q": "List open breaks in the US long/short book", "label": "simple", "template": "s3"}
+{"q": "Explain the trend in open breaks for the fund over the last month and its likely causes", "label": "complex", "template": "c17"}
+{"q": "Why did the NAV of the fund fall on yesterday, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "What is the drawn amount on LN-PCRD-025?", "label": "simple", "template": "s18"}
+{"q": "Analyse the stress test results for the credit book on 2026-03-13: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "What changed between the draft and the restated NAV for 2026-03-17, and which trades caused it?", "label": "complex", "template": "c11"}
+{"q": "Give me the P&L of the US long/short book on 2026-03-16", "label": "simple", "template": "s23"}
+{"q": "Show stress test results for the credit book on 2026-03-17", "label": "simple", "template": "s16"}
+{"q": "Interest due on LN-PCRD-022?", "label": "simple", "template": "s10"}
+{"q": "Reconcile the cash movements of the US long/short book on 2026-03-13 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Why did the NAV of TSR-PCRD fall on 2026-03-13, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "Trace how a missed corporate action on last Friday flowed into breaks and the NAV", "label": "complex", "template": "c16"}
+{"q": "Which positions in the credit book are both large and had stale prices on 2026-03-13, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Why did the NAV of TSR-PCRD fall on 2026-03-17, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "What was the NAV of the fund on 2026-03-17?", "label": "simple", "template": "s0"}
+{"q": "Total exposure of the US long/short book on 2026-03-16", "label": "simple", "template": "s20"}
+{"q": "Show positions of TSR-PCRD on yesterday", "label": "simple", "template": "s6"}
+{"q": "Show the NAV per share for class I on yesterday", "label": "simple", "template": "s1"}
+{"q": "Show positions of TSR-PCRD on 2026-03-16", "label": "simple", "template": "s6"}
+{"q": "Summarise the risk of the India book on 2026-03-13 and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Rank the top contributors to TSR-USLS's P&L on yesterday and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Show positions of the India book on yesterday", "label": "simple", "template": "s6"}
+{"q": "Market value of the fund on yesterday", "label": "simple", "template": "s11"}
+{"q": "Daily return of the fund on today", "label": "simple", "template": "s8"}
+{"q": "For LN-PCRD-013, compare the notice's interest with our computed interest and explain any difference", "label": "complex", "template": "c12"}
+{"q": "What is the 1-day 99% VaR of the fund on 2026-03-17?", "label": "simple", "template": "s7"}
+{"q": "Total exposure of the US long/short book on today", "label": "simple", "template": "s20"}
+{"q": "Fees accrued by the fund on 2026-03-16", "label": "simple", "template": "s14"}
+{"q": "Give me the P&L of the fund on last Friday", "label": "simple", "template": "s23"}
+{"q": "Show stress test results for the fund on 2026-03-16", "label": "simple", "template": "s16"}
+{"q": "Walk me through the drivers of the fund's return on today: price, FX and fees", "label": "complex", "template": "c4"}
+{"q": "Walk me through the drivers of the fund's return on yesterday: price, FX and fees", "label": "complex", "template": "c4"}
+{"q": "For L2, compare the notice's interest with our computed interest and explain any difference", "label": "complex", "template": "c12"}
+{"q": "Reconcile the cash movements of TSR-USLS on 2026-03-13 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Total exposure of the India book on last Friday", "label": "simple", "template": "s20"}
+{"q": "List price exceptions on last Friday", "label": "simple", "template": "s17"}
+{"q": "Top 5 positions in the India book", "label": "simple", "template": "s12"}
+{"q": "Analyse the stress test results for TSR-USLS on today: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "What is the 1-day 99% VaR of the India book on last Friday?", "label": "simple", "template": "s7"}
+{"q": "Why did the NAV of the fund fall on today, and which positions drove it?", "label": "complex", "template": "c0"}
+{"q": "Which breaks in the fund could affect NAV on last Friday, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Analyse the stress test results for TSR-USLS on last Friday: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "Compare exposure and VaR across the three books on 2026-03-17 and explain the concentration", "label": "complex", "template": "c19"}
+{"q": "Show positions of the credit book on 2026-03-17", "label": "simple", "template": "s6"}
+{"q": "Which breaks in TSR-PCRD could affect NAV on last Friday, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Top 5 positions in the US long/short book", "label": "simple", "template": "s12"}
+{"q": "Show positions of the credit book on yesterday", "label": "simple", "template": "s6"}
+{"q": "Is the NAV for 2026-03-17 signed off?", "label": "simple", "template": "s13"}
+{"q": "Show stress test results for the India book on 2026-03-16", "label": "simple", "template": "s16"}
+{"q": "Reconcile the cash movements of TSR-PCRD on 2026-03-17 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Show stress test results for the credit book on 2026-03-13", "label": "simple", "template": "s16"}
+{"q": "How many open breaks does the US long/short book have?", "label": "simple", "template": "s4"}
+{"q": "Which positions in TSR-USLS are both large and had stale prices on 2026-03-16, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Why is the attribution residual large on last Friday, and what should I check first?", "label": "complex", "template": "c7"}
+{"q": "Reconcile the cash movements of the US long/short book on 2026-03-16 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Which positions in the credit book are both large and had stale prices on today, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "What was the NAV of TSR-PCRD on yesterday?", "label": "simple", "template": "s0"}
+{"q": "Rank the top contributors to TSR-PCRD's P&L on today and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Trace how a missed corporate action on today flowed into breaks and the NAV", "label": "complex", "template": "c16"}
+{"q": "What is the drawn amount on LN-PCRD-013?", "label": "simple", "template": "s18"}
+{"q": "Show the attribution residual on today", "label": "simple", "template": "s21"}
+{"q": "Give me the P&L of the credit book on 2026-03-16", "label": "simple", "template": "s23"}
+{"q": "What changed between the draft and the restated NAV for yesterday, and which trades caused it?", "label": "complex", "template": "c11"}
+{"q": "Reconcile the cash movements of the US long/short book on today with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Is the VaR increase in the credit book on yesterday explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Summarise the risk of the credit book on 2026-03-13 and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "List price exceptions on yesterday", "label": "simple", "template": "s17"}
+{"q": "What was the NAV of the fund on last Friday?", "label": "simple", "template": "s0"}
+{"q": "Compare the P&L attribution of the credit book on 2026-03-16 with the previous day and explain the differences", "label": "complex", "template": "c1"}
+{"q": "Which positions in the fund are both large and had stale prices on 2026-03-16, and what is the NAV impact?", "label": "complex", "template": "c18"}
+{"q": "Give me the P&L of the India book on 2026-03-16", "label": "simple", "template": "s23"}
+{"q": "Which loans reset on yesterday?", "label": "simple", "template": "s9"}
+{"q": "Give me the P&L of the US long/short book on last Friday", "label": "simple", "template": "s23"}
+{"q": "Should the NAV for last Friday be signed off? Consider breaks, price exceptions and the residual", "label": "complex", "template": "c14"}
+{"q": "Show the NAV per share for class I on 2026-03-16", "label": "simple", "template": "s1"}
+{"q": "Which breaks in the credit book could affect NAV on yesterday, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Which loans are likely to breach covenants given their latest financials and rate resets?", "label": "complex", "template": "c8"}
+{"q": "Oldest open break in the US long/short book?", "label": "simple", "template": "s19"}
+{"q": "Should the NAV for 2026-03-16 be signed off? Consider breaks, price exceptions and the residual", "label": "complex", "template": "c14"}
+{"q": "Summarise the risk of the India book on today and flag anything unusual compared with last week", "label": "complex", "template": "c6"}
+{"q": "Walk me through the drivers of the fund's return on 2026-03-13: price, FX and fees", "label": "complex", "template": "c4"}
+{"q": "What is the outstanding principal of LN-PCRD-022?", "label": "simple", "template": "s5"}
+{"q": "Is the VaR increase in the credit book on today explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Should the NAV for today be signed off? Consider breaks, price exceptions and the residual", "label": "complex", "template": "c14"}
+{"q": "Reconcile the cash movements of the fund on 2026-03-17 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "List open breaks in the fund", "label": "simple", "template": "s3"}
+{"q": "Reconcile the cash movements of the credit book on 2026-03-13 with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "Market value of the US long/short book on last Friday", "label": "simple", "template": "s11"}
+{"q": "Which breaks in the fund could affect NAV on 2026-03-17, and what caused each of them?", "label": "complex", "template": "c3"}
+{"q": "Show the NAV per share for class I on today", "label": "simple", "template": "s1"}
+{"q": "Is the VaR increase in TSR-USLS on 2026-03-17 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Daily return of the fund on last Friday", "label": "simple", "template": "s8"}
+{"q": "Show positions of the fund on 2026-03-16", "label": "simple", "template": "s6"}
+{"q": "Show the NAV per share for class I on 2026-03-13", "label": "simple", "template": "s1"}
+{"q": "How did FX affect the India book over the last five business days, and why?", "label": "complex", "template": "c9"}
+{"q": "For LN-PCRD-022, compare the notice's interest with our computed interest and explain any difference", "label": "complex", "template": "c12"}
+{"q": "Rate on L2?", "label": "simple", "template": "s24"}
+{"q": "Total exposure of the US long/short book on last Friday", "label": "simple", "template": "s20"}
+{"q": "Show positions of the fund on 2026-03-13", "label": "simple", "template": "s6"}
+{"q": "Is the VaR increase in TSR-PCRD on 2026-03-17 explained by new positions or by market moves?", "label": "complex", "template": "c5"}
+{"q": "Trace how a missed corporate action on yesterday flowed into breaks and the NAV", "label": "complex", "template": "c16"}
+{"q": "Analyse the stress test results for TSR-PCRD on 2026-03-13: which scenario hurts most and why?", "label": "complex", "template": "c15"}
+{"q": "How many open breaks does TSR-PCRD have?", "label": "simple", "template": "s4"}
+{"q": "Rank the top contributors to TSR-PCRD's P&L on yesterday and explain each one's move", "label": "complex", "template": "c13"}
+{"q": "Which loans reset on 2026-03-13?", "label": "simple", "template": "s9"}
+{"q": "What is the 1-day 99% VaR of TSR-USLS on 2026-03-17?", "label": "simple", "template": "s7"}
+{"q": "What is the 1-day 99% VaR of the fund on 2026-03-16?", "label": "simple", "template": "s7"}
+{"q": "Reconcile the cash movements of the fund on today with the broker and explain any gaps", "label": "complex", "template": "c10"}
+{"q": "List open breaks in TSR-USLS", "label": "simple", "template": "s3"}
+{"q": "Market value of the US long/short book on 2026-03-13", "label": "simple", "template": "s11"}
+{"q": "List open breaks in the India book", "label": "simple", "template": "s3"}
+{"q": "Explain the trend in open breaks for the US long/short book over the last month and its likely causes", "label": "complex", "template": "c17"}
