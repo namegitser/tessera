@@ -7,11 +7,16 @@ cache (a blocked prompt can never be answered from cache); the cache before rout
 no model call); the output guard after the agent and also on cache hits (it sees exactly what the
 user would see). Failure policies, each a spec: input classifier down -> fail OPEN with an alert;
 output scanner down -> fail CLOSED (refuse); cache down -> skip it.
-Session 2 fills cache_lookup (semantic cache) and route (small vs large model).
+Session 2 fills cache_lookup (the entitlement-scoped semantic cache, tessera_agents.cache) and
+route (small vs large model). A cache hit still goes through the output guard; finish stores an
+answer only if should_cache() allows it (never blocked, modified, uncited or escalated answers).
 """
 
+import logging
 from collections.abc import Callable
+from datetime import date, datetime
 from typing import Any, TypedDict
+from zoneinfo import ZoneInfo
 
 from langgraph.graph import END, START, StateGraph
 
@@ -32,7 +37,12 @@ class RequestState(TypedDict, total=False):
     redactions: dict[str, int]
     alerts: list[str]
     events: list[dict[str, Any]]
+    masking: str  # the caller's column-masking profile (part of the cache scope)
+    asked_on: date
 
+
+log = logging.getLogger(__name__)
+FUND_TZ = ZoneInfo("Asia/Kolkata")  # the fund's business-date clock (pipelines/dags/common)
 
 Agent = Callable[
     [Caller, str, str], dict[str, Any]
@@ -45,7 +55,14 @@ def build(
     classify: Classifier = input_guard.classify,
     scan: Any = output_guard.scan,
     resolve: Callable[[str], Caller] | None = None,
+    cache: Any = None,  # tessera_agents.cache.semantic.SemanticCache, or None = no caching
 ) -> Any:
+    def cache_context(state: RequestState) -> Any:
+        return cache.context(state["caller"].grants, state.get("masking", "default"))
+
+    def asked_on(state: RequestState) -> date:
+        return state.get("asked_on") or datetime.now(FUND_TZ).date()  # "yesterday" is fund time
+
     def step(state: RequestState, name: str) -> list[str]:
         return [*state.get("steps", []), name]
 
@@ -87,7 +104,16 @@ def build(
         return out
 
     def cache_lookup(state: RequestState) -> RequestState:
-        return {"steps": step(state, "cache_lookup"), "cache_hit": None}
+        out: RequestState = {"steps": step(state, "cache_lookup"), "cache_hit": None}
+        if cache is None:
+            return out
+        try:
+            hit = cache.lookup(cache_context(state), state["question"], asked_on(state))
+        except Exception:  # noqa: BLE001 (cache down -> skip it: a miss, never an error)
+            return out | {"alerts": [*state["alerts"], "cache_unavailable"]}
+        if hit:
+            out |= {"cache_hit": hit, "answer": hit["answer"], "sources": hit["sources"]}
+        return out
 
     def route(state: RequestState) -> RequestState:
         return {"steps": step(state, "route"), "model_alias": "tessera-large"}
@@ -131,6 +157,19 @@ def build(
         return out
 
     def finish(state: RequestState) -> RequestState:
+        from tessera_agents.cache.semantic import should_cache
+
+        if cache is not None and not state.get("cache_hit") and should_cache(dict(state)):
+            try:
+                cache.store(
+                    cache_context(state),
+                    state["question"],
+                    asked_on(state),
+                    state["answer"],
+                    state.get("sources", []),
+                )
+            except Exception:  # noqa: BLE001 (a failed write only means a later miss)
+                log.warning("semantic cache store failed", exc_info=True)
         return {"steps": step(state, "finish")}
 
     g = StateGraph(RequestState)

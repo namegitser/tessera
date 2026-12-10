@@ -46,6 +46,11 @@ topics:
     config: retention.ms=2592000000,cleanup.policy=delete
     schema: contracts/avro/documents/object_created.v1.avsc
     compatibility: BACKWARD
+  - name: ops.data_changes.v1 # P13: restatements / sign-offs invalidate semantic-cache answers; key = fund_id
+    partitions: 1
+    config: retention.ms=604800000,cleanup.policy=delete
+    schema: contracts/avro/ops/data_change.v1.avsc
+    compatibility: BACKWARD
   - name: sandbox.hello.v1 # P00 hello world; its producer was removed in P01 S3B, topic + schema kept as an example
     partitions: 1
     config: retention.ms=86400000,cleanup.policy=delete
