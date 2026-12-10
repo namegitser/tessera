@@ -36,6 +36,12 @@ class SqlRejectedError(ValueError):
     pass
 
 
+class QueryFailedError(ValueError):
+    """The guarded SQL ran but the engine refused it (unknown column, type error, timeout).
+    One error type whatever the engine (DuckDB locally, Trino live), so callers can repair or
+    report it instead of crashing."""
+
+
 def guard(sql: str, dialect: str = "duckdb") -> tuple[str, list[str]]:
     try:
         stmts = [s for s in sqlglot.parse(sql, read=dialect) if s is not None]
@@ -65,7 +71,10 @@ def guard(sql: str, dialect: str = "duckdb") -> tuple[str, list[str]]:
 def query_data(caller: Caller, b: Backend, sql: str) -> dict[str, Any]:
     if hasattr(b, "select"):  # TrinoBackend: the SQL runs in Trino as the user, over the real views
         wrapped, views = guard(sql, "trino")
-        cols, raw = b.select(wrapped)
+        try:
+            cols, raw = b.select(wrapped)
+        except Exception as e:  # noqa: BLE001 (engine-specific errors, normalised)
+            raise QueryFailedError(f"query failed: {str(e).splitlines()[0]}") from e
         rows = [dict(zip(cols, (jsonable(v) for v in r), strict=True)) for r in raw]
         return _out(rows, sql, views)
     wrapped, views = guard(sql)
@@ -81,7 +90,10 @@ def query_data(caller: Caller, b: Backend, sql: str) -> dict[str, Any]:
         con.execute(
             "SET enable_external_access = false"
         )  # no files, URLs or extensions from here on
-        cur = con.execute(wrapped)
+        try:
+            cur = con.execute(wrapped)
+        except duckdb.Error as e:
+            raise QueryFailedError(f"query failed: {str(e).splitlines()[0]}") from e
         cols = [d[0] for d in cur.description]
         rows = [dict(zip(cols, (jsonable(v) for v in r), strict=True)) for r in cur.fetchall()]
     finally:

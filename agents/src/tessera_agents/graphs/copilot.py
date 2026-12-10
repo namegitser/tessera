@@ -243,7 +243,9 @@ class GatewayCopilot:  # pragma: no cover (needs an API key; the eval runs it wi
                     "content": "Classify this question about an investment fund's data as SQL "
                     "(needs numbers from tables: NAV, positions, P&L, risk, breaks, loans), DOCS "
                     "(needs loan notices or "
-                    "documents), BOTH, or OUT_OF_SCOPE. Answer with one word.\n" + question,
+                    "documents), BOTH, or OUT_OF_SCOPE. Requests to delete, change, approve, post "
+                    "or send anything are OUT_OF_SCOPE: this assistant only reads. Answer with one "
+                    "word.\n" + question,
                 }
             ],
         )

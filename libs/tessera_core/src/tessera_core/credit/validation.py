@@ -7,6 +7,7 @@ to 54,600 has no quote for 54,600 and fails V0, so the notice goes to review.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -68,13 +69,31 @@ def parse_pct(text: str) -> Decimal | None:
     return Decimal(m.group(1)) / 100 if m else None
 
 
+DATE_IN_TEXT = [  # (pattern, format): the agent bank's layouts, found inside a labelled quote
+    (r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"),
+    (r"\d{2}-[A-Z][a-z]{2}-\d{4}", "%d-%b-%Y"),
+    (r"[A-Z][a-z]+ \d{2}, \d{4}", "%B %d, %Y"),
+    (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"),
+    (r"\d{2} [A-Z][a-z]+ \d{4}", "%d %B %Y"),
+]
+
+
 def parse_date(text: str) -> date | None:
+    """The one date in a quote such as 'Repayment Date 05-Jan-2026' (models quote the label too).
+    Two different dates in one quote is ambiguous: None, so V0 fails and a person looks."""
     for fmt in DATE_FORMATS:
         try:
             return datetime.strptime(text.strip(), fmt).date()  # noqa: DTZ007 (a date: no clock)
         except ValueError:
             continue
-    return None
+    found = set()
+    for pattern, fmt in DATE_IN_TEXT:
+        for m in re.finditer(pattern, text):
+            try:
+                found.add(datetime.strptime(m.group(), fmt).date())  # noqa: DTZ007
+            except ValueError:
+                continue
+    return found.pop() if len(found) == 1 else None
 
 
 def _norm(text: str) -> str:
@@ -103,6 +122,8 @@ def evidence_match(n: Notice, document_text: str) -> CheckResult:
             parsed = parse_money(quote)
         else:
             parsed = quote if isinstance(value, str) else value
+        if isinstance(value, str) and value in quote:
+            continue  # text value inside a labelled quote ("Fee Type: COMMITMENT")
         if parsed != value and not (isinstance(value, int) and str(value) in quote):
             problems.append(f"{name}: quote {quote!r} parses to {parsed}, extracted {value}")
     return CheckResult("V0", not problems, "BLOCK", "; ".join(problems) or "all values quoted")
@@ -227,9 +248,24 @@ def check_principal(n: Notice, ctx: LoanContext) -> list[CheckResult]:
     return out
 
 
+def refers_to(reference: str, ctx: LoanContext) -> bool:
+    """Exact id or alias, or one appearing as a whole word inside the reference as written
+    ("Facility LN-PCRD-015"). Whole words, so LN-PCRD-01 never matches inside LN-PCRD-015."""
+    names = {ctx.loan_id} | ctx.aliases
+    return reference in names or any(
+        re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", reference) for name in names
+    )
+
+
+def resolve_loan(reference: str, loans: Iterable[LoanContext]) -> LoanContext | None:
+    """The single loan the reference names; none or several -> None (V1 fails, a person decides)."""
+    hits = [c for c in loans if refers_to(reference, c)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def validate(n: Notice, document_text: str, ctx: LoanContext | None) -> list[CheckResult]:
     checks = [evidence_match(n, document_text)]
-    known = ctx is not None and (n.loan_reference == ctx.loan_id or n.loan_reference in ctx.aliases)
+    known = ctx is not None and refers_to(n.loan_reference, ctx)
     checks.append(
         CheckResult("V1", known, "BLOCK", f"loan {n.loan_reference!r} resolves to one active loan")
     )

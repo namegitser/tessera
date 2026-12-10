@@ -3,6 +3,10 @@
 # The alias list is frozen (decision #87); changing it, or any model below, must pass the
 # agent eval gate (from Phase 10).
 #
+# Provider (owner decision 2026-12-09): Gemini, because that is the key available. Each line keeps
+# the Claude id it replaced, so switching back is one line per alias. Gemini ids are exact,
+# non-preview versions listed by the API on 2026-12-09 (never "-latest"). Gemini 3.x flash models
+# "think" before answering: allow enough max_tokens (thinking tokens count against it).
 # Claude IDs below are complete pinned versions (no date suffix exists or is needed).
 # Notes for Phase 10: Claude Opus 5.5 / Sonnet 5.5 reject temperature/top_p/top_k and forced
 # tool_choice (any/tool) with a 400; Opus 5.5's default effort is "medium", so set effort
@@ -11,18 +15,18 @@
 model_list:
   - model_name: tessera-small # routing, classification (cheap, fast)
     litellm_params:
-      model: anthropic/claude-haiku-5-5
-      api_key: os.environ/ANTHROPIC_API_KEY # pragma: allowlist secret  (env var reference)
+      model: gemini/gemini-3.1-flash-lite # Claude: anthropic/claude-haiku-5-5 (ANTHROPIC_API_KEY)
+      api_key: os.environ/GEMINI_API_KEY # pragma: allowlist secret  (env var reference)
 
   - model_name: tessera-large # extraction, explanation (the default strong model)
     litellm_params:
-      model: anthropic/claude-opus-5-5
-      api_key: os.environ/ANTHROPIC_API_KEY # pragma: allowlist secret  (env var reference)
+      model: gemini/gemini-3.5-flash # Claude: anthropic/claude-opus-5-5 (ANTHROPIC_API_KEY)
+      api_key: os.environ/GEMINI_API_KEY # pragma: allowlist secret  (env var reference)
 
   - model_name: tessera-large-fallback # used when tessera-large errors or is unavailable
     litellm_params:
-      model: anthropic/claude-sonnet-5-5
-      api_key: os.environ/ANTHROPIC_API_KEY # pragma: allowlist secret  (env var reference)
+      model: gemini/gemini-3.6-flash # a different model, so a 3.5 outage still has a fallback
+      api_key: os.environ/GEMINI_API_KEY # pragma: allowlist secret  (env var reference)
 
   # Placeholders, pinned so the rule holds today; each is decided in its phase.
   - model_name: tessera-embed # Phase 11 (#45): the Claude API has no embeddings endpoint

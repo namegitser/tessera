@@ -59,3 +59,6 @@ tests/load/*-summary.json
 # Simulated loan notices and their hidden ground truth (P10, generated)
 data/sim/notices/
 data/sim/notices_truth/
+
+# Industry-immersion problem statement (Arcesium) — local reference only, never pushed
+arcesium_project_image/

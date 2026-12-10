@@ -23,6 +23,9 @@ FROZEN_ALIASES = {
 # Anthropic models: a full versioned ID such as claude-opus-5-5, never a bare family alias.
 ANTHROPIC_PINNED = re.compile(r"^anthropic/claude-(haiku|sonnet|opus|fable)-\d+(-\d+)*$")
 OLLAMA_PINNED = re.compile(r"^ollama/[a-z0-9.\-]+:[a-z0-9.\-_]+$")
+GEMINI_PINNED = re.compile(
+    r"^gemini/gemini-\d+(\.\d+)?-(pro|flash|flash-lite)$"
+)  # no -preview, no -latest
 
 
 def _models() -> dict[str, str]:
@@ -37,9 +40,11 @@ def test_alias_list_is_frozen() -> None:
 def test_models_pinned() -> None:
     for alias, model in _models().items():
         assert "latest" not in model, f"{alias}: '{model}' can move under us"
-        assert ANTHROPIC_PINNED.match(model) or OLLAMA_PINNED.match(model), (
-            f"{alias}: '{model}' is not a pinned anthropic/ or ollama/<model>:<tag> id"
-        )
+        assert (
+            ANTHROPIC_PINNED.match(model)
+            or OLLAMA_PINNED.match(model)
+            or GEMINI_PINNED.match(model)
+        ), f"{alias}: '{model}' is not a pinned anthropic/, gemini/ or ollama/<model>:<tag> id"
 
 
 def test_complete_mocked() -> None:
