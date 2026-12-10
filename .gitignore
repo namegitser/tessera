@@ -51,3 +51,11 @@ derby.log
 # Generated broker/custodian files (P05): regenerate with make broker-files D=...
 data/sim/broker/
 data/sim/borrower/
+
+# Feast registry and offline Parquet (generated, P09)
+data/feast/
+# k6 run outputs (P09)
+tests/load/*-summary.json
+# Simulated loan notices and their hidden ground truth (P10, generated)
+data/sim/notices/
+data/sim/notices_truth/

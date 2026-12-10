@@ -25,6 +25,13 @@ def age_bucket(age: Column) -> Column:
     )
 
 
+PREDICTION_COLUMNS = [
+    ("predicted_cause", "string"), ("predicted_cause_2", "string"), ("cause_prob_1", "double"),
+    ("cause_prob_2", "double"), ("shap_top", "string"), ("model_name", "string"),
+    ("model_version", "string"),
+]  # fmt: skip
+
+
 def build_fact_break(spark: SparkSession, business_date: date) -> int:
     d = func.lit(business_date)
     fact = (
@@ -46,6 +53,8 @@ def build_fact_break(spark: SparkSession, business_date: date) -> int:
             func.coalesce("predicted_cause", "rule_cause_hint").alias("cause"),
             (func.col("first_seen_date") == d).alias("is_new_today"),
             func.col("status").isin("RESOLVED", "AUTO_CLEARED").alias("is_cleared_today"),
+            # P08 prediction columns: empty here, filled by ml_scoring.score_breaks (runs after).
+            *[func.lit(None).cast(t).alias(c) for c, t in PREDICTION_COLUMNS],
         )
     )
     rows = fact.collect()  # a day's breaks: dozens of rows

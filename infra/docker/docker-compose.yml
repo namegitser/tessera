@@ -38,7 +38,7 @@ services:
     command:
       - |
         existing="$$(echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 2>/dev/null)"
-        for b in warehouse dvc landing; do
+        for b in warehouse dvc landing mlflow-artifacts; do
           if echo "$$existing" | grep -qw "$$b"; then echo "bucket $$b exists";
           else echo "s3.bucket.create -name $$b" | weed shell -master=seaweedfs:9333; fi
         done
@@ -46,7 +46,8 @@ services:
 
   # --- Transactional database: catalog pointers, security master, fault log
   postgres:
-    image: postgres:16.16
+    build: ./postgres
+    image: tessera/postgres:16.16-pgvector0.8.7
     profiles: ["core"]
     command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50"]
     environment:
@@ -54,11 +55,13 @@ services:
       POSTGRES_PASSWORD: ${TESSERA_PG_SUPERUSER_PASSWORD}
       TESSERA_PG_ICEBERG_PASSWORD: ${TESSERA_PG_ICEBERG_PASSWORD}
       TESSERA_PG_SECMASTER_PASSWORD: ${TESSERA_PG_SECMASTER_PASSWORD}
+      TESSERA_PG_SUPERSET_PASSWORD: ${TESSERA_PG_SUPERSET_PASSWORD}
       TESSERA_PG_SIM_PASSWORD: ${TESSERA_PG_SIM_PASSWORD}
       TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
       TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
       TESSERA_PG_AIRFLOW_PASSWORD: ${TESSERA_PG_AIRFLOW_PASSWORD}
       TESSERA_PG_MARQUEZ_PASSWORD: ${TESSERA_PG_MARQUEZ_PASSWORD}
+      TESSERA_PG_MLFLOW_PASSWORD: ${TESSERA_PG_MLFLOW_PASSWORD}
     ports: ["5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql/data
@@ -289,6 +292,9 @@ services:
       TESSERA_PG_DSN: postgresql://secmaster:${TESSERA_PG_SECMASTER_PASSWORD}@postgres:5432/secmaster
       TESSERA_SECMASTER_JDBC_URL: jdbc:postgresql://postgres:5432/secmaster
       TESSERA_OPS_DSN: postgresql://ops:${TESSERA_PG_OPS_PASSWORD}@postgres:5432/ops
+      MLFLOW_TRACKING_URI: http://mlflow:5000  # P08 scoring and training (ai profile)
+      TESSERA_FEAST_BIN: /opt/feast-venv/bin/feast  # P09 feast_materialize (ADR 0019)
+      TESSERA_FEAST_REDIS: redis:6379
       TESSERA_SFTP_HOST: sftp
       TESSERA_SFTP_PORT: "22"
       TESSERA_SFTP_KEY: /opt/tessera/.secrets/sftp/tessera_ingest
@@ -296,6 +302,7 @@ services:
       &airflow-volumes
       - ../..:/opt/tessera:ro
       - tessera-venv:/opt/tessera-venv
+      - feast-venv:/opt/feast-venv
       - uv-cache:/opt/uv-cache
       - ivy-cache:/home/airflow/.ivy2
       - airflow-logs:/opt/airflow/logs
@@ -345,6 +352,57 @@ services:
   # its metadata in the core Postgres (database `marquez`). Spark jobs emit lineage to it when
   # TESSERA_OPENLINEAGE_URL is set; Airflow when TESSERA_OPENLINEAGE_DISABLED=false. Emission is
   # fire-and-forget: if Marquez is down, jobs still run and only that run's lineage is missing.
+  # --- Elasticsearch (P11; `ai` profile): BM25 keyword index of document chunks. Single node, one
+  # shard, no replicas, 512 MB heap. Security is off LOCALLY ONLY (bound to localhost); entitlement
+  # filters are applied by tessera_core.search on every query, never left to the caller.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.8
+    profiles: ["ai"]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+    ports: ["127.0.0.1:9200:9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 1024m } } }
+
+  # --- ML tracking and model registry (P08; `ai` profile). Host port 5050: Marquez owns 5000.
+  mlflow:
+    build: ./mlflow
+    image: tessera-mlflow:3.18.0
+    profiles: ["ai"]
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --backend-store-uri=postgresql+psycopg2://mlflow:${TESSERA_PG_MLFLOW_PASSWORD}@postgres:5432/mlflow
+      - --artifacts-destination=s3://mlflow-artifacts
+      - --serve-artifacts
+      - --allowed-hosts=localhost:*,127.0.0.1:*,mlflow:*
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://seaweedfs:8333
+      # Background job workers serve MLflow's GenAI evaluation jobs, which Tessera does not use;
+      # they cost ~170 MB each (8 of them) on an 8 GB laptop.
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      AWS_ACCESS_KEY_ID: ${TESSERA_S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${TESSERA_S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${TESSERA_S3_REGION}
+    ports: ["5050:5000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      seaweedfs: {condition: service_healthy}
+    mem_limit: 640m  # ~410 MB idle with job workers off; with them on it was OOM-killed at 1g
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 10s
+      retries: 18
+
   marquez:
     image: marquezproject/marquez:0.51.1
     profiles: ["obs"]
@@ -381,13 +439,166 @@ services:
       marquez: {condition: service_healthy}
     mem_limit: 256m
 
+  # --- Obs profile (P12): Prometheus (rules from infra/prometheus/rules), Alertmanager (routes in
+  # infra/alertmanager), a webhook catcher standing in for Slack/PagerDuty/email, and Grafana
+  # (provisioned data source + dashboards from infra/grafana). Small limits: ~700 MB together.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["obs"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ../prometheus:/etc/prometheus:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["9090:9090"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 10s
+      retries: 12
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: ["obs"]
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ../alertmanager:/etc/alertmanager:ro
+    ports: ["9093:9093"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9093/-/ready"]
+      interval: 10s
+      retries: 12
+    deploy: { resources: { limits: { memory: 64m } } }
+
+  webhook-catcher:
+    image: python:3.12-slim
+    profiles: ["obs"]
+    command: ["python", "-u", "/app/catcher.py"]
+    volumes:
+      - ../webhook-catcher:/app:ro
+    ports: ["8099:8080"]
+    deploy: { resources: { limits: { memory: 64m } } }
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.140.0
+    profiles: ["obs"]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ../otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports: ["4317:4317", "4318:4318"]
+    deploy: { resources: { limits: { memory: 192m } } }
+
+  tempo:
+    image: grafana/tempo:2.9.0
+    profiles: ["obs"]
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ../tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports: ["3200:3200"]
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    profiles: ["obs"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${TESSERA_GRAFANA_ADMIN_PASSWORD}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/ops-control-tower.json
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 10s
+      retries: 12
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  # --- Edge profile (P11 session 1): Trino, the query engine every governed read goes through.
+  # Users may SELECT only iceberg.agent_views (rules.json); the views filter rows by the one
+  # entitlement table in the ops database. Unauthenticated locally (laptop only): any client can
+  # claim any user. AWS uses Athena + Lake Formation (Phase 14).
+  trino:
+    image: trinodb/trino:479
+    profiles: ["edge"]
+    depends_on:
+      iceberg-rest: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    environment:
+      TESSERA_S3_ACCESS_KEY: ${TESSERA_S3_ACCESS_KEY}
+      TESSERA_S3_SECRET_KEY: ${TESSERA_S3_SECRET_KEY}
+      TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
+    volumes:
+      - ./trino/catalog:/etc/trino/catalog:ro
+      - ./trino/config.properties:/etc/trino/config.properties:ro
+      - ./trino/jvm.config:/etc/trino/jvm.config:ro
+      - ./trino/access-control.properties:/etc/trino/access-control.properties:ro
+      - ./trino/rules.json:/etc/trino/rules.json:ro
+      - ./trino/agent_views.sql:/etc/trino/agent_views.sql:ro
+      - ../../analytics/views/dashboard_views.sql:/etc/trino/dashboard_views.sql:ro
+    ports: ["8085:8080"]  # host 8080 is Airflow's
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 1536m } } }
+
+  # --- Edge profile (P12 session 1b): Superset, the default BI tool. Reads Trino impersonating the
+  # logged-in user (dashboards obey the same entitlement views as MCP); metadata in Postgres
+  # `superset`, cache in Redis db 2; no Celery locally. `make superset-init` creates the schema,
+  # the admin and the demo users, the Trino connection and the dashboards (idempotent).
+  superset:
+    build: ./superset
+    image: tessera/superset:5.0.0-trino
+    profiles: ["edge"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      SUPERSET_CONFIG_PATH: /app/tessera/superset_config.py
+      SUPERSET_SECRET_KEY: ${TESSERA_SUPERSET_SECRET_KEY}
+      TESSERA_PG_SUPERSET_PASSWORD: ${TESSERA_PG_SUPERSET_PASSWORD}
+    volumes:
+      - ../../analytics/superset:/app/tessera:ro
+    ports: ["8088:8088"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8088/health"]
+      interval: 15s
+      retries: 20
+    deploy: { resources: { limits: { memory: 1024m } } }
+
+  # --- Edge profile (P11 session 1): Keycloak, the identity provider (OAuth 2.1 / OIDC). Realm
+  # `tessera` is imported at start (users meera/sara/daniel, roles, scopes, the tessera-mcp audience
+  # mapper); passwords come from .env through the import file's ${...} placeholders. Dev mode with
+  # its embedded H2 store: the realm file is the source of truth, re-imported on a fresh container.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    profiles: ["edge"]
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${TESSERA_KC_ADMIN_PASSWORD}
+      TESSERA_KC_DEMO_PASSWORD: ${TESSERA_KC_DEMO_PASSWORD}
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME: http://localhost:8180  # the issuer (iss) every client and the MCP server agree on
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx448m"
+    volumes:
+      - ./keycloak/realm-tessera.json:/opt/keycloak/data/import/realm-tessera.json:ro
+    ports: ["8180:8080"]
+    healthcheck:  # the image has no curl: speak HTTP over bash's /dev/tcp to the management port
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 768m } } }
+
 volumes:
   s3-data:
+  tempo-data:
   pg-data:
   kafka-data:
   sftp-pb-alpha:
   sftp-cust-bharat:
   tessera-venv:
+  feast-venv:
   uv-cache:
   ivy-cache:
   airflow-logs:

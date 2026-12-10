@@ -1,0 +1,21 @@
+# feature_set_version -> ordered model inputs (P08 deep dive §1 "Feature-set versioning").
+# A model's MLflow signature records its version; Phase 09 refuses a model whose version differs
+# from what the server computes. Changing a list or a vocabulary = a new version, never an edit.
+break_fs_v1:
+  numeric: [log_abs_amount, amount_sign, days_since_trade, qty_ratio, frac_mv_from_qty,
+            price_diff_bp, sec_break_rate_60d]
+  boolean: [ca_within_3d, unsettled_qty_match, existed_yesterday]
+  one_hot:  # value -> its own 0/1 column; anything else -> the column's OTHER slot
+    break_kind: [QUANTITY, PRICE, MARKET_VALUE, CASH, ONE_SIDED]
+    security_type: [EQUITY, LOAN, CASH]
+    counterparty_id: [PB-ALPHA, CUST-BHARAT]
+price_fs_v1:
+  numeric: [ret_1d, ret_z_own, ret_vs_sector, ret_vs_beta_index, vendor_disagreement_bp,
+            days_unchanged, pct_outside_52w]
+  boolean: [ca_flag]
+  one_hot: {}
+borrower_fs_v1:
+  numeric: [leverage, leverage_trend_qoq, interest_coverage, liquidity_months,
+            covenant_headroom_pct, revenue_growth_yoy, rate_reset_interest_delta]
+  boolean: []
+  one_hot: {}

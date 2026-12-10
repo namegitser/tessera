@@ -1,0 +1,61 @@
+# Semantic catalog entry for agent_views.nav_daily (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.nav_daily
+base_table: ops_mart.fact_nav_daily
+description: Daily NAV of the master fund per share class. One row per business date, fund and share class
+  (latest version).
+grain: business_date x fund_id x share_class_id
+caveats:
+- Only nav_status = SIGNED_OFF is official; always state the status when quoting a NAV.
+- 'NAV is struck at fund level (TSR-MASTER): there is no per-book NAV; use pnl_attribution or positions_daily
+  per book.'
+- daily_return is a percentage (e.g. -0.69 means -0.69%).
+synonyms:
+- net asset value
+- fund value
+- NAV per share
+- unit price
+example_questions:
+- What was the NAV on 2026-03-16 and is it signed off?
+- How did NAV per share change this week?
+columns:
+  business_date:
+    meaning: Valuation date (each market at its own close; struck D+1 07:00 IST)
+  fund_id:
+    meaning: Fund code, e.g. TSR-MASTER
+  share_class_id:
+    meaning: Share class, e.g. A
+  nav:
+    meaning: Net asset value of the share class
+    unit: money
+    currency_basis: base
+  shares_outstanding:
+    meaning: Shares in issue
+    unit: shares
+  nav_per_share:
+    meaning: NAV divided by shares outstanding
+    unit: money
+    currency_basis: base
+  nav_status:
+    meaning: DRAFT, REVIEWED, SIGNED_OFF or RESTATED
+  nav_version:
+    meaning: 1 for the first strike; increments on restatement
+  knowledge_cutoff:
+    meaning: 'k(D): facts known up to this UTC instant were used'
+  daily_return:
+    meaning: Change in NAV per share vs the previous date, in percent
+    unit: percent
+  mgmt_fee_accrued:
+    meaning: Management fee accrued for the day
+    unit: money
+    currency_basis: base
+  perf_fee_accrued:
+    meaning: Performance fee accrued for the day
+    unit: money
+    currency_basis: base
+  residual_base:
+    meaning: NAV change not explained by P&L attribution
+    unit: money
+    currency_basis: base
+  tolerance_flag:
+    meaning: True when the residual exceeds tolerance

@@ -1,0 +1,59 @@
+# Semantic catalog entry for agent_views.positions_daily (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.positions_daily
+base_table: risk_mart.exposures_daily
+description: End-of-day positions and exposures per book and security.
+grain: business_date x book_id x security_id
+caveats:
+- market_value_local is in the position's currency (INR for India equity); never sum it across currencies.
+  Sum market_value_base (USD).
+- Loans carry principal_outstanding and undrawn_commitment; equities leave them null.
+synonyms:
+- holdings
+- positions
+- exposure
+- market value
+- MV
+example_questions:
+- What are the largest positions in TSR-USLS?
+- Total market value per book in USD?
+columns:
+  business_date:
+    meaning: Position date
+  book_id:
+    meaning: Book
+  security_id:
+    meaning: Instrument or loan id
+  quantity:
+    meaning: Signed quantity; shorts negative
+    unit: quantity
+  market_value_local:
+    meaning: Market value in the instrument currency
+    unit: money
+    currency_basis: local
+  market_value_base:
+    meaning: Market value in USD
+    unit: money
+    currency_basis: base
+  currency:
+    meaning: Instrument currency
+  asset_class:
+    meaning: EQUITY, LOAN, ...
+  sector:
+    meaning: Sector
+  country:
+    meaning: Country of risk
+  beta_mkt:
+    meaning: Beta to the market factor
+    unit: ratio
+  spread_duration:
+    meaning: Years; loans only
+    unit: years
+  principal_outstanding:
+    meaning: Drawn principal; loans only
+    unit: money
+    currency_basis: base
+  undrawn_commitment:
+    meaning: Undrawn commitment; loans only
+    unit: money
+    currency_basis: base

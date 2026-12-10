@@ -131,3 +131,19 @@ def test_risk_failure_is_sev2() -> None:
            "exception": AirflowException("exit 1")}  # fmt: skip
     cmd = incident_command(ctx)
     assert cmd is not None and cmd[cmd.index("--severity") + 1] == "SEV2"
+
+
+class _ScoreTI(_TI):
+    task_id = "ml_scoring.build_ml_features"
+
+
+def test_ml_scoring_failure_is_sev2() -> None:
+    """P08 §12: scoring is advisory. A crash of a task in the group (e.g. the feature build) is
+    SEV2; the scoring jobs themselves fail soft and raise their own SEV2."""
+    from common.callbacks import incident_command
+
+    job = JobOperator(task_id="build_ml_features", module="spark_jobs.ml_features.build_features")
+    ctx = {"task": job, "ti": _ScoreTI(), "dag_run": run({"business_date": "2026-03-16"}),
+           "exception": AirflowException("exit 1")}  # fmt: skip
+    cmd = incident_command(ctx)
+    assert cmd is not None and cmd[cmd.index("--severity") + 1] == "SEV2"

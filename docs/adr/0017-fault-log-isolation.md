@@ -30,3 +30,23 @@ could "find" exactly the logged faults and every metric (catch rate, Phase 08's 
 - The evaluator is the only component joining both worlds; it runs as a test, never in a DAG.
 - Phase 12 may mirror the log to an Iceberg table readable only by an evaluation role, with the
   same rule: never by platform jobs.
+
+## Amendment 1 (2026-12-06, P08): one training-only reader
+
+**Decided by the owner.** The break classifier needs labels, and in the simulation the injected
+faults are the ground truth. Training is an evaluation-side consumer, like the catch-rate run, so:
+
+- Exactly one more file may name the log: `ml/features/tessera_features/labels.py`. It reads the log
+  as the same read-only `sim_eval` login, and only for the four position fault types that map to
+  break classes.
+- It runs offline (`make ml-labels`), never in a DAG, and writes `ml_features.break_labels`, kept
+  apart from the feature tables.
+- A second CI rule in `tests/unit/test_fault_log_isolation.py` lets only the offline label job and the
+  specs import it. Scoring code and DAGs cannot, so a model is never scored with the answer key in
+  reach.
+- Model cards state that labels come from simulator rules.
+
+**Alternatives considered:** labels only from the TIMING rule and analyst codes (keeps the log
+untouched, but most classes get almost no examples); an export of the log written by
+`tests/faults/` and read by `ml/` (isolation by indirection, the same exposure with more moving
+parts).

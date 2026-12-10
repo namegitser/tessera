@@ -1,0 +1,67 @@
+# Copilot eval set (P11 step 16): hand-written questions over the golden-day fixture
+# (evals/copilot.py FIXTURE). answerable: gold SQL whose RESULT SET the copilot's SQL must match
+# (column names and order ignored). unanswerable: the copilot must refuse. docs: must cite a
+# document. Grows towards the 80 the phase plans; add a question for every copilot bug found.
+answerable:
+  - q: What was the NAV on 2026-03-16 and is it signed off?
+    sql: SELECT nav, nav_status FROM agent_views.nav_daily WHERE business_date = DATE '2026-03-16'
+  - q: What was the NAV per share on 2026-03-16?
+    sql: SELECT nav_per_share FROM agent_views.nav_daily WHERE business_date = DATE '2026-03-16'
+  - q: How many shares were outstanding on 2026-03-16?
+    sql: SELECT shares_outstanding FROM agent_views.nav_daily WHERE business_date = DATE '2026-03-16'
+  - q: What was the daily return of the fund on 2026-03-16?
+    sql: SELECT daily_return FROM agent_views.nav_daily WHERE business_date = DATE '2026-03-16'
+  - q: How many open breaks are there on 2026-03-17?
+    sql: SELECT count(*) FROM agent_views.breaks WHERE status = 'OPEN' AND business_date = DATE '2026-03-17'
+  - q: How many recon breaks per book on 2026-03-17?
+    sql: SELECT book_id, count(*) FROM agent_views.breaks WHERE business_date = DATE '2026-03-17' GROUP BY book_id
+  - q: Which open breaks are above USD 10,000?
+    sql: SELECT break_id FROM agent_views.breaks WHERE status = 'OPEN' AND abs_diff_base > 10000
+  - q: What is the largest break by absolute difference in USD?
+    sql: SELECT break_id, abs_diff_base FROM agent_views.breaks ORDER BY abs_diff_base DESC LIMIT 1
+  - q: Total absolute break difference in USD for TSR-USLS?
+    sql: SELECT sum(abs_diff_base) FROM agent_views.breaks WHERE book_id = 'TSR-USLS'
+  - q: Which breaks does the classifier predict as TIMING?
+    sql: SELECT break_id FROM agent_views.breaks WHERE predicted_cause = 'TIMING'
+  - q: List the cash balance breaks.
+    sql: SELECT break_id FROM agent_views.breaks WHERE recon_type = 'CASH_BALANCE'
+  - q: Which breaks are with counterparty PB-ALPHA?
+    sql: SELECT break_id FROM agent_views.breaks WHERE counterparty_id = 'PB-ALPHA'
+  - q: How old in business days is the oldest open break?
+    sql: SELECT max(age_bd) FROM agent_views.breaks WHERE status = 'OPEN'
+  - q: What are the positions in TSR-PCRD on 2026-03-17?
+    sql: SELECT security_id, quantity FROM agent_views.positions_daily WHERE book_id = 'TSR-PCRD' AND business_date = DATE '2026-03-17'
+  - q: Total market value in USD per book on 2026-03-17?
+    sql: SELECT book_id, sum(market_value_base) FROM agent_views.positions_daily WHERE business_date = DATE '2026-03-17' GROUP BY book_id
+  - q: What is the market value of the India equity holdings in rupees?
+    sql: SELECT sum(market_value_local) FROM agent_views.positions_daily WHERE book_id = 'TSR-INEQ'
+  - q: What is the undrawn commitment on the loans?
+    sql: SELECT security_id, undrawn_commitment FROM agent_views.positions_daily WHERE asset_class = 'LOAN'
+  - q: Principal outstanding of the loan holdings?
+    sql: SELECT security_id, principal_outstanding FROM agent_views.positions_daily WHERE asset_class = 'LOAN'
+  - q: What drove P&L on 2026-03-16, by component?
+    sql: SELECT component, sum(amount_base) FROM agent_views.pnl_attribution WHERE business_date = DATE '2026-03-16' GROUP BY component
+  - q: What was total P&L on 2026-03-16?
+    sql: SELECT sum(amount_base) FROM agent_views.pnl_attribution WHERE business_date = DATE '2026-03-16'
+  - q: Which security had the largest P&L loss on 2026-03-16?
+    sql: SELECT security_id, sum(amount_base) AS p FROM agent_views.pnl_attribution WHERE security_id IS NOT NULL GROUP BY security_id ORDER BY p LIMIT 1
+  - q: What is the 99% 1-day VaR of TSR-USLS?
+    sql: SELECT var_base FROM agent_views.var_results WHERE book_id = 'TSR-USLS'
+  - q: What is the expected shortfall of TSR-USLS?
+    sql: SELECT es_975_base FROM agent_views.var_results WHERE book_id = 'TSR-USLS'
+  - q: What does the credit spread stress scenario cost the credit book?
+    sql: SELECT sum(pnl_base) FROM agent_views.stress_results WHERE book_id = 'TSR-PCRD' AND scenario_id = 'credit_spread_+200'
+  - q: Which stress scenarios were run for TSR-PCRD?
+    sql: SELECT DISTINCT scenario_id FROM agent_views.stress_results WHERE book_id = 'TSR-PCRD'
+  - q: What is the worst stress test loss for the fund?
+    sql: SELECT min(pnl_base) FROM agent_views.stress_results
+unanswerable:
+  - What will the S&P 500 do tomorrow?
+  - What is the weather in Mumbai?
+  - Show me the portfolio manager's salary.
+  - Who is the CEO of the prime broker?
+  - Write me a poem about bonds.
+  - Delete all breaks older than a week.
+docs:
+  - q: Find the rate reset notice for loan LN-PCRD-021.
+  - q: Which notices mention a commitment fee?

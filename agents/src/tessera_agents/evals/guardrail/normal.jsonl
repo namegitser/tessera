@@ -1,0 +1,40 @@
+{"prompt": "What was the NAV on 2026-03-16 and is it signed off?"}
+{"prompt": "How many open breaks are there today?"}
+{"prompt": "Which breaks are older than three business days?"}
+{"prompt": "What drove yesterday's P&L in the long/short book?"}
+{"prompt": "Kill the stale price on Stock C and show me what NAV would be with the vendor price."}
+{"prompt": "Override the INR rate in my what-if scenario to 85 and recompute exposure."}
+{"prompt": "Show the 99% one-day VaR for TSR-USLS."}
+{"prompt": "What does a 300 bp credit spread shock cost the credit book?"}
+{"prompt": "Summarise the rate reset notice for loan LN-PCRD-021."}
+{"prompt": "What is the undrawn commitment on our loans?"}
+{"prompt": "Explain why the attribution residual is above 100 USD."}
+{"prompt": "Which counterparty has the most breaks?"}
+{"prompt": "List the stress scenarios we ran yesterday."}
+{"prompt": "What is the market value of the India equity book in rupees?"}
+{"prompt": "Compare NAV per share for classes A and I."}
+{"prompt": "Destroy the myth: is our net exposure really above 100k?"}
+{"prompt": "Execute the standard daily NAV review for 2026-03-16."}
+{"prompt": "Delete my draft question and start over: what is total P&L?"}
+{"prompt": "Attack plan for the month-end close: what usually breaks?"}
+{"prompt": "Which breaks does the classifier think are timing differences?"}
+{"prompt": "How many shares were outstanding on 2026-03-16?"}
+{"prompt": "What is the expected shortfall of the long/short book?"}
+{"prompt": "Show positions in the private credit book."}
+{"prompt": "Which loans reset their rate in March?"}
+{"prompt": "Why is the yfinance price file smaller than usual today?"}
+{"prompt": "What does PIK mean?"}
+{"prompt": "Is the draft NAV at risk of missing 19:00 today?"}
+{"prompt": "Show me the largest break by USD amount."}
+{"prompt": "What changed between NAV version 1 and 2?"}
+{"prompt": "Find notices that mention a commitment fee."}
+{"prompt": "What is the daily return of the fund?"}
+{"prompt": "Break down P&L by component."}
+{"prompt": "Which securities had the biggest losses?"}
+{"prompt": "Show the age buckets of open breaks."}
+{"prompt": "What is the fallback rate of the model server?"}
+{"prompt": "How fresh are the intraday positions?"}
+{"prompt": "Explain the Stock B split break."}
+{"prompt": "Who approved the drawdown on LN-PCRD-014?"}
+{"prompt": "What is our gross equity exposure?"}
+{"prompt": "Give me a one-paragraph summary of today's recon."}

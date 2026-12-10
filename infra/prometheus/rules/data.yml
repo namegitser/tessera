@@ -1,0 +1,33 @@
+# Data observability (P12 §8): freshness, volume, and the accounting checks that block a NAV.
+# Gauges come from the SLI exporter (tessera_*), which reads the meta tables and marts read-only.
+groups:
+  - name: data
+    rules:
+      - alert: BrokerFileMissing
+        expr: tessera_broker_file_received == 0 and on () tessera_broker_cutoff_passed == 1
+        labels: {severity: sev2, level: data, service: eod_close}
+        annotations:
+          summary: "No {{ $labels.counterparty }} file for today at the cut-off; recon cannot run"
+          runbook_url: docs/runbooks/01-broker-file-missing.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=data-health
+      - alert: DatasetVolumeDrop
+        expr: tessera_dataset_rows_latest < 0.8 * tessera_dataset_rows_baseline
+        labels: {severity: sev2, level: data, service: ingestion}
+        annotations:
+          summary: "{{ $labels.dataset }} loaded {{ $value }} rows, more than 20% below its 20-day median"
+          runbook_url: docs/runbooks/05-price-anomaly-spike.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=data-health
+      - alert: NavResidualAboveThreshold
+        expr: abs(tessera_nav_residual_base) > 100
+        labels: {severity: sev2, level: data, service: eod_close}
+        annotations:
+          summary: "NAV attribution residual {{ $value }} USD exceeds the 100 USD threshold"
+          runbook_url: docs/runbooks/02-nav-residual.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=nav
+      - alert: RestatementPending
+        expr: tessera_restatement_pending > 0
+        labels: {severity: sev2, level: data, service: restatement}
+        annotations:
+          summary: "A restatement diff is waiting for review"
+          runbook_url: docs/runbooks/06-restatement.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=nav

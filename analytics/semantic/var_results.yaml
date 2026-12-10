@@ -1,0 +1,53 @@
+# Semantic catalog entry for agent_views.var_results (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.var_results
+base_table: risk_mart.var_results
+description: Daily value at risk and expected shortfall per book and for the fund.
+grain: business_date x book_id x method x confidence x horizon_days
+caveats:
+- var_base and es_975_base are positive numbers meaning losses, in USD.
+- book_id FUND is the whole fund.
+synonyms:
+- VaR
+- value at risk
+- expected shortfall
+- ES
+- tail risk
+example_questions:
+- What is the 99% 1-day VaR of TSR-USLS?
+columns:
+  business_date:
+    meaning: Risk date
+  book_id:
+    meaning: Book or FUND
+  method:
+    meaning: HISTORICAL, PARAMETRIC, ...
+  confidence:
+    meaning: Confidence level, e.g. 0.99
+    unit: probability
+  horizon_days:
+    meaning: Horizon in days
+  var_base:
+    meaning: Value at risk, positive = loss
+    unit: money
+    currency_basis: base
+  es_975_base:
+    meaning: Expected shortfall at 97.5%, positive = loss
+    unit: money
+    currency_basis: base
+  window_days:
+    meaning: History window
+  n_scenarios:
+    meaning: Scenarios used
+  seed:
+    meaning: Random seed (re-runs reproduce)
+  covariance_method:
+    meaning: Covariance estimator
+  proxied_securities:
+    meaning: JSON list of proxied securities
+  model_version:
+    meaning: Risk engine Git SHA
+  input_snapshot_ids:
+    meaning: Iceberg snapshots read
+  computed_at:
+    meaning: When computed (UTC)

@@ -1,0 +1,13 @@
+# P(covenant breach in two quarters) per loan and date (P08 "Prediction outputs", design addition).
+table: tessera.risk_mart.credit_early_warning
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [as_of_date]
+sort_by: [loan_id]
+columns:
+  - {name: loan_id, type: string, nullable: false}
+  - {name: as_of_date, type: date, nullable: false}
+  - {name: p_breach_2q, type: double, nullable: false, doc: "Platt-calibrated probability"}
+  - {name: model_version, type: string, nullable: false}
+  - {name: top_drivers, type: string, doc: "JSON: top 3 features by SHAP"}

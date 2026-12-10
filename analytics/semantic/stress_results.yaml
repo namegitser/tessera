@@ -1,0 +1,36 @@
+# Semantic catalog entry for agent_views.stress_results (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.stress_results
+base_table: risk_mart.stress_results
+description: Stress-test P&L per scenario, book and security from the daily risk run.
+grain: business_date x book_id x scenario_id x security_id
+caveats:
+- pnl_base is USD; negative = loss.
+- security_id null is the scenario's total row; do not add it to the per-security rows.
+- book_id FUND is the whole fund.
+synonyms:
+- stress test
+- scenario analysis
+- shock
+- what-if
+example_questions:
+- What does a 300bp credit spread shock cost the credit book?
+columns:
+  business_date:
+    meaning: Risk date
+  book_id:
+    meaning: Book or FUND
+  scenario_id:
+    meaning: Scenario, e.g. hypo_combined
+  scenario_type:
+    meaning: HISTORICAL or HYPOTHETICAL
+  security_id:
+    meaning: Instrument; null = scenario total
+  pnl_base:
+    meaning: Scenario P&L in USD, negative = loss
+    unit: money
+    currency_basis: base
+  shocks:
+    meaning: JSON of the shocks applied
+  method:
+    meaning: LINEAR or FULL_REVAL

@@ -47,6 +47,7 @@ flink-avro = { module = "org.apache.flink:flink-avro", version.ref = "flink" }
 flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-kafka" }
 flink-test-utils = { module = "org.apache.flink:flink-test-utils", version.ref = "flink" }
 jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version = "2.19.2" }  # Flink scoring: model-server JSON
 flink-table-common = { module = "org.apache.flink:flink-table-common", version.ref = "flink" }
 flink-table-runtime = { module = "org.apache.flink:flink-table-runtime", version.ref = "flink" }
 iceberg-flink-runtime = { module = "org.apache.iceberg:iceberg-flink-runtime-2.2", version.ref = "iceberg-flink" }

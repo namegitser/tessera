@@ -1,0 +1,58 @@
+# Semantic catalog entry for agent_views.loan_events (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.loan_events
+base_table: credit.loan_events
+description: Posted private-credit loan events (drawdowns, repayments, rate resets, fees, PIK), bitemporal.
+grain: loan_event_id x known_from
+caveats:
+- Filter is_current = true for the latest known version.
+- Every event links to its source document and approver.
+synonyms:
+- loan activity
+- drawdown
+- repayment
+- PIK
+- fee
+example_questions:
+- What happened to loan L1 this month?
+columns:
+  loan_event_id:
+    meaning: source_document_id:event_seq
+  loan_id:
+    meaning: Loan id, e.g. L1
+  event_type:
+    meaning: DRAWDOWN, REPAYMENT, RATE_RESET, FEE, PIK
+  effective_date:
+    meaning: Date the event takes effect
+  amount:
+    meaning: Event amount
+    unit: money
+    currency_basis: local
+  currency:
+    meaning: Loan currency
+  principal_before:
+    meaning: Principal before the event
+    unit: money
+    currency_basis: local
+  principal_after:
+    meaning: Principal after the event
+    unit: money
+    currency_basis: local
+  source_document_id:
+    meaning: SHA-256 id of the notice
+  posting_basis:
+    meaning: VALIDATED_AUTO, HUMAN_APPROVED or HUMAN_CORRECTED
+  approved_by:
+    meaning: Approver
+  known_from:
+    meaning: When this version became known (UTC); bitemporal
+  known_to:
+    meaning: When it was superseded (UTC); open = current
+  valid_from:
+    meaning: Business date from which the fact holds
+  valid_to:
+    meaning: Business date it stops holding (exclusive); null = open
+  is_current:
+    meaning: True for the latest known version
+  _ingest_id:
+    meaning: The posting run that wrote the row

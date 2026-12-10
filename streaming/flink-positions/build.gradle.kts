@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.flink.connector.kafka)
     implementation(libs.flink.avro)
     implementation(libs.jedis) // Redis sink: no maintained official Flink Redis connector
+    implementation(libs.jackson.databind) // P09: predict:batch requests and responses
     implementation(libs.iceberg.flink.runtime) // Iceberg sink: two-phase commit on checkpoint
     implementation(libs.iceberg.aws.bundle) // S3FileIO (SeaweedFS locally, Amazon S3 in AWS)
     // Iceberg's Flink catalog loader still takes a Hadoop Configuration (no HDFS is used).

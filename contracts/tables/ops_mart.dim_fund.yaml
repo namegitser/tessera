@@ -1,0 +1,9 @@
+# Gold conformed dimension: one row per fund (P12 design addition: fact_nav_daily is keyed by fund).
+table: tessera.ops_mart.dim_fund
+layer: gold
+schema_version: "1.0"
+columns:
+  - {name: fund_id, type: string, nullable: false}
+  - {name: fund_name, type: string, nullable: false}
+  - {name: base_currency, type: string, nullable: false}
+  - {name: nav_calendar, type: string, nullable: false, doc: "MIC of the calendar NAV is struck on"}

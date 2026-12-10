@@ -13,9 +13,9 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 # Mount points for named volumes (job venv, uv cache, Spark's Ivy jar cache). A new volume copies
 # these folders' ownership: group 0 writable, because the container runs as the host uid with gid 0.
-RUN mkdir -p /opt/tessera-venv /opt/uv-cache /home/airflow/.ivy2 \
- && chown -R airflow:0 /opt/tessera-venv /opt/uv-cache /home/airflow/.ivy2 \
- && chmod -R g+rwX /opt/tessera-venv /opt/uv-cache /home/airflow/.ivy2
+RUN mkdir -p /opt/tessera-venv /opt/feast-venv /opt/uv-cache /home/airflow/.ivy2 \
+ && chown -R airflow:0 /opt/tessera-venv /opt/feast-venv /opt/uv-cache /home/airflow/.ivy2 \
+ && chmod -R g+rwX /opt/tessera-venv /opt/feast-venv /opt/uv-cache /home/airflow/.ivy2
 
 USER airflow
 COPY requirements.txt constraints-3.12.txt /tmp/airflow/

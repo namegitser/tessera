@@ -1,0 +1,31 @@
+# Semantic catalog entry for agent_views.pnl_attribution (P11 step 13). Units: money (with currency_basis),
+# quantity, shares, rate (decimal fraction), percent, probability, ratio, basis_points, fx_rate, years.
+view: agent_views.pnl_attribution
+base_table: accounting.pnl_attribution
+description: Daily P&L attribution by book, security and component, in USD.
+grain: business_date x book_id x security_id x component
+caveats:
+- Rows with security_id null are fund-level components (e.g. fees, income).
+- Sum amount_base for totals; negative = loss.
+synonyms:
+- P&L
+- profit and loss
+- attribution
+- PnL
+- performance
+example_questions:
+- What drove yesterday's P&L?
+- P&L by component for 2026-03-16?
+columns:
+  business_date:
+    meaning: P&L date
+  book_id:
+    meaning: Book; null for fund-level rows
+  security_id:
+    meaning: Instrument; null for fund-level components
+  component:
+    meaning: price, fx, trading, commission, income, fee, ...
+  amount_base:
+    meaning: P&L amount in USD
+    unit: money
+    currency_basis: base

@@ -1,0 +1,19 @@
+[project]
+name = "tessera-mcp-server"
+version = "0.1.0"
+description = "Tessera MCP server (Phase 11): ten read-only tools, resources and prompts over tessera_core.queries"
+requires-python = "==3.12.*"
+dependencies = ["tessera-core[queries]", "tessera-agents", "mcp", "redis", "psycopg[binary]", "pyjwt[crypto]", "opentelemetry-sdk", "opentelemetry-exporter-otlp-proto-http"]
+
+[project.scripts]
+tessera-mcp = "tessera_mcp.server:main"
+
+[tool.uv.sources]
+tessera-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "tessera_mcp"

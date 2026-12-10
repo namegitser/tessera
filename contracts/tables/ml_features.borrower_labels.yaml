@@ -1,0 +1,13 @@
+# Credit label: covenant breach within the next two quarters (P08 deep dive §7), from later
+# financials; label_known_from = when the breaching financials became known.
+table: tessera.ml_features.borrower_labels
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [as_of_date]
+sort_by: [loan_id]
+columns:
+  - {name: loan_id, type: string, nullable: false}
+  - {name: as_of_date, type: date, nullable: false}
+  - {name: label_breach_2q, type: boolean, nullable: false}
+  - {name: label_known_from, type: timestamp, doc: "null while the two-quarter window is still open"}

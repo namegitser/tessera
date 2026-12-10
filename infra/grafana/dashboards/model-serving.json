@@ -1,0 +1,184 @@
+{
+  "title": "Tessera / Model Serving",
+  "uid": "tessera-model-serving",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "tags": [
+    "tessera",
+    "p09"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests/s by model and served_by",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (model, served_by) (rate(model_server_requests_total[1m]))",
+          "legendFormat": "{{model}} {{served_by}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "p50 / p99 by model (buckets summed across pods, then quantile)",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le, model) (rate(model_server_request_seconds_bucket[5m])))",
+          "legendFormat": "p50 {{model}}",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, model) (rate(model_server_request_seconds_bucket[5m])))",
+          "legendFormat": "p99 {{model}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "p99 per stage (feature_fetch, transform, inference, serialisation)",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, stage) (rate(model_server_stage_seconds_bucket[5m])))",
+          "legendFormat": "{{stage}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Fallback and degraded rates (SLO: fallback < 0.5%/day)",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(model_server_requests_total{served_by=\"fallback\"}[5m])) / sum(rate(model_server_requests_total[5m]))",
+          "legendFormat": "fallback",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(model_server_requests_total{degraded=\"true\"}[5m])) / sum(rate(model_server_requests_total[5m]))",
+          "legendFormat": "degraded",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Shed, shadow dropped, breaker openings, load failures",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(model_server_shed_total[5m]))",
+          "legendFormat": "shed",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(model_server_shadow_dropped_total[5m]))",
+          "legendFormat": "shadow dropped",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(increase(model_server_breaker_open_total[5m]))",
+          "legendFormat": "breaker opened",
+          "refId": "C"
+        },
+        {
+          "expr": "sum(increase(model_server_load_failed_total[1h]))",
+          "legendFormat": "load rejected",
+          "refId": "D"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Served version per model (all pods should agree within one poll)",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "max by (model) (model_server_served_version)",
+          "legendFormat": "{{model}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

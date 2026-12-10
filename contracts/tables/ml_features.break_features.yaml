@@ -1,0 +1,30 @@
+# Point-in-time features per break (P08 "Tables"; deep dive §1). Gold, one partition per as_of_date,
+# rewritten idempotently: every source is read as known at as_of_ts = k(as_of_date) (ADR 0013).
+table: tessera.ml_features.break_features
+layer: gold
+schema_version: 1
+owner: ml
+partitioned_by: [as_of_date]
+sort_by: [break_id]
+columns:
+  - {name: break_id, type: string, nullable: false, doc: "from recon.breaks"}
+  - {name: as_of_date, type: date, nullable: false, doc: "business date of the prediction"}
+  - {name: as_of_ts, type: timestamp, nullable: false, doc: "knowledge cutoff k(as_of_date), UTC"}
+  - {name: book_id, type: string}
+  - {name: security_id, type: string}
+  - {name: counterparty_id, type: string, nullable: false}
+  - {name: security_type, type: string, doc: "EQUITY, LOAN, CASH, ... (reference.securities)"}
+  - {name: break_kind, type: string, nullable: false, doc: "QUANTITY, PRICE, MARKET_VALUE, CASH, ONE_SIDED"}
+  - {name: break_amount_base, type: "decimal(38,10)", doc: "signed base-currency difference (diff_base)"}
+  - {name: log_abs_amount, type: double, doc: "ln(1 + |amount|)"}
+  - {name: amount_sign, type: int, doc: "-1, 0, +1"}
+  - {name: days_since_trade, type: int, doc: "business days since the last trade in book/security known at as_of_ts"}
+  - {name: ca_within_3d, type: boolean, nullable: false, doc: "corporate action ex-date within +-3 business days"}
+  - {name: qty_ratio, type: double, doc: "our quantity / their quantity; null if one-sided"}
+  - {name: frac_mv_from_qty, type: double, doc: "share of the difference explained by quantity"}
+  - {name: price_diff_bp, type: double, doc: "(our price - their price) / their price x 10,000"}
+  - {name: unsettled_qty_match, type: boolean, nullable: false, doc: "recon proved the difference = unsettled trades (TIMING hint)"}
+  - {name: sec_break_rate_60d, type: double, doc: "breaks on this security in the previous 60 business days / 60"}
+  - {name: existed_yesterday, type: boolean, nullable: false, doc: "same natural key open at the previous date's cutoff"}
+  - {name: feature_set_version, type: string, nullable: false, doc: "e.g. break_fs_v1"}
+  - {name: _computed_at, type: timestamp, nullable: false, doc: "build time, audit only; never a feature"}

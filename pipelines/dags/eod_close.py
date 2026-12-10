@@ -9,8 +9,8 @@ P06 deep dive §2). Airflow only orchestrates: every task runs a job from pipeli
 
 Gates 3 and 9, the NAV residual check and the PUBLISH contract check run spark_jobs.quality.gate
 (P06 session 2): never retried, a block exits 2. Every task's failure opens an incident.
-Placeholders (EmptyOperator) until their phase: ml_scoring (P08), the review agent
-(P10), and the PB-ALPHA loader/conform (hand-built, decision #30).
+Placeholders (EmptyOperator) until their phase: the review agent (P10) and the PB-ALPHA
+loader/conform (hand-built, decision #30).
 """
 
 from datetime import time
@@ -124,9 +124,36 @@ with DAG(
         facts = spark_task("fact_break", "spark_jobs.marts.fact_break", "--date", BD)
         recon >> facts
 
-    with TaskGroup("ml_scoring") as ml_scoring:  # Phase 08 models; a degraded score never fails
-        score_prices = EmptyOperator(task_id="score_price_anomalies")
-        score_breaks = EmptyOperator(task_id="score_breaks")
+    # Phase 08: advisory models. Each scoring job fails SOFT (SEV2 incident, exit 0), so a model
+    # never holds up gate 2; prices and credit run beside recon, breaks after it (P08 §12).
+    with TaskGroup("ml_scoring") as ml_scoring:
+        features = spark_task(
+            "build_ml_features", "spark_jobs.ml_features.build_features", "--date", BD
+        )
+        score_prices = spark_task(
+            "score_price_anomalies", "spark_jobs.ml_score.score", "--what", "prices", "--date", BD
+        )
+        score_breaks = spark_task(
+            "score_breaks", "spark_jobs.ml_score.score", "--what", "breaks", "--date", BD
+        )
+        score_credit = spark_task(
+            "score_credit", "spark_jobs.ml_score.score", "--what", "credit", "--date", BD
+        )
+        # Non-blocking (P08 §11): runs once the scores exist, whatever happened to them.
+        monitoring = spark_task(
+            "ml_monitoring", "spark_jobs.ml_score.monitor", "--date", BD, trigger_rule="all_done"
+        )
+        # P09: the day's features go online for the model server (ADR 0019: Feast in its own venv)
+        feast_export = spark_task(
+            "feast_export", "spark_jobs.ml_features.export_feast", "--date", BD
+        )
+        feast_materialize = spark_task(
+            "feast_materialize", "spark_jobs.ml_features.feast_materialize", "--date", BD
+        )
+        features >> feast_export >> feast_materialize
+        features >> [score_prices, score_credit]
+        features >> score_breaks
+        [score_prices, score_breaks, score_credit] >> monitoring
 
     gate_2 = gate("gate_2_books", "GATE_2")
 
@@ -158,7 +185,8 @@ with DAG(
     )
 
     wait_for_inputs >> land_broker_files >> gate_1 >> conform >> corp_actions >> build_books
-    build_books >> [reconcile, score_prices]
+    build_books >> [reconcile, features]
     reconcile >> score_breaks
-    [reconcile, ml_scoring] >> gate_2 >> nav_and_attribution
+    # Not `ml_scoring >> gate_2`: monitoring is a leaf of that group and must not hold up gate 2.
+    [reconcile, score_prices, score_breaks, score_credit] >> gate_2 >> nav_and_attribution
     nav_and_attribution >> [refresh_risk_mart, nav_review_agent, await_signoff]

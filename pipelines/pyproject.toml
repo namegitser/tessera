@@ -7,6 +7,8 @@ requires-python = "==3.12.*"
 dependencies = [
     "tessera-core",
     "tessera-risk",  # build_risk_mart imports tessera_risk.returns (Decimal only)
+    "tessera-features",  # ml_features jobs: point-in-time feature functions (P08)
+    "tessera-models",  # ml_train: break classifier, price anomaly, MLflow (P08)
     "pyspark==3.5.9",
     "pyyaml",
     "httpx",
@@ -30,3 +32,5 @@ package = false # jobs are scripts run with `uv run python ...`, not an installe
 [tool.uv.sources]
 tessera-core = { workspace = true }
 tessera-risk = { workspace = true }
+tessera-features = { workspace = true }
+tessera-models = { workspace = true }

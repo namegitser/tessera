@@ -11,7 +11,9 @@ groups:
           and on() sum(kafka_consumergroup_lag{consumergroup="tessera-positions", topic="trading.trade_events.v1"}) > 0
         for: 1m
         labels:
-          severity: page
-          runbook: docs/runbooks/03-ibor-stale.md
+          severity: sev2  # P12 levels: sev1 page, sev2 Slack, sev3 digest (was "page" in P04)
+          level: pipelines
+          service: flink-positions
         annotations:
           summary: "Live positions are more than 60 s behind the trade stream"
+          runbook_url: docs/runbooks/03-ibor-stale.md

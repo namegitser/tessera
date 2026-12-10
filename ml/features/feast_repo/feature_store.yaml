@@ -1,0 +1,13 @@
+# Feast repo (P09 step 9; ADR 0019). Runs in its OWN environment (Feast 0.69 needs pandas < 3; the
+# workspace is on pandas 3): `make feast-apply`, `make feast-materialize`, `make feast-serve`.
+# Offline: Parquet exported from the Iceberg ml_features tables by make feast-export (Feast's
+# Spark store needs pyspark 4; Tessera runs Spark 3.5). Online: the core Redis.
+project: tessera_ml
+provider: local
+registry: ../../../data/feast/registry.db
+online_store:
+  type: redis
+  connection_string: ${TESSERA_FEAST_REDIS}  # set by the make targets; redis:6379 inside Compose
+offline_store:
+  type: file
+entity_key_serialization_version: 3

@@ -1,0 +1,20 @@
+# AI health (P12 §7 level "ml_ai"; Phase 13 adds guardrail and cost alerts).
+groups:
+  - name: ml-ai
+    rules:
+      - alert: AgentOverrideRateHigh
+        expr: tessera_agent_override_ratio{agent="extraction"} > 0.10
+        for: 1h
+        labels: {severity: sev3, level: ml_ai, service: agents}
+        annotations:
+          summary: "Humans corrected more than 10% of extraction results today"
+          runbook_url: docs/runbooks/07-agent-override-spike.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=ai-health
+      - alert: ClientShareStale
+        expr: tessera_client_share_lag_days > 0 and on () tessera_nav_signed_off == 1
+        for: 30m
+        labels: {severity: sev2, level: data, service: client_share}
+        annotations:
+          summary: "NAV is signed off but the investor share still shows an older date"
+          runbook_url: docs/runbooks/08-client-share-stale.md
+          dashboard_url: grafana/d/ops-control-tower?viewPanel=nav

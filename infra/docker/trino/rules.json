@@ -1,0 +1,69 @@
+{
+  "catalogs": [
+    {
+      "user": "admin",
+      "catalog": ".*",
+      "allow": "all"
+    },
+    {
+      "catalog": "iceberg",
+      "allow": "read-only"
+    },
+    {
+      "catalog": "system",
+      "allow": "read-only"
+    }
+  ],
+  "schemas": [
+    {
+      "user": "admin",
+      "owner": true
+    },
+    {
+      "catalog": "iceberg",
+      "schema": "agent_views",
+      "owner": false
+    },
+    {
+      "catalog": "iceberg",
+      "schema": "(ops_mart|risk_mart)",
+      "owner": false
+    }
+  ],
+  "tables": [
+    {
+      "user": "admin",
+      "privileges": [
+        "SELECT",
+        "INSERT",
+        "DELETE",
+        "UPDATE",
+        "OWNERSHIP",
+        "GRANT_SELECT"
+      ]
+    },
+    {
+      "catalog": "iceberg",
+      "schema": "agent_views",
+      "privileges": [
+        "SELECT"
+      ]
+    },
+    {
+      "catalog": "iceberg",
+      "schema": "(ops_mart|risk_mart)",
+      "table": "v_.*",
+      "privileges": [
+        "SELECT"
+      ]
+    },
+    {
+      "catalog": "system",
+      "schema": "runtime",
+      "table": "queries",
+      "privileges": [
+        "SELECT"
+      ]
+    }
+  ]
+}

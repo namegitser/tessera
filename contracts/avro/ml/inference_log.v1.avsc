@@ -1,0 +1,25 @@
+{
+  "type": "record",
+  "name": "InferenceLog",
+  "namespace": "io.tessera.ml",
+  "doc": "One prediction by the model server (P09 deep dive §8): champion, challenger, shadow or fallback. Key = request_id; consumers de-duplicate on (request_id, role).",
+  "fields": [
+    {"name": "request_id", "type": "string", "doc": "UUID; caller-supplied or generated: the idempotency key"},
+    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "server receive time, UTC"},
+    {"name": "api_version", "type": "string"},
+    {"name": "model_name", "type": "string"},
+    {"name": "model_version", "type": "int"},
+    {"name": "feature_set_version", "type": "string"},
+    {"name": "role", "type": {"type": "enum", "name": "Role", "symbols": ["CHAMPION", "CHALLENGER", "SHADOW", "FALLBACK"]}},
+    {"name": "entity_id", "type": "string", "doc": "break_id or security_id"},
+    {"name": "features", "type": {"type": "map", "values": ["null", "double"]}, "doc": "the exact vector sent to the model (NaN = null)"},
+    {"name": "defaulted_features", "type": {"type": "array", "items": "string"}},
+    {"name": "prediction", "type": "string"},
+    {"name": "probabilities", "type": {"type": "map", "values": "double"}, "doc": "or {anomaly_score: s}"},
+    {"name": "latency_ms", "type": "double"},
+    {"name": "stage_ms", "type": {"type": "map", "values": "double"}},
+    {"name": "degraded", "type": "boolean"},
+    {"name": "pod", "type": "string"},
+    {"name": "caller", "type": ["null", "string"], "default": null}
+  ]
+}

@@ -1,0 +1,36 @@
+# Every prediction of the model server, from Kafka topic ml.inference_log.v1, exactly as it arrived
+# (P09 deep dive §8). layer: bronze adds the metadata columns (_source = the topic, _received_at =
+# the Kafka record timestamp, _ingest_id = sha256(topic|partition|offset)). One row per
+# (kafka_partition, kafka_offset). Retries stay as separate rows; reports de-duplicate on
+# (request_id, role). Fields are text, like every bronze table; maps and arrays as JSON.
+table: tessera.bronze.inference_log
+layer: bronze
+schema_version: 1
+columns:
+  - {name: kafka_topic, type: string, nullable: false}
+  - {name: kafka_partition, type: int, nullable: false}
+  - {name: kafka_offset, type: bigint, nullable: false}
+  - {name: kafka_key, type: string, doc: "record key as UTF-8 (request_id)"}
+  - {name: kafka_timestamp, type: timestamp, nullable: false}
+  - {name: kafka_timestamp_type, type: string, nullable: false, doc: "CreateTime or LogAppendTime"}
+  - {name: _schema_id, type: int, doc: "Schema Registry id from the wire format; null if not wire format"}
+  - {name: _raw_value, type: binary, nullable: false, doc: "the exact record bytes"}
+  - {name: decode_error, type: string, doc: "why the value could not be decoded; null if it was"}
+  # The fields of contracts/avro/ml/inference_log.v1.avsc, in order.
+  - {name: request_id, type: string}
+  - {name: event_time, type: string, doc: "ISO 8601 UTC"}
+  - {name: api_version, type: string}
+  - {name: model_name, type: string}
+  - {name: model_version, type: string}
+  - {name: feature_set_version, type: string}
+  - {name: role, type: string}
+  - {name: entity_id, type: string}
+  - {name: features, type: string, doc: "JSON object: the exact model input"}
+  - {name: defaulted_features, type: string, doc: "JSON array"}
+  - {name: prediction, type: string}
+  - {name: probabilities, type: string, doc: "JSON object"}
+  - {name: latency_ms, type: string}
+  - {name: stage_ms, type: string, doc: "JSON object"}
+  - {name: degraded, type: string}
+  - {name: pod, type: string}
+  - {name: caller, type: string}

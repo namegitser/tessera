@@ -1,0 +1,10 @@
+# Gold conformed dimension: one row per book (P12 star schema). Rebuilt in full from config.
+table: tessera.ops_mart.dim_book
+layer: gold
+schema_version: "1.0"
+columns:
+  - {name: book_id, type: string, nullable: false}
+  - {name: fund_id, type: string, nullable: false}
+  - {name: strategy, type: string, nullable: false}
+  - {name: base_currency, type: string, nullable: false}
+  - {name: reporting_currency, type: string, nullable: false}

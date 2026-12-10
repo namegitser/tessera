@@ -1,7 +1,7 @@
 # Break fact for dashboards (P05 "Tables"); gold, overwrite partition per business_date.
 table: tessera.ops_mart.fact_break
 layer: gold
-schema_version: 1
+schema_version: "1.1"  # 1.1: nullable P08 prediction columns (additive)
 partitioned_by: [business_date]
 columns:
   - {name: business_date, type: date, nullable: false}
@@ -19,3 +19,11 @@ columns:
   - {name: cause, type: string, doc: "predicted_cause if present, else rule_cause_hint"}
   - {name: is_new_today, type: boolean, nullable: false}
   - {name: is_cleared_today, type: boolean, nullable: false}
+  # Added in P08 (additive, nullable): written by ml_scoring.score_breaks (MERGE on business_date, break_id).
+  - {name: predicted_cause, type: string, doc: "top-1 class of break-classifier@champion"}
+  - {name: predicted_cause_2, type: string, doc: "top-2 class"}
+  - {name: cause_prob_1, type: double, doc: "a ranking score: class weights distort probabilities (P08 §4)"}
+  - {name: cause_prob_2, type: double}
+  - {name: shap_top, type: string, doc: "JSON: top 5 features of the predicted class with values and SHAP (log-odds)"}
+  - {name: model_name, type: string}
+  - {name: model_version, type: string, doc: "the version the alias resolved to; a backfill pins it"}
