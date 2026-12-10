@@ -587,6 +587,16 @@ services:
     ports: ["4317:4317", "4318:4318"]
     deploy: { resources: { limits: { memory: 192m } } }
 
+  loki:  # L5c: logs (OTLP from the collector), queried by Grafana
+    image: grafana/loki:3.5.8
+    profiles: ["obs"]
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ../loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    ports: ["3100:3100"]
+    deploy: { resources: { limits: { memory: 256m } } }
+
   tempo:
     image: grafana/tempo:2.9.0
     profiles: ["obs"]
@@ -657,6 +667,7 @@ services:
       SUPERSET_CONFIG_PATH: /app/tessera/superset_config.py
       SUPERSET_SECRET_KEY: ${TESSERA_SUPERSET_SECRET_KEY}
       TESSERA_PG_SUPERSET_PASSWORD: ${TESSERA_PG_SUPERSET_PASSWORD}
+      TESSERA_KC_SUPERSET_SECRET: ${TESSERA_KC_SUPERSET_SECRET}  # Keycloak sign-in (P12)
     volumes:
       - ../../analytics/superset:/app/tessera:ro
     ports: ["8088:8088"]
@@ -679,6 +690,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${TESSERA_KC_ADMIN_PASSWORD}
       TESSERA_KC_DEMO_PASSWORD: ${TESSERA_KC_DEMO_PASSWORD}
       TESSERA_KC_COPILOT_SECRET: ${TESSERA_KC_COPILOT_SECRET}
+      TESSERA_KC_SUPERSET_SECRET: ${TESSERA_KC_SUPERSET_SECRET}
       KC_HEALTH_ENABLED: "true"
       KC_HOSTNAME: http://localhost:8180  # the issuer (iss) every client and the MCP server agree on
       JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx448m"
@@ -695,6 +707,7 @@ volumes:
   s3-data:
   langfuse-clickhouse-data:
   tempo-data:
+  loki-data:
   pg-data:
   kafka-data:
   sftp-pb-alpha:

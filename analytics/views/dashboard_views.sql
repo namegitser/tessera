@@ -61,3 +61,38 @@ WHERE x.asset_class = 'LOAN'
   AND EXISTS (SELECT 1 FROM postgresql.security.user_entitlements e
               WHERE e.user_sub = current_user AND e.fund_id = 'TSR-MASTER'
                 AND (e.book_id IS NULL OR e.book_id = 'TSR-PCRD'));
+
+-- Data operations (P12, Kavita): every job run, from the run record each Spark job writes
+-- (meta.job_runs). Operational metadata, no fund data: any user with an entitlement may read it.
+CREATE OR REPLACE VIEW iceberg.ops_mart.v_pipeline_runs SECURITY DEFINER AS
+SELECT r.business_date, r.dag_id, r.task_id, r.job_name, r.status, r.try_number,
+       r.started_at, r.ended_at, r.duration_s, r.error
+FROM iceberg.meta.job_runs r
+WHERE EXISTS (SELECT 1 FROM postgresql.security.user_entitlements e WHERE e.user_sub = current_user);
+
+-- AI operations (P12, the AI team): per agent per day from the agent run record (agent.runs,
+-- one row per run, L1), read live through Trino's Postgres catalog. Aggregates only: subjects
+-- (document and break ids) stay in Postgres.
+CREATE OR REPLACE VIEW iceberg.ops_mart.v_ai_ops_daily SECURITY DEFINER AS
+SELECT CAST(r.started_at AS date) AS run_date, r.agent,
+       count(*) AS runs, count_if(r.status = 'ERROR') AS errors,
+       count_if(r.status = 'INTERRUPTED') AS paused_for_human,
+       sum(r.llm_calls) AS llm_calls, sum(r.tokens_in) AS tokens_in, sum(r.tokens_out) AS tokens_out,
+       approx_percentile(r.latency_ms, 0.95) AS p95_latency_ms
+FROM postgresql.agent.runs r
+WHERE EXISTS (SELECT 1 FROM postgresql.security.user_entitlements e WHERE e.user_sub = current_user)
+GROUP BY CAST(r.started_at AS date), r.agent;
+
+-- Eval scores over time (P13 §10: ai.eval_records; canary rows carry the suite 'canary:<suite>').
+CREATE OR REPLACE VIEW iceberg.ops_mart.v_eval_scores SECURITY DEFINER AS
+SELECT CAST(v.run_at AS date) AS run_date, v.run_at, v.suite, v.score, v.threshold, v.passed,
+       v.prompt_version, v.graph_version
+FROM postgresql.ai.eval_records v
+WHERE EXISTS (SELECT 1 FROM postgresql.security.user_entitlements e WHERE e.user_sub = current_user);
+
+-- Human review outcomes (the override rate): extraction items by day and decision.
+CREATE OR REPLACE VIEW iceberg.ops_mart.v_review_outcomes SECURITY DEFINER AS
+SELECT CAST(q.created_at AS date) AS created_date, q.doc_type, q.status, count(*) AS items
+FROM postgresql.docs.review_queue q
+WHERE EXISTS (SELECT 1 FROM postgresql.security.user_entitlements e WHERE e.user_sub = current_user)
+GROUP BY CAST(q.created_at AS date), q.doc_type, q.status;

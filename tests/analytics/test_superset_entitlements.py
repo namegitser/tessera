@@ -53,3 +53,11 @@ def test_superset_user_sees_only_entitled_books() -> None:
     assert count_as("sara", "v_nav_control") == 0  # NAV is fund-level; Sara has one book
     assert count_as("daniel", "v_break_ageing") == 0  # no credit breaks
     assert count_as("meera", "v_break_ageing") == meera
+
+
+@pytest.mark.parametrize(
+    "table", ["v_pipeline_runs", "v_ai_ops_daily", "v_eval_scores", "v_review_outcomes"]
+)
+def test_operations_datasets_serve_entitled_users(table: str) -> None:
+    """P12 leftovers: data and AI operations dashboards read live views through impersonation."""
+    assert count_as("meera", table) > 0

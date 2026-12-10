@@ -1,5 +1,6 @@
 # OpenTelemetry Collector (P12 §4, steps 9 and 13). Services send OTLP here; the collector
-# protects itself (memory_limiter), batches, tail-samples, and forwards traces to Tempo.
+# protects itself (memory_limiter), batches, tail-samples, and forwards traces to Tempo and log
+# records to Loki (L5c; Loki 3 ingests OTLP natively at /otlp).
 # Tail sampling waits for a whole trace, then keeps every error, every trace slower than 2 s, and
 # a share of the rest (100% locally; 10% in production, a design addition).
 receivers:
@@ -20,6 +21,8 @@ exporters:
   otlp/tempo:
     endpoint: tempo:4317
     tls: {insecure: true}
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
   debug: {verbosity: basic}
 service:
   pipelines:
@@ -27,3 +30,7 @@ service:
       receivers: [otlp]
       processors: [memory_limiter, tail_sampling, batch]
       exporters: [otlp/tempo, debug]
+    logs:  # no tail sampling: every log line is kept (Loki retention decides)
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki]

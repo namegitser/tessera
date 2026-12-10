@@ -3,7 +3,9 @@
 One trace_id follows a request: the MCP tool span -> the service-layer span -> the Trino query
 (its SQL carries a /* trace_id=... */ comment and the span records Trino's query_id, so you can
 jump from a slow trace to Trino's query and back; the same works on Athena with its execution id).
-Logs are JSON lines carrying the current trace_id, so Loki lines link to the Tempo trace.
+Logs are JSON lines carrying the current trace_id on stdout, and, once `setup` runs, OTLP log
+records (OtelLogHandler) that the collector forwards to Loki, so a Loki line links to its Tempo
+trace and back.
 Code only uses the OTel API (a no-op until `setup` installs the SDK), so libraries and specs pay
 nothing. Never put personal data, SQL parameter values or LLM prompts on spans.
 """
@@ -59,10 +61,36 @@ class JsonFormatter(logging.Formatter):
         )
 
 
+class OtelLogHandler(logging.Handler):
+    """Python logging -> OTel log records. The current span's context goes with each record, so
+    Loki stores its trace_id and span_id (SDK 1.46 moved the stock handler to a separate package;
+    this is all it did that Tessera needs)."""
+
+    SEVERITY = {"DEBUG": 5, "INFO": 9, "WARNING": 13, "ERROR": 17, "CRITICAL": 21}
+
+    def __init__(self, provider: Any) -> None:
+        super().__init__()
+        self.provider = provider
+
+    def emit(self, record: logging.LogRecord) -> None:
+        from opentelemetry import context
+        from opentelemetry._logs import SeverityNumber
+
+        self.provider.get_logger(record.name).emit(
+            timestamp=int(record.created * 1e9),
+            context=context.get_current(),
+            severity_number=SeverityNumber(self.SEVERITY.get(record.levelname, 9)),
+            severity_text=record.levelname,
+            body=record.getMessage(),
+            attributes={"code.function": record.funcName, "logger": record.name},
+        )
+
+
 def setup(
     service: str,
 ) -> None:  # pragma: no cover (process start-up; needs a collector to see data)
-    """Install the SDK, exporting OTLP/HTTP to OTEL_EXPORTER_OTLP_ENDPOINT when it is set."""
+    """Install the SDK, exporting OTLP/HTTP to OTEL_EXPORTER_OTLP_ENDPOINT when it is set:
+    traces to Tempo and log records to Loki, both through the collector."""
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -70,6 +98,15 @@ def setup(
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-    provider = TracerProvider(resource=Resource.create({"service.name": service}))
+    resource = Resource.create({"service.name": service})
+    provider = TracerProvider(resource=resource)
     provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     trace.set_tracer_provider(provider)
+
+    from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
+
+    logs = LoggerProvider(resource=resource)
+    logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+    logging.getLogger().addHandler(OtelLogHandler(logs))  # stdout JSON stays as it was
