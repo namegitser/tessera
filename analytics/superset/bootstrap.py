@@ -24,6 +24,10 @@ DATASETS = [
     ("ops_mart", "v_break_ageing"),
     ("risk_mart", "v_exposure_daily"),
     ("risk_mart", "v_loan_daily"),
+    ("ops_mart", "v_pipeline_runs"),
+    ("ops_mart", "v_ai_ops_daily"),
+    ("ops_mart", "v_eval_scores"),
+    ("ops_mart", "v_review_outcomes"),
 ]
 
 
@@ -139,6 +143,119 @@ DASHBOARDS: dict[str, list[tuple[str, str, str, dict[str, Any]]]] = {
                     "all_in_rate",
                     "spread_duration",
                 ],
+            },
+        ),
+    ],
+    "Private credit": [
+        (
+            "Principal outstanding (USD, latest day)",
+            "v_loan_daily",
+            "big_number_total",
+            {"metric": sql("sum(principal_outstanding)", "principal")},
+        ),
+        (
+            "Undrawn commitments (USD)",
+            "v_loan_daily",
+            "big_number_total",
+            {"metric": sql("sum(undrawn_commitment)", "undrawn")},
+        ),
+        (
+            "Interest for the current period (USD)",
+            "v_loan_daily",
+            "big_number_total",
+            {"metric": sql("sum(computed_interest)", "interest")},
+        ),
+        (
+            "Rate resets: reference rate, spread, floor, all-in",
+            "v_loan_daily",
+            "table",
+            {
+                "query_mode": "raw",
+                "all_columns": [
+                    "loan_id",
+                    "period_start",
+                    "period_end",
+                    "ref_rate",
+                    "spread",
+                    "floor",
+                    "all_in_rate",
+                    "computed_interest",
+                ],
+            },
+        ),
+    ],
+    "Data operations": [
+        (
+            "Job success rate",
+            "v_pipeline_runs",
+            "big_number_total",
+            {"metric": sql("avg(CASE WHEN status = 'SUCCESS' THEN 1.0 ELSE 0.0 END)", "success")},
+        ),
+        (
+            "Failed runs",
+            "v_pipeline_runs",
+            "table",
+            {
+                "query_mode": "raw",
+                "all_columns": ["business_date", "job_name", "try_number", "started_at", "error"],
+                "adhoc_filters": [
+                    {
+                        "expressionType": "SQL",
+                        "clause": "WHERE",
+                        "sqlExpression": "status = 'FAILED'",
+                    }
+                ],
+            },
+        ),
+        (
+            "Runs and duration by job",
+            "v_pipeline_runs",
+            "table",
+            {
+                "query_mode": "aggregate",
+                "groupby": ["job_name", "status"],
+                "metrics": [sql("count(*)", "runs"), sql("max(duration_s)", "max seconds")],
+            },
+        ),
+    ],
+    "AI operations": [
+        (
+            "Agent runs by day",
+            "v_ai_ops_daily",
+            "table",
+            {
+                "query_mode": "raw",
+                "all_columns": [
+                    "run_date",
+                    "agent",
+                    "runs",
+                    "errors",
+                    "paused_for_human",
+                    "llm_calls",
+                    "tokens_in",
+                    "tokens_out",
+                    "p95_latency_ms",
+                ],
+            },
+        ),
+        (
+            "Eval scores (release evals and the daily canary)",
+            "v_eval_scores",
+            "table",
+            {
+                "query_mode": "raw",
+                "all_columns": ["run_at", "suite", "score", "threshold", "passed"],
+                "order_by_cols": [json.dumps(["run_at", False])],
+            },
+        ),
+        (
+            "Human review outcomes (override rate)",
+            "v_review_outcomes",
+            "table",
+            {
+                "query_mode": "aggregate",
+                "groupby": ["doc_type", "status"],
+                "metrics": [sql("sum(items)", "items")],
             },
         ),
     ],

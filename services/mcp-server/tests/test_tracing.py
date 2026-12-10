@@ -110,3 +110,21 @@ def test_logs_carry_trace_id() -> None:
     first, second = out.getvalue().splitlines()
     assert f'"trace_id": "{span.get_span_context().trace_id:032x}"' in first
     assert '"trace_id": null' in second
+
+
+def test_log_records_go_to_otlp_with_the_trace_context() -> None:
+    """L5c: Python logging -> OTel log records (-> collector -> Loki) carry trace and span id."""
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+
+    exported = InMemoryLogRecordExporter()
+    provider = LoggerProvider()
+    provider.add_log_record_processor(SimpleLogRecordProcessor(exported))
+    log = logging.getLogger("tessera.test.otlp")
+    log.addHandler(telemetry.OtelLogHandler(provider))
+    log.setLevel(logging.INFO)
+    with telemetry.tracer.start_as_current_span("work") as span:
+        log.warning("inside %s", "a span")
+    (rec,) = exported.get_finished_logs()
+    assert rec.log_record.body == "inside a span" and rec.log_record.severity_text == "WARNING"
+    assert rec.log_record.trace_id == span.get_span_context().trace_id

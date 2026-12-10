@@ -23,3 +23,31 @@ WTF_CSRF_EXEMPT_LIST = ["superset.views.core.log", "superset.charts.data.api.dat
 SQLLAB_TIMEOUT = 30
 ROW_LIMIT = 5000
 FAB_ADD_SECURITY_API = True  # the bootstrap script creates the demo users through the API
+
+# Sign-in with Keycloak (P12 §2; the identity provider from P11). The browser is sent to Keycloak's
+# public URL; Superset's own calls (token, keys, userinfo) go to it inside the Docker network. The
+# issuer is the public URL either way (KC_HOSTNAME), so tokens validate. A Keycloak username IS the
+# Trino user Superset impersonates, so sign-in and row filters name the same person.
+from flask_appbuilder.security.manager import AUTH_OAUTH  # noqa: E402
+
+AUTH_TYPE = AUTH_OAUTH
+AUTH_USER_REGISTRATION = True  # first sign-in creates the Superset user ...
+AUTH_USER_REGISTRATION_ROLE = "Alpha"  # ... who may open dashboards; Trino decides the ROWS
+_KC_PUBLIC = "http://localhost:8180/realms/tessera/protocol/openid-connect"
+_KC_INTERNAL = "http://keycloak:8080/realms/tessera/protocol/"
+OAUTH_PROVIDERS = [
+    {
+        "name": "keycloak",  # FAB reads userinfo from <api_base_url>openid-connect/userinfo
+        "icon": "fa-key",
+        "token_key": "access_token",
+        "remote_app": {
+            "client_id": "tessera-superset",
+            "client_secret": os.environ["TESSERA_KC_SUPERSET_SECRET"],
+            "api_base_url": _KC_INTERNAL,
+            "authorize_url": f"{_KC_PUBLIC}/auth",
+            "access_token_url": f"{_KC_INTERNAL}openid-connect/token",
+            "jwks_uri": f"{_KC_INTERNAL}openid-connect/certs",
+            "client_kwargs": {"scope": "openid", "code_challenge_method": "S256"},
+        },
+    }
+]
