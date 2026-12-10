@@ -678,6 +678,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${TESSERA_KC_ADMIN_PASSWORD}
       TESSERA_KC_DEMO_PASSWORD: ${TESSERA_KC_DEMO_PASSWORD}
+      TESSERA_KC_COPILOT_SECRET: ${TESSERA_KC_COPILOT_SECRET}
       KC_HEALTH_ENABLED: "true"
       KC_HOSTNAME: http://localhost:8180  # the issuer (iss) every client and the MCP server agree on
       JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx448m"

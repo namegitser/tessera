@@ -102,6 +102,25 @@
           }
         }
       ]
+    },
+    {
+      "name": "tessera-copilot-audience",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "aud tessera-copilot",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "tessera-copilot",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "clients": [
@@ -128,9 +147,34 @@
       "defaultClientScopes": [
         "tessera-mcp-audience",
         "tessera-identity",
-        "read:data"
+        "read:data",
+        "tessera-copilot-audience"
       ],
       "optionalClientScopes": [
+        "query:data",
+        "read:documents"
+      ]
+    },
+    {
+      "clientId": "tessera-copilot",
+      "name": "Copilot API: exchanges the user's token for a 5-minute tessera-mcp token (RFC 8693, P13)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${TESSERA_KC_COPILOT_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "300"
+      },
+      "defaultClientScopes": [
+        "tessera-identity",
+        "tessera-mcp-audience"
+      ],
+      "optionalClientScopes": [
+        "read:data",
         "query:data",
         "read:documents"
       ]
