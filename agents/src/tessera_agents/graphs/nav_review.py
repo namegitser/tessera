@@ -69,7 +69,7 @@ def review(data: NavData, writer: MemoWriter, book: str, day: str) -> Memo:
         "residual_threshold": nav.get("residual_threshold", Decimal("0.01")),
     }
     prices = get_price_exceptions(data, log, day)
-    breaks = get_open_breaks(data, log, book)
+    breaks = get_open_breaks(data, log, book, day)
     minimum = floor(nav, attribution, prices, breaks)
     draft = writer.write(log.results, minimum, avoid=[])
     bad = unsupported(draft["body"], log.values)

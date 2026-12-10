@@ -286,7 +286,11 @@ def nav_signoff(
         after={"status": "SIGNED_OFF"},
         reason=s.override_reason,
     )
-    return {"status": "SIGNED_OFF"}  # the nav_signoff_apply DAG then MERGEs nav_status (next step)
+    conn.commit()  # sign-off and audit row first; only then tell the books (P10 §11)
+    from ops_api.airflow_trigger import trigger_signoff_apply
+
+    apply = trigger_signoff_apply(business_date, book_id, s.nav_version, row[1], user.sub)
+    return {"status": "SIGNED_OFF", "apply": apply}
 
 
 from ops_api import ui  # noqa: E402 (the UI imports endpoint functions defined above)

@@ -142,9 +142,11 @@ def review_decide(
 def nav_page(request: Request, user: UiUser, error: str | None = None) -> HTMLResponse:
     for conn in _conn():
         rows = conn.execute(
-            "SELECT business_date, book_id, nav_version, recommendation, status, maker_id,"
-            " checker_id, override_reason"
-            " FROM ops.nav_signoffs ORDER BY business_date DESC, book_id LIMIT 50"
+            "SELECT s.business_date, s.book_id, s.nav_version, s.recommendation, s.status,"
+            " s.maker_id, s.checker_id, s.override_reason,"
+            " m.body, m.floor, m.faithfulness_ok, m.unsupported_numbers"  # the agent's memo
+            " FROM ops.nav_signoffs s LEFT JOIN ops.nav_memos m USING (business_date, book_id,"
+            " nav_version) ORDER BY s.business_date DESC, s.book_id LIMIT 50"
         ).fetchall()
     return _page(request, "nav.html", user=user, rows=rows, error=error)
 

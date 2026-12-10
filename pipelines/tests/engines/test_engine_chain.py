@@ -12,7 +12,7 @@ import pytest
 from pyspark.sql import SparkSession
 
 from engine_fixtures import DAY1, K, run_chain, seed
-from spark_jobs.engines.nav_signoff import sign
+from spark_jobs.engines.nav_signoff import apply, sign
 from spark_jobs.engines.run_nav import run_nav
 
 D = Decimal
@@ -61,6 +61,22 @@ def test_rerun_is_identical_and_signed_off_nav_is_never_overwritten(
     assert sign(spark, DAY1, "SIGN_OFF", maker=None, checker="raj") == "SIGNED_OFF"
     with pytest.raises(ValueError, match="restatement"):
         run_nav(spark, DAY1, K)
+
+
+def test_console_signoff_applies_once_and_only_to_its_version(
+    spark: SparkSession, tables: list[str]
+) -> None:
+    """P10 step 20: nav_signoff_apply mirrors the console's sign-off; re-running changes nothing."""
+    seed(spark)
+    run_chain(spark)
+    with pytest.raises(ValueError, match="latest NAV"):
+        apply(spark, DAY1, 2, maker="arjun", checker="finance_lead")  # v2 was never computed
+    assert apply(spark, DAY1, 1, maker="arjun", checker="finance_lead") == "SIGNED_OFF"
+    assert apply(spark, DAY1, 1, maker="arjun", checker="finance_lead") == "SIGNED_OFF"  # no-op
+    navs = spark.table("tessera.accounting.nav").collect()
+    assert {(r.nav_status, r.maker, r.checker) for r in navs} == {
+        ("SIGNED_OFF", "arjun", "finance_lead")
+    }
 
 
 def test_ops_mart_facts_follow_the_latest_nav(spark: SparkSession, tables: list[str]) -> None:

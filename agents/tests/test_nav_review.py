@@ -38,7 +38,7 @@ class Day1:
     def price_exceptions(self, day: str) -> list[dict[str, Any]]:
         return []
 
-    def open_breaks(self, book: str) -> list[dict[str, Any]]:
+    def open_breaks(self, book: str, day: str) -> list[dict[str, Any]]:
         return [
             {"break": "Stock A timing", "affects_nav": False, "material": False},
             {

@@ -122,7 +122,12 @@ def test_every_task_reports_failures_as_incidents(dagbag: DagBag) -> None:
 def test_spark_tasks_use_spark_pool(dagbag: DagBag) -> None:
     from common.spark_task import JobOperator
 
-    jobs = [t for t in dagbag.dags["eod_close"].tasks if isinstance(t, JobOperator)]
+    agents = {"nav_review_agent"}  # LLM tasks: own pool, no retries (test_nav_review_agent_...)
+    jobs = [
+        t
+        for t in dagbag.dags["eod_close"].tasks
+        if isinstance(t, JobOperator) and t.task_id not in agents
+    ]
     assert len(jobs) >= 8
     assert {t.pool for t in jobs} == {"spark"}
     work = [t for t in jobs if t.task_id not in GATES]  # gates never retry (data failures)
@@ -177,3 +182,11 @@ def test_ml_scoring_order_inside_the_group(dagbag: DagBag) -> None:
     # P09 step 10: features are materialised online after they are exported
     assert up["ml_scoring.feast_materialize"] == {"ml_scoring.feast_export"}
     assert up["ml_scoring.feast_export"] == {"ml_scoring.build_ml_features"}
+
+
+def test_nav_review_agent_never_blocks_nav(dagbag: DagBag) -> None:
+    """P10 step 19: a failed review is SKIPPED (exit 4) and nothing waits for it."""
+    task = dagbag.dags["eod_close"].get_task("nav_review_agent")
+    assert task.module == "tessera_agents.nav_review_job" and task.skip_exit_code == 4
+    assert task.retries == 0 and task.execution_timeout is not None
+    assert task.downstream_task_ids == set()  # sign-off does not depend on the memo

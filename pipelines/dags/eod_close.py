@@ -9,11 +9,11 @@ P06 deep dive §2). Airflow only orchestrates: every task runs a job from pipeli
 
 Gates 3 and 9, the NAV residual check and the PUBLISH contract check run spark_jobs.quality.gate
 (P06 session 2): never retried, a block exits 2. Every task's failure opens an incident.
-Placeholders (EmptyOperator) until their phase: the review agent (P10) and the PB-ALPHA
-loader/conform (hand-built, decision #30).
+Placeholders (EmptyOperator): the PB-ALPHA loader/conform (hand-built, decision #30). The NAV
+review agent (P10) is non-blocking: a sibling of sign-off whose failure only skips it.
 """
 
-from datetime import time
+from datetime import time, timedelta
 
 import pendulum
 from airflow.providers.standard.operators.empty import EmptyOperator
@@ -23,7 +23,7 @@ from common.business_date import FUND_TZ, business_date, resolve_business_date
 from common.callbacks import incident_on_failure
 from common.datasets import NAV_SIGNED_OFF
 from common.sensors import CutoffSFTPSensor, JobSensor
-from common.spark_task import BD, spark_task
+from common.spark_task import BD, JobOperator, spark_task
 
 VENDOR_SOURCES = "yfinance.us_eod,nse.bhavcopy,fred.usdinr"
 D8 = "{{ business_date(dag_run) | replace('-', '') }}"
@@ -174,7 +174,17 @@ with DAG(
         risk_mart = spark_task("build_risk_mart", "spark_jobs.marts.build_risk_mart", "--date", BD)
         risk_daily = spark_task("risk_daily", "spark_jobs.marts.risk_daily", "--date", BD)
         risk_mart >> risk_daily
-    nav_review_agent = EmptyOperator(task_id="nav_review_agent")  # Phase 10; never blocks NAV
+    # P10 step 19: the memo for the console. Never blocks NAV (Tech Doc 18.3): any failure exits 4
+    # = skipped, and sign-off goes ahead with "no memo"; the run is in agent.runs either way.
+    nav_review_agent = JobOperator(
+        task_id="nav_review_agent",
+        module="tessera_agents.nav_review_job",
+        args=["--date", BD],
+        skip_exit_code=4,
+        retries=0,  # model calls cost money; a rerun is a human's choice
+        pool="default_pool",  # not a Spark job
+        execution_timeout=timedelta(minutes=10),
+    )
 
     await_signoff = JobSensor(
         task_id="await_signoff",

@@ -2,7 +2,7 @@
 <h2>NAV sign-off (maker–checker)</h2>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
 <table><tr><th>Date</th><th>Book</th><th>Version</th><th>Agent memo</th><th>Status</th><th>Maker</th><th>Checker</th><th>Action</th></tr>
-{% for r in rows %}<tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td>{{ r[3] or '' }}</td><td>{{ r[4] }}</td><td>{{ r[5] or '' }}</td><td>{{ r[6] or '' }}</td>
+{% for r in rows %}<tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td>{{ r[3] or '' }}{% if r[8] %}<details><summary>memo (floor {{ r[9] }})</summary>{{ r[8] }}{% if not r[10] %}<div class="err">numbers with no source: {{ r[11] | join(', ') }}</div>{% endif %}</details>{% elif r[4] == 'DRAFT' %} <i>no memo</i>{% endif %}</td><td>{{ r[4] }}</td><td>{{ r[5] or '' }}</td><td>{{ r[6] or '' }}</td>
 <td>{% if r[4] == 'REVIEWED' %}<form class="inline" method="post"><input type="hidden" name="step" value="signoff"><input type="hidden" name="business_date" value="{{ r[0] }}"><input type="hidden" name="book_id" value="{{ r[1] }}"><input type="hidden" name="nav_version" value="{{ r[2] }}">{% if r[3] == 'HOLD' %}<input name="override_reason" placeholder="override reason (memo says HOLD)" size="28">{% endif %}<button>Sign off (checker)</button></form>{% endif %}</td></tr>{% endfor %}</table>
 <h3>Review a NAV (maker)</h3>
 <form method="post"><input type="hidden" name="step" value="review">
