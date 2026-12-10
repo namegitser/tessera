@@ -32,11 +32,27 @@ def history(conn: Any, suite: str) -> list[Decimal]:  # pragma: no cover (live P
     return [Decimal(str(r[0])) for r in rows]
 
 
+def released_served(conn: Any, suite: str) -> dict[str, list[str]] | None:  # pragma: no cover
+    """Served models on the latest passing release record of the suite (None if not tracked)."""
+    row = conn.execute(
+        "SELECT details->'served_models' FROM ai.eval_records WHERE suite = %s AND passed"
+        " ORDER BY run_at DESC LIMIT 1",
+        (suite,),
+    ).fetchone()
+    return row[0] if row and row[0] else None
+
+
 def main() -> None:  # pragma: no cover (live model + Postgres)
     import psycopg
 
     from tessera_agents.evals import copilot, runner
-    from tessera_agents.evals.records import record, resolved_models
+    from tessera_agents.evals.records import (
+        record,
+        resolved_models,
+        same_as_fallback,
+        served_changed,
+        served_for,
+    )
     from tessera_core.ops_db import dsn
 
     model = os.environ.get("MODEL", "gateway")
@@ -50,17 +66,32 @@ def main() -> None:  # pragma: no cover (live model + Postgres)
             past = history(conn, suite)
             bad = drop_exceeded(score, past)
             median = statistics.median(past) if past else None
+            served = served_for(suite)
+            swapped = served_changed(released_served(conn, suite), served)
+            no_fallback = same_as_fallback(served)
             record(
                 conn,
                 f"canary:{suite}",
                 resolved_models(suite),
                 float(score),
                 float(median or score) - float(MAX_DROP),
-                not bad,
-                {"canary": True, "median_7d": str(median) if median is not None else None},
+                not (bad or swapped),
+                {
+                    "canary": True,
+                    "median_7d": str(median) if median is not None else None,
+                    "served_models": served,
+                    "served_changed": swapped,
+                    "fallback_is_primary": no_fallback,
+                },
             )
             print(f"canary {suite}: {score} (7-day median {median}) {'DROP' if bad else 'ok'}")
-            failed += [suite] if bad else []
+            if swapped:  # the provider serves another model behind the same id: re-qualify
+                print(f"  SERVED MODEL CHANGED for {swapped}: now {served}")
+            if no_fallback:
+                print(
+                    f"  WARN fallback is the model already serving {no_fallback}: no real fallback"
+                )
+            failed += [suite] if bad or swapped else []
     sys.exit(1 if failed else 0)
 
 

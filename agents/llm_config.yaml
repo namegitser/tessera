@@ -45,5 +45,10 @@ model_list:
       api_base: http://localhost:11434
 
 router_settings:
+  # Without these LiteLLM waits up to 6,000 s per request: one stalled provider call froze the
+  # canary for 19 minutes (verification pass, 2026-12-10). The slowest real call seen is ~42 s
+  # (a thinking model), so 120 s is a hang, not a slow answer; then retry, then fall back.
+  timeout: 120
+  num_retries: 2
   fallbacks:
     - tessera-large: [tessera-large-fallback]

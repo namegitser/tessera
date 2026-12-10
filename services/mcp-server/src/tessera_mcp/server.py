@@ -391,8 +391,9 @@ def build(
                 return query_data(c, b, sql)
             if copilot is None:
                 raise LookupError(
-                    "natural-language questions need the copilot model (not configured: no API "
-                    "key). Pass a SELECT over the views in tessera://catalog instead."
+                    "natural-language questions need the copilot model, which is off (no API "
+                    "key, or no passing eval: `python -m tessera_agents.evals.records check`). "
+                    "Pass a SELECT over the views in tessera://catalog instead."
                 )
             return copilot(c, b, sql)
 
@@ -619,41 +620,124 @@ def hybrid_search(
     return run
 
 
+def guarded_ask(
+    run_copilot: Callable[[Caller, Backend, str, str], dict[str, Any]],
+    classify: Any,
+    scan: Any,
+    cache: Any = None,
+) -> Callable[[Caller, Backend, str], dict[str, Any]]:
+    """query_data's plain-English path through the P13 request pipeline (verification pass, F6):
+    input guard -> entitlement-scoped cache -> copilot -> output guard (Presidio) -> store only
+    cited, unmodified answers. Rows come from the copilot's own run; a cache hit returns the
+    cached answer and its sources (the SQL), not rows."""
+    from tessera_agents.graphs.request_pipeline import build as build_pipeline
+
+    def ask(caller: Caller, backend: Backend, question: str) -> dict[str, Any]:
+        ran: dict[str, Any] = {}
+
+        def agent(c: Caller, q: str, alias: str) -> dict[str, Any]:
+            out = run_copilot(c, backend, q, alias)
+            ran["out"] = out
+            return out
+
+        state = build_pipeline(agent, classify=classify, scan=scan, cache=cache).invoke(
+            {"caller": caller, "question": question}
+        )
+        out = ran.get("out") or {}
+        result = out.get("result") or {}
+        status = (
+            "BLOCKED"
+            if state.get("blocked")
+            else "CACHED"
+            if state.get("cache_hit")
+            else out.get("status")
+        )
+        return {
+            "answer": state["answer"],
+            "status": status,
+            "sources": state.get("sources", []),
+            "rows": result.get("rows", []) if status not in ("BLOCKED", "CACHED") else [],
+            "row_count": result.get("row_count", 0) if status not in ("BLOCKED", "CACHED") else 0,
+            "sql": result.get("sql"),
+            "redactions": state.get("redactions") or {},
+            "alerts": state.get("alerts", []),
+        }
+
+    return ask
+
+
 def copilot_from_env(
     search: Callable[[Caller, str, dict[str, str]], dict[str, Any]], conn: Any
 ) -> Callable[[Caller, Backend, str], dict[str, Any]] | None:  # pragma: no cover (needs a key)
     """Agent 4 behind query_data, only when a model key is configured (two LLMs in one request:
     the client's model calls the tool; Tessera's copilot model writes the SQL inside it).
-    Unskippable gate (P13 §10): with a key, the server refuses to start unless the copilot suite
-    passed with the configured models, prompts and code (ai.eval_records)."""
+    Unskippable gate (P13 §10): with a key, the copilot model does not start unless the latest
+    copilot eval for the configured models, prompts and code passed (ai.eval_records). A refused
+    copilot disables only the plain-English path; the read-only tools keep serving SQL."""
     if not any(os.environ.get(k) for k in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY")):
         return None
     from tessera_agents.evals.records import assert_passing
 
-    assert_passing(conn, ["copilot"])
+    try:
+        assert_passing(conn, ["copilot"])
+    except SystemExit as refused:
+        print(f"copilot gated off: {refused}", file=sys.stderr)  # stdout is the MCP stream
+        return None
 
-    def ask(caller: Caller, backend: Backend, question: str) -> dict[str, Any]:
-        from tessera_agents.graphs.copilot import GatewayCopilot, build
+    from tessera_agents.cache.semantic import Context, SemanticCache
+    from tessera_agents.evals.records import prompt_version, resolved_models
+    from tessera_agents.graphs.copilot import GatewayCopilot, build
+    from tessera_agents.guardrails import input_guard, output_guard
+    from tessera_core.search.embed import FastEmbedder
 
-        graph = build(caller, backend, GatewayCopilot(), semantic.load(), search)
-        out = graph.invoke({"question": question})
-        result = out.get("result") or {}
-        return {
-            "answer": out["answer"],
-            "status": out["status"],
-            "sources": out["sources"],
-            "rows": result.get("rows", []),
-            "row_count": result.get("row_count", 0),
-            "sql": result.get("sql"),
-        }
+    def run_copilot(caller: Caller, backend: Backend, question: str, alias: str) -> dict[str, Any]:
+        out: dict[str, Any] = build(
+            caller, backend, GatewayCopilot(alias), semantic.load(), search
+        ).invoke({"question": question})
+        return out
 
-    return ask
+    cache: Any = None
+    try:  # no Redis query engine -> no cache (the pipeline treats a missing cache as a miss)
+        import redis
+
+        embedder = FastEmbedder()
+        cache = SemanticCache(
+            redis.Redis.from_url(os.environ.get("TESSERA_REDIS_URL", "redis://localhost:6379/0")),
+            embedder.query,
+            Context(
+                frozenset(),
+                "default",
+                tuple(resolved_models("copilot")),
+                prompt_version("copilot"),
+                embedder.name,
+            ),
+        )
+        cache.ensure_index()
+    except Exception:  # noqa: BLE001 (answer without a cache rather than not at all)
+        cache = None
+    import threading
+
+    # Load the guard model now, not on the first user's question (a cold load outlasts the
+    # guard's timeout, and a timed-out guard fails open).
+    threading.Thread(target=input_guard.classify, args=("warm-up",), daemon=True).start()
+    return guarded_ask(run_copilot, input_guard.classify, output_guard.scan, cache)
 
 
 def _ops_dsn() -> str:
     from tessera_core import ops_db
 
     return ops_db.dsn()
+
+
+def load_local_env(path: Path) -> None:
+    """Local runs read .env explicitly. Clients such as Claude Code start this server with almost
+    no environment; LiteLLM used to load .env as a side effect of being imported, which hid that,
+    until the gateway switched the side effect off (LITELLM_MODE=PRODUCTION). Values already in
+    the environment win, so a deployment's injected secrets are never overridden."""
+    from dotenv import load_dotenv
+
+    if path.exists():
+        load_dotenv(path, override=False)
 
 
 def main() -> None:  # pragma: no cover (process entry point)
@@ -664,6 +748,9 @@ def main() -> None:  # pragma: no cover (process entry point)
     from tessera_core.queries.backend import IcebergBackend, TrinoBackend
 
     os.chdir(REPO)  # Settings reads .env from the working directory
+    load_local_env(
+        REPO / ".env"
+    )  # the copilot's model key, Langfuse keys (before anything reads them)
     from tessera_core import telemetry
 
     telemetry.setup("tessera-mcp")

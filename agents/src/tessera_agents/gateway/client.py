@@ -34,9 +34,12 @@ def _config() -> dict[str, Any]:
 @cache
 def _router() -> Router:
     cfg = _config()
+    settings = cfg.get("router_settings", {})
     router: Router = Router(
         model_list=cfg["model_list"],
-        fallbacks=cfg.get("router_settings", {}).get("fallbacks", []),
+        fallbacks=settings.get("fallbacks", []),
+        timeout=settings.get("timeout"),  # seconds per request; None would mean LiteLLM's 6,000
+        num_retries=settings.get("num_retries"),
     )
     return router
 
@@ -67,5 +70,6 @@ def complete(alias: str, messages: list[dict[str, str]], **kwargs: Any) -> str:
             content,
             int(getattr(usage, "prompt_tokens", 0) or 0),
             int(getattr(usage, "completion_tokens", 0) or 0),
+            alias=alias,
         )
     return content

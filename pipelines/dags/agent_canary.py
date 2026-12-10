@@ -6,6 +6,8 @@ below the 7-day median, so the incident callback opens an incident (and the SLI 
 gauge fires the AgentCanaryScoreDrop alert). Costs one small sample of model calls per day.
 """
 
+from datetime import timedelta
+
 import pendulum
 from airflow.sdk import DAG
 from common.business_date import FUND_TZ
@@ -23,5 +25,9 @@ with DAG(
     doc_md=__doc__,
 ) as dag:
     JobOperator(
-        task_id="canary", module="tessera_agents.evals.canary", pool="default_pool", retries=0
+        task_id="canary",
+        module="tessera_agents.evals.canary",
+        pool="default_pool",
+        retries=0,
+        execution_timeout=timedelta(minutes=45),  # a stuck run is an incident, not a hung slot
     )

@@ -211,7 +211,17 @@ def llm_call(alias: str, messages: list[dict[str, str]]) -> Iterator[Any]:
         yield gen
 
 
-def note_llm_result(gen: Any, model: str, output: str, tokens_in: int, tokens_out: int) -> None:
+# alias -> the models that actually answered in this process (the response's model field). A
+# provider can serve another model behind a pinned id (found 2026-12-10: gemini-3.5-flash answered
+# as gemini-3.6-flash), so evals record what SERVED, and the canary compares it day to day.
+SERVED: dict[str, set[str]] = {}
+
+
+def note_llm_result(
+    gen: Any, model: str, output: str, tokens_in: int, tokens_out: int, alias: str | None = None
+) -> None:
+    if alias:
+        SERVED.setdefault(alias, set()).add(model)
     run = current()
     if run is not None:
         run.llm_calls += 1

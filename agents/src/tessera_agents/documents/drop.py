@@ -22,6 +22,9 @@ def main() -> None:  # pragma: no cover (needs the bucket, Kafka and Postgres)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("dir", type=Path)
     args = parser.parse_args()
+    if not args.dir.is_dir():  # e.g. a day with no notices on the loan schedule
+        print(f"{args.dir}: no such folder, nothing to drop")
+        return
     store, queue = S3DocumentStore(), KafkaQueue(group="document-drop")
     store.ensure_bucket()
     new = seen = 0

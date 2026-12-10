@@ -33,13 +33,12 @@ class FakeConn:
             self._last = None
         else:
             suite, models, pv, gv = params
-            self._last = next(
+            self._last = next(  # the latest record for the version set, passed or not
                 (
-                    1
+                    r["passed"]
                     for r in reversed(self.rows)
                     if (r["suite"], r["model_ids"], r["prompt_version"], r["graph_version"])
                     == (suite, models, pv, gv)
-                    and r["passed"]
                 ),
                 None,
             )
@@ -108,3 +107,36 @@ def test_canary_records_are_versioned_like_their_suite() -> None:
     records.record(conn, "canary:copilot", ["m"], 0.9, 0.86, True, {})
     assert conn.rows[0]["suite"] == "canary:copilot"
     assert conn.rows[0]["prompt_version"] == records.prompt_version("copilot")
+
+
+def test_served_models_detect_a_provider_side_swap() -> None:
+    """Verification pass, F2: gemini-3.5-flash answered as gemini-3.6-flash. The pinned id did not
+    change, the model did: the canary must see it, and a fallback that is the serving model is
+    no fallback."""
+    from tessera_agents.evals.records import same_as_fallback, served_changed
+
+    released = {"tessera-large": ["gemini-3.6-flash"], "tessera-small": ["gemini-3.1-flash-lite"]}
+    assert served_changed(None, released) == []  # an old record: nothing to compare
+    assert served_changed(released, released) == []
+    swapped = released | {"tessera-large": ["gemini-3.7-flash"]}
+    assert served_changed(released, swapped) == ["tessera-large"]
+    assert same_as_fallback(released) == ["tessera-large"]  # the config's fallback is 3.6-flash
+    assert same_as_fallback({"tessera-large": ["gemini-3.5-flash"]}) == []
+
+
+def test_gateway_notes_which_model_served_each_alias() -> None:
+    from tessera_agents.tracing import SERVED, note_llm_result
+
+    note_llm_result(None, "gemini-3.6-flash", "ok", 1, 1, alias="tessera-test-alias")
+    assert SERVED["tessera-test-alias"] == {"gemini-3.6-flash"}
+    del SERVED["tessera-test-alias"]
+
+
+def test_a_newer_fail_closes_the_gate_an_older_pass_cannot_reopen_it() -> None:
+    """Verification pass, F8: re-running until green must not work."""
+    conn = FakeConn()
+    ids = records.resolved_models("copilot")
+    records.record(conn, "copilot", ids, 0.885, 0.85, True, {})
+    assert records.has_passing(conn, "copilot", ids)
+    records.record(conn, "copilot", ids, 0.846, 0.85, False, {})
+    assert not records.has_passing(conn, "copilot", ids)  # the 23/26 pass no longer counts
