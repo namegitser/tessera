@@ -293,6 +293,91 @@ def nav_signoff(
     return {"status": "SIGNED_OFF", "apply": apply}
 
 
+class BreakDecision(BaseModel):
+    action: Literal["APPROVE", "REJECT"]
+    reason: str | None = None
+    edited: dict[str, Any] | None = None  # the same action with changed fields, e.g. a clear date
+
+
+class NoFacts:
+    """Resuming at the approval never re-reads evidence: the proposal was proven already."""
+
+    def top2(self, b: Any) -> list[str]:
+        raise RuntimeError("no hypotheses on resume")
+
+    def unsettled_trades(self, b: Any) -> list[Any]:
+        raise RuntimeError("no evidence on resume")
+
+    def splits(self, b: Any) -> list[Any]:
+        raise RuntimeError("no evidence on resume")
+
+
+@app.get("/v1/breaks/proposals")
+def break_proposals(conn: Conn, user: CurrentUser) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT break_id, business_date, cause, proposal, created_at FROM ops.break_proposals"
+        " WHERE status = 'PROPOSED_FIX' ORDER BY created_at"
+    ).fetchall()
+    return [
+        {
+            "break_id": r[0],
+            "business_date": r[1],
+            "cause": r[2],
+            "proposal": r[3],
+            "created_at": r[4],
+        }
+        for r in rows
+    ]
+
+
+@app.post("/v1/breaks/{break_id}/decision")
+def break_decision(
+    break_id: str, d: BreakDecision, conn: Conn, user: CurrentUser
+) -> dict[str, Any]:
+    """Approve (executes once, through the action ledger) or reject; resumes the agent's thread."""
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from langgraph.types import Command
+
+    from ops_api.break_actions import ActionLedger
+    from tessera_agents.graphs.break_investigation import build  # needs PYTHONPATH=pipelines
+
+    if "ops_analyst" not in user.roles:
+        raise HTTPException(403, "break fixes are approved by an ops analyst")
+    item = conn.execute(
+        "SELECT thread_id, proposal FROM ops.break_proposals WHERE break_id = %s"
+        " AND status = 'PROPOSED_FIX' FOR UPDATE",
+        (break_id,),
+    ).fetchone()
+    if item is None:
+        raise HTTPException(404, "no open proposal for this break")
+    thread_id, proposal = item
+    if d.edited and d.edited.get("action") != proposal["proposal"]["action"]:
+        raise HTTPException(422, "an edit may change the action's fields, not the action")
+    if d.action == "REJECT" and not d.reason:
+        raise HTTPException(422, "a rejection needs a reason (it becomes a training label)")
+    resume = {"action": d.action, "approver": user.sub, "edited": d.edited}
+    with PostgresSaver.from_conn_string(dsn()) as saver:
+        graph = build(NoFacts(), NoFacts(), ActionLedger(conn, break_id), checkpointer=saver)
+        result = graph.invoke(Command(resume=resume), {"configurable": {"thread_id": thread_id}})
+    status = "EXECUTED" if result.get("status") == "EXECUTED" else "REJECTED"
+    conn.execute(
+        "UPDATE ops.break_proposals SET status = %s, decided_by = %s, decided_at = now(),"
+        " reason = %s WHERE break_id = %s",
+        (status, user.sub, d.reason, break_id),
+    )
+    audit.write(
+        conn,
+        user.sub,
+        "BREAK_FIX_APPROVED" if status == "EXECUTED" else "BREAK_FIX_REJECTED",
+        "break",
+        break_id,
+        before={"status": "PROPOSED_FIX", "proposal": proposal["proposal"]},
+        after={"status": status, "edited": d.edited, "result": result.get("result")},
+        reason=d.reason,
+    )
+    return {"status": status, "result": result.get("result")}
+
+
 from ops_api import ui  # noqa: E402 (the UI imports endpoint functions defined above)
 
 app.include_router(ui.router)

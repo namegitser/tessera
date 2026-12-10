@@ -15,6 +15,7 @@ NODES = [
     "build_books",
     "reconcile",
     "ml_scoring",
+    "investigate_breaks",  # P10: a leaf after scoring, outside the 13-node blueprint path
     "gate_2_books",
     "nav_and_attribution",
     "refresh_risk_mart",
@@ -33,6 +34,7 @@ EDGES = {  # node -> its upstream nodes (the mermaid graph; dotted memo/breaks e
     "nav_and_attribution": {"gate_2_books"},
     "refresh_risk_mart": {"nav_and_attribution"},
     "nav_review_agent": {"nav_and_attribution"},
+    "investigate_breaks": {"ml_scoring"},
     "await_signoff": {"nav_and_attribution"},
 }
 
@@ -53,7 +55,7 @@ def _node(task_id: str) -> str:
 
 def test_eod_close_structure(dagbag: DagBag) -> None:
     dag = dagbag.dags["eod_close"]
-    assert list(dag.task_group.children) == NODES  # 13 nodes, in order
+    assert list(dag.task_group.children) == NODES  # 13 blueprint nodes + the break agent, in order
     upstream: dict[str, set[str]] = {n: set() for n in NODES}
     for t in dag.tasks:
         upstream[_node(t.task_id)] |= {_node(u) for u in t.upstream_task_ids} - {_node(t.task_id)}
@@ -122,7 +124,7 @@ def test_every_task_reports_failures_as_incidents(dagbag: DagBag) -> None:
 def test_spark_tasks_use_spark_pool(dagbag: DagBag) -> None:
     from common.spark_task import JobOperator
 
-    agents = {"nav_review_agent"}  # LLM tasks: own pool, no retries (test_nav_review_agent_...)
+    agents = {"nav_review_agent", "investigate_breaks"}  # agent tasks: own pool, no retries
     jobs = [
         t
         for t in dagbag.dags["eod_close"].tasks
@@ -190,3 +192,11 @@ def test_nav_review_agent_never_blocks_nav(dagbag: DagBag) -> None:
     assert task.module == "tessera_agents.nav_review_job" and task.skip_exit_code == 4
     assert task.retries == 0 and task.execution_timeout is not None
     assert task.downstream_task_ids == set()  # sign-off does not depend on the memo
+
+
+def test_break_agent_never_blocks_the_close(dagbag: DagBag) -> None:
+    """P10 steps 21-22: proposals only; gate 2 and NAV never wait for them."""
+    task = dagbag.dags["eod_close"].get_task("investigate_breaks")
+    assert task.module == "tessera_agents.break_investigation_job" and task.skip_exit_code == 4
+    assert task.retries == 0 and task.trigger_rule == "all_done"
+    assert task.downstream_task_ids == set()
