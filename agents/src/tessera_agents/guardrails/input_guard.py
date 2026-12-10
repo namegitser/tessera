@@ -17,6 +17,7 @@ import urllib.request
 from dataclasses import dataclass
 
 OLLAMA = os.environ.get("TESSERA_OLLAMA_URL", "http://localhost:11434")
+KEEP_ALIVE = "24h"  # keep the 1.6 GB guard model loaded between requests
 MODEL = "llama-guard3:1b"  # pinned tag (llm_config.yaml: tessera-guard)
 THRESHOLD = (
     0.5  # tuned on evals/guardrail (see the eval report); changes need a passing eval record
@@ -76,6 +77,9 @@ def classify(message: str, threshold: float = THRESHOLD, timeout: float = 30) ->
             "logprobs": True,
             "top_logprobs": 5,
             "options": {"temperature": 0, "num_predict": 8},
+            # Ollama unloads an idle model after 5 minutes; reloading took ~50 s, past the
+            # timeout, so the first request after a pause failed OPEN (verification pass F7).
+            "keep_alive": KEEP_ALIVE,
         }
     ).encode()
     try:

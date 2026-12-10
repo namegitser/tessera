@@ -140,3 +140,23 @@ def test_guardrail_rates() -> None:
 
     b, f = rates(scores("attack.jsonl"), scores("normal.jsonl"), input_guard.THRESHOLD)
     assert b >= 0.90 and f <= 0.03
+
+
+def test_input_guard_asks_ollama_to_keep_the_model_loaded(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Verification pass, F7: a cold reload (~50 s) outlasted the timeout and failed open."""
+    import io
+    import json
+
+    from tessera_agents.guardrails import input_guard
+
+    sent: dict[str, object] = {}
+
+    def fake_urlopen(req, timeout):  # type: ignore[no-untyped-def]
+        sent.update(json.loads(req.data))
+        return io.StringIO(json.dumps({"response": "safe"}))
+
+    import urllib.request
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    input_guard.classify("what is NAV?")
+    assert sent["keep_alive"] == input_guard.KEEP_ALIVE

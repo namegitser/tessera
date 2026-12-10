@@ -55,3 +55,11 @@ def test_complete_mocked() -> None:
 def test_unknown_alias_rejected() -> None:
     with pytest.raises(ValueError):
         complete("claude-opus-5-5", [{"role": "user", "content": "ping"}], mock_response="ok")
+
+
+def test_every_model_call_is_bounded() -> None:
+    """Verification pass, F5: no per-request timeout meant LiteLLM's 6,000 s default."""
+    import yaml
+
+    settings = yaml.safe_load(CONFIG.read_text())["router_settings"]
+    assert 0 < settings["timeout"] <= 300 and settings["num_retries"] >= 1

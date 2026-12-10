@@ -109,4 +109,7 @@ def setup(
 
     logs = LoggerProvider(resource=resource)
     logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
-    logging.getLogger().addHandler(OtelLogHandler(logs))  # stdout JSON stays as it was
+    root = logging.getLogger()
+    root.addHandler(OtelLogHandler(logs))  # stdout JSON stays as it was
+    if root.level > logging.INFO:  # Python's default WARNING would drop INFO lines (tool failures)
+        root.setLevel(logging.INFO)

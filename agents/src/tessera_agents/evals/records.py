@@ -73,6 +73,36 @@ def resolved_models(suite: str, config: Path = AGENTS / "llm_config.yaml") -> li
     return sorted({models[a] for a in SUITES[suite]["aliases"]})
 
 
+def served_for(suite: str) -> dict[str, list[str]]:
+    """The models that actually answered each of the suite's aliases in this process."""
+    from tessera_agents.tracing import SERVED
+
+    return {a: sorted(SERVED[a]) for a in SUITES[suite]["aliases"] if a in SERVED}
+
+
+def served_changed(released: dict[str, list[str]] | None, today: dict[str, list[str]]) -> list[str]:
+    """Aliases whose served models differ from the release record's (a provider-side swap)."""
+    if not released:
+        return []  # a record from before served models were tracked: nothing to compare
+    return sorted(a for a in today if a in released and set(today[a]) != set(released[a]))
+
+
+def same_as_fallback(
+    served: dict[str, list[str]], config: Path = AGENTS / "llm_config.yaml"
+) -> list[str]:
+    """Aliases whose fallback is the very model already serving them: no real fallback."""
+    spec = yaml.safe_load(config.read_text())
+    models = {m["model_name"]: m["litellm_params"]["model"] for m in spec["model_list"]}
+    fallbacks = {
+        k: v for f in spec.get("router_settings", {}).get("fallbacks", []) for k, v in f.items()
+    }
+    return sorted(
+        alias
+        for alias, backups in fallbacks.items()
+        if alias in served and any(models[b].split("/", 1)[-1] in served[alias] for b in backups)
+    )
+
+
 def record(
     conn: Any,
     suite: str,
@@ -105,12 +135,15 @@ def record(
 
 
 def has_passing(conn: Any, suite: str, model_ids: list[str]) -> bool:
+    """The LATEST record for exactly these models, prompts and code decides. An older pass must
+    not reopen the gate after a newer fail on the same versions: that is "re-run until green"
+    (found in the verification pass: a 23/26 pass, then a 22/26 fail, and the gate stayed open)."""
     row = conn.execute(
-        "SELECT 1 FROM ai.eval_records WHERE suite = %s AND model_ids = %s AND prompt_version = %s"
-        " AND graph_version = %s AND passed ORDER BY run_at DESC LIMIT 1",
+        "SELECT passed FROM ai.eval_records WHERE suite = %s AND model_ids = %s"
+        " AND prompt_version = %s AND graph_version = %s ORDER BY run_at DESC LIMIT 1",
         (suite, model_ids, prompt_version(suite), graph_version(suite)),
     ).fetchone()
-    return row is not None
+    return bool(row and row[0])
 
 
 def assert_passing(conn: Any, suites: list[str]) -> None:
@@ -136,9 +169,12 @@ def record_from_cli(
     from tessera_core.ops_db import dsn
 
     ids = resolved_models(suite) if model == "gateway" else ["mock"]
+    served = served_for(suite)
     with psycopg.connect(dsn(), autocommit=True) as conn:
-        run_id = record(conn, suite, ids, score, threshold, passed, details)
-    print(f"eval record {run_id}: {suite} {ids} passed={passed}")
+        run_id = record(
+            conn, suite, ids, score, threshold, passed, details | {"served_models": served}
+        )
+    print(f"eval record {run_id}: {suite} {ids} passed={passed} served={served}")
 
 
 def main() -> None:  # pragma: no cover (CLI)

@@ -361,3 +361,20 @@ def test_natural_language_query_goes_to_the_copilot() -> None:
     r = call(SARA, "query_data", {"sql": "How many breaks are open?"}, copilot=copilot)
     assert not r.is_error and r.structured_content["answer"] == "3 open breaks"
     assert seen == ["sara:How many breaks are open?"]
+
+
+def test_local_env_is_loaded_without_overriding(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Verification pass, F3: Claude Code starts the server with almost no environment, so the
+    copilot's key must come from .env explicitly; an injected value always wins."""
+    from tessera_mcp.server import load_local_env
+
+    env = tmp_path / ".env"
+    env.write_text("TESSERA_TEST_FROM_FILE=file\nTESSERA_TEST_INJECTED=file\n")
+    monkeypatch.delenv("TESSERA_TEST_FROM_FILE", raising=False)
+    monkeypatch.setenv("TESSERA_TEST_INJECTED", "injected")
+    load_local_env(env)
+    import os
+
+    assert os.environ["TESSERA_TEST_FROM_FILE"] == "file"
+    assert os.environ["TESSERA_TEST_INJECTED"] == "injected"
+    monkeypatch.delenv("TESSERA_TEST_FROM_FILE")
