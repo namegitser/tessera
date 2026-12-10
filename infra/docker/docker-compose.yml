@@ -358,6 +358,18 @@ services:
   # Metadata in the core Postgres (database `langfuse`), events in SeaweedFS (bucket `langfuse`),
   # traces in ClickHouse (memory-capped). Its own Redis with noeviction: Langfuse keeps job
   # queues there, and the core Redis evicts keys (allkeys-lru). UI: http://localhost:3002
+  mailpit: # P10: the fund's inbound mailbox for emailed notices (SMTP :1025, UI + REST :8025)
+    image: axllent/mailpit:v1.29.6
+    profiles: ["ai"]
+    ports: ["1025:1025", "8025:8025"]
+    environment:
+      MP_MAX_MESSAGES: "5000"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      retries: 6
+
   langfuse-clickhouse:
     image: clickhouse/clickhouse-server:25.8
     profiles: ["ai"]

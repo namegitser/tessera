@@ -1,0 +1,18 @@
+{
+  "type": "record",
+  "name": "ObjectCreated",
+  "namespace": "io.tessera.documents",
+  "doc": "A document stored in the object-locked documents bucket (P10 deep dive §2). Key = document_id (SHA-256 of the bytes): delivery is at-least-once, the content hash makes processing idempotent. The DLQ topic carries the same record with error set.",
+  "fields": [
+    {"name": "document_id", "type": "string", "doc": "SHA-256 of the raw bytes, hex"},
+    {"name": "bucket", "type": "string"},
+    {"name": "key", "type": "string"},
+    {"name": "size_bytes", "type": "long"},
+    {"name": "content_type", "type": "string", "doc": "application/pdf or message/rfc822"},
+    {"name": "channel", "type": {"type": "enum", "name": "Channel", "symbols": ["OBJECT_DROP", "MAILBOX"]}},
+    {"name": "file_name", "type": "string"},
+    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "when the object was stored, UTC"},
+    {"name": "attempts", "type": "int", "default": 0, "doc": "worker attempts so far (DLQ records)"},
+    {"name": "error", "type": ["null", "string"], "default": null, "doc": "why it was dead-lettered"}
+  ]
+}
