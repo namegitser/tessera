@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<h2>Review queue</h2>
+{% if not items %}<p>Nothing waiting. Every extracted notice passed its checks.</p>{% else %}
+<table><tr><th>Document</th><th>Type</th><th>Failing checks</th><th>Since</th></tr>
+{% for i in items %}<tr><td><a href="/ui/review/{{ i.document_id }}">{{ i.document_id[:16] }}…</a></td><td>{{ i.doc_type }}</td>
+<td>{% for c in i.failing %}<div class="bad">{{ c.id }}: {{ c.detail }}</div>{% endfor %}</td><td>{{ i.created_at }}</td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

@@ -24,6 +24,7 @@ import yaml
 
 from loan_notices import faults, render
 from loan_notices.ground_truth import Notice, load_loans, notices_for, rng
+from tessera_agents.tracing import agent_run, default_recorder
 from tessera_core.credit.validation import LoanContext
 from tessera_faults import Drawer, FaultConfig, load_config  # type: ignore[import-untyped]
 
@@ -164,9 +165,15 @@ def run(n: int, model: str = "mock") -> dict[str, float]:
     fields = correct = faulted = caught = clean = rejected = 0
     for i, case in enumerate(dataset(n)):
         extractor = GatewayExtractor() if model == "gateway" else FaithfulMock(case)
-        state = build(extractor, book).invoke(
-            {"data": case.pdf}, {"configurable": {"thread_id": f"eval:{i}"}}
-        )
+        with agent_run(
+            "extraction",
+            subject=f"eval:{i}",
+            prompt="extract_notice.md",
+            recorder=default_recorder(),
+        ):
+            state = build(extractor, book).invoke(
+                {"data": case.pdf}, {"configurable": {"thread_id": f"eval:{i}"}}
+            )
         expected = FaithfulMock(case).extract(DOC_TYPE[case.notice.notice_type], "")
         for name in FIELDS[DOC_TYPE[case.notice.notice_type]]:
             fields += 1

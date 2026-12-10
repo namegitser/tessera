@@ -38,7 +38,7 @@ services:
     command:
       - |
         existing="$$(echo 's3.bucket.list' | weed shell -master=seaweedfs:9333 2>/dev/null)"
-        for b in warehouse dvc landing mlflow-artifacts; do
+        for b in warehouse dvc landing mlflow-artifacts langfuse; do
           if echo "$$existing" | grep -qw "$$b"; then echo "bucket $$b exists";
           else echo "s3.bucket.create -name $$b" | weed shell -master=seaweedfs:9333; fi
         done
@@ -56,6 +56,7 @@ services:
       TESSERA_PG_ICEBERG_PASSWORD: ${TESSERA_PG_ICEBERG_PASSWORD}
       TESSERA_PG_SECMASTER_PASSWORD: ${TESSERA_PG_SECMASTER_PASSWORD}
       TESSERA_PG_SUPERSET_PASSWORD: ${TESSERA_PG_SUPERSET_PASSWORD}
+      TESSERA_PG_LANGFUSE_PASSWORD: ${TESSERA_PG_LANGFUSE_PASSWORD}
       TESSERA_PG_SIM_PASSWORD: ${TESSERA_PG_SIM_PASSWORD}
       TESSERA_PG_SIM_EVAL_PASSWORD: ${TESSERA_PG_SIM_EVAL_PASSWORD}
       TESSERA_PG_OPS_PASSWORD: ${TESSERA_PG_OPS_PASSWORD}
@@ -352,6 +353,93 @@ services:
   # its metadata in the core Postgres (database `marquez`). Spark jobs emit lineage to it when
   # TESSERA_OPENLINEAGE_URL is set; Airflow when TESSERA_OPENLINEAGE_DISABLED=false. Emission is
   # fire-and-forget: if Marquez is down, jobs still run and only that run's lineage is missing.
+  # --- Langfuse v3 (P10 §9; `ai` profile): LLM tracing for the agents (a trace per run, a
+  # generation per LLM call, scores). Self-hosted so fund documents never leave the machine.
+  # Metadata in the core Postgres (database `langfuse`), events in SeaweedFS (bucket `langfuse`),
+  # traces in ClickHouse (memory-capped). Its own Redis with noeviction: Langfuse keeps job
+  # queues there, and the core Redis evicts keys (allkeys-lru). UI: http://localhost:3002
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    profiles: ["ai"]
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${TESSERA_CLICKHOUSE_PASSWORD}
+    volumes:
+      - langfuse-clickhouse-data:/var/lib/clickhouse
+      - ./clickhouse/memory.xml:/etc/clickhouse-server/config.d/memory.xml:ro
+    ulimits: { nofile: { soft: 262144, hard: 262144 } }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping | grep -q Ok"]
+      interval: 5s
+      retries: 30
+    deploy: { resources: { limits: { memory: 1024m } } }
+
+  langfuse-redis:
+    image: redis:7.4.12
+    profiles: ["ai"]
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 24
+    deploy: { resources: { limits: { memory: 96m } } }
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3.140.0
+    profiles: ["ai"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      langfuse-clickhouse: { condition: service_healthy }
+      langfuse-redis: { condition: service_healthy }
+    environment: &langfuse-env
+      DATABASE_URL: postgresql://langfuse:${TESSERA_PG_LANGFUSE_PASSWORD}@postgres:5432/langfuse
+      SALT: ${TESSERA_LANGFUSE_SALT}
+      ENCRYPTION_KEY: ${TESSERA_LANGFUSE_ENCRYPTION_KEY}
+      NEXTAUTH_SECRET: ${TESSERA_LANGFUSE_NEXTAUTH_SECRET}
+      NEXTAUTH_URL: http://localhost:3002
+      TELEMETRY_ENABLED: "false"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${TESSERA_CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${TESSERA_S3_ACCESS_KEY}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${TESSERA_S3_SECRET_KEY}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://seaweedfs:8333
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_INIT_ORG_ID: tessera
+      LANGFUSE_INIT_ORG_NAME: Tessera
+      LANGFUSE_INIT_PROJECT_ID: tessera-agents
+      LANGFUSE_INIT_PROJECT_NAME: Tessera agents
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+      LANGFUSE_INIT_USER_EMAIL: admin@tessera.example
+      LANGFUSE_INIT_USER_NAME: admin
+      LANGFUSE_INIT_USER_PASSWORD: ${TESSERA_LANGFUSE_ADMIN_PASSWORD}
+    deploy: { resources: { limits: { memory: 512m } } }
+
+  langfuse-web:
+    image: langfuse/langfuse:3.140.0
+    profiles: ["ai"]
+    depends_on:
+      langfuse-worker: { condition: service_started }
+    environment:
+      <<: *langfuse-env
+      HOSTNAME: 0.0.0.0  # Next.js binds the container IP only otherwise; the healthcheck uses 127.0.0.1
+      NODE_OPTIONS: --max-old-space-size=900  # the default heap (sized from the cap) OOMs on first-boot migrations
+    ports: ["3002:3000"]  # 3000 Grafana, 3001 Marquez web
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/public/health >/dev/null"]
+      interval: 10s
+      retries: 30
+    deploy: { resources: { limits: { memory: 1280m } } }
+
   # --- Elasticsearch (P11; `ai` profile): BM25 keyword index of document chunks. Single node, one
   # shard, no replicas, 512 MB heap. Security is off LOCALLY ONLY (bound to localhost); entitlement
   # filters are applied by tessera_core.search on every query, never left to the caller.
@@ -592,6 +680,7 @@ services:
 
 volumes:
   s3-data:
+  langfuse-clickhouse-data:
   tempo-data:
   pg-data:
   kafka-data:

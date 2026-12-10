@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<h2>Agent runs</h2>
+<table><tr><th>Started (UTC)</th><th>Agent</th><th>Subject</th><th>Status</th><th>LLM calls</th><th>Models</th><th>Tokens</th><th>ms</th><th>Trace</th></tr>
+{% for r in rows %}<tr><td>{{ r[0].strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ r[1] }}</td><td>{{ r[2] or '' }}</td><td class="{{ 'ok' if r[3] == 'OK' else 'bad' }}">{{ r[3] }}{% if r[9] %}<br><small>{{ r[9] }}</small>{% endif %}</td><td>{{ r[4] }}</td><td>{{ r[5]|join(', ') }}</td><td>{{ r[6] }}</td><td>{{ r[7] }}</td>
+<td>{% if r[8] %}<a href="{{ langfuse }}{{ r[8] }}" target="_blank">Langfuse</a>{% endif %}</td></tr>{% endfor %}</table>
+{% endblock %}
